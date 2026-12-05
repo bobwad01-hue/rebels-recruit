@@ -19,10 +19,10 @@ export default function RecruitingIntelligenceExport({selectedAthlete,allowedAth
    if(!response.ok)throw new Error(d.error||'Unable to load authorized recruiting data.');
    if(d.truncated)throw new Error('Some recruiting records exceed the current retrieval limit. Export stopped to avoid an incomplete report.');
    const allowed=new Set(allowedAthleteIds);
-   const athletes=(d.athletes||[]).filter((a:Row)=>allowed.has(a.id)&& (scope!=='selected'||a.id===selectedAthlete));
+   const athletes:Row[]=(d.athletes||[]).filter((a:Row)=>allowed.has(a.id)&& (scope!=='selected'||a.id===selectedAthlete));
    if(!athletes.length)throw new Error('No approved athletes match this export scope.');
    const ids=new Set(athletes.map((a:Row)=>a.id));
-   const take=(key:string)=>(d[key]||[]).filter((r:Row)=>ids.has(r.athlete_user_id));
+   const take=(key:string):Row[]=>(d[key]||[]).filter((r:Row)=>ids.has(r.athlete_user_id));
    const schools=take('schools'),coaches=take('coaches'),interactions=take('interactions'),reminders=take('reminders'),tasks=take('tasks'),events=take('events');
    const names=new Map(athletes.map((a:Row)=>[a.id,label(a.full_name)]));
    const rows:unknown[][]=[['Athlete','Record Type','Date','School','Coach','Activity / Status','Details','Source']];
