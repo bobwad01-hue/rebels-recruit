@@ -19,7 +19,6 @@ import {
   Eye,
   FileSpreadsheet,
   Flag,
-  Film,
   History,
   Network,
   School,
@@ -46,7 +45,6 @@ type Dataset =
   | "reminders"
   | "tasks"
   | "events"
-  | "videos"
   | "teams";
 const INTERACTION_LIMIT = 10000;
 const one = (v: any) => (Array.isArray(v) ? v[0] : v);
@@ -118,12 +116,6 @@ const REPORTS: Report[] = [
     icon: CalendarDays,
   },
   {
-    id: "videos",
-    title: "Recruiting Video Library",
-    description: "Recruiting videos by player, category, provider and link.",
-    icon: Film,
-  },
-  {
     id: "archived",
     title: "Archived / All-Time Relationships",
     description: "Stopped-pursuing schools with preserved recruiting history.",
@@ -156,7 +148,7 @@ const REPORTS: Report[] = [
     id: "workbook",
     title: "Complete Organization Recruiting Report",
     description:
-      "Multi-sheet workbook covering players, Connections, communication, Next Steps, events, videos and outcomes.",
+      "Multi-sheet workbook covering players, Connections, communication, Next Steps, events and outcomes.",
     ownerOnly: true,
     multi: true,
     icon: FileSpreadsheet,
@@ -188,7 +180,6 @@ const REPORT_DEPS: Record<string, Dataset[]> = {
   communication: ["profiles", "interactions"],
   next_moves: ["profiles", "reminders", "tasks"],
   events: ["profiles", "events"],
-  videos: ["profiles", "videos"],
   archived: ["profiles", "schools"],
   organization: [
     "profiles",
@@ -211,7 +202,6 @@ const REPORT_DEPS: Record<string, Dataset[]> = {
     "reminders",
     "tasks",
     "events",
-    "videos",
   ],
 };
 
@@ -235,7 +225,6 @@ export default function Exports() {
     [reminders, setReminders] = useState<any[]>([]),
     [tasks, setTasks] = useState<any[]>([]),
     [events, setEvents] = useState<any[]>([]),
-    [videos, setVideos] = useState<any[]>([]),
     [teams, setTeams] = useState<any[]>([]),
     [teamMembers, setTeamMembers] = useState<any[]>([]);
   const [teamFilter, setTeamFilter] = useState("all"),
@@ -360,12 +349,6 @@ export default function Exports() {
             "athlete_user_id,status,notes,events(id,name,type,date,location,registration_url,colleges(name,division))",
           )
           .in("athlete_user_id", athleteIds),
-        c
-          .from("athlete_videos")
-          .select(
-            "id,athlete_user_id,title,category,provider,video_url,created_at",
-          )
-          .in("athlete_user_id", athleteIds),
       ]);
       const labels: Dataset[] = [
         "profiles",
@@ -376,7 +359,6 @@ export default function Exports() {
         "reminders",
         "tasks",
         "events",
-        "videos",
       ];
       const nextWarnings: Partial<Record<Dataset, string>> = {};
       results.forEach((r: any, i) => {
@@ -385,7 +367,7 @@ export default function Exports() {
             r.error.message || "Could not load this dataset.";
       });
       setWarnings(nextWarnings);
-      const [r1, r2, r3, r4, r5, r6, r7, r8, r9] = results;
+      const [r1, r2, r3, r4, r5, r6, r7, r8] = results;
       setProfiles(r1.error ? [] : r1.data || []);
       setAthleteProfiles(r2.error ? [] : r2.data || []);
       setColleges(r3.error ? [] : r3.data || []);
@@ -415,7 +397,6 @@ export default function Exports() {
       setReminders(r6.error ? [] : r6.data || []);
       setTasks(r7.error ? [] : r7.data || []);
       setEvents(r8.error ? [] : r8.data || []);
-      setVideos(r9.error ? [] : r9.data || []);
       try {
         const tr = await fetch("/api/profile/team/organization", {
           cache: "no-store",
@@ -745,21 +726,6 @@ export default function Exports() {
         };
       });
   }
-  function videoRows() {
-    return videos
-      .filter(
-        (x) => idset.has(String(x.athlete_user_id)) && inDate(x.created_at),
-      )
-      .map((x) => ({
-        Player: name(String(x.athlete_user_id)),
-        Team: team(String(x.athlete_user_id)),
-        Added: String(x.created_at || "").slice(0, 10),
-        Title: x.title || "",
-        Category: x.category || "",
-        Provider: x.provider || "",
-        "Video URL": x.video_url || "",
-      }));
-  }
   function archivedRows() {
     return colleges
       .filter((x) => idset.has(String(x.athlete_user_id)) && x.archived_at)
@@ -843,8 +809,6 @@ export default function Exports() {
       return oneSheet("Next Steps", "Next Steps & Tasks", nextMoveRows());
     if (k === "events")
       return oneSheet("Events", "Events & Attendance", eventRows());
-    if (k === "videos")
-      return oneSheet("Videos", "Recruiting Video Library", videoRows());
     if (k === "archived")
       return oneSheet(
         "Archived",
@@ -871,7 +835,6 @@ export default function Exports() {
         ["Communication", "Communication Activity", communicationRows()],
         ["Next Steps", "Next Steps & Tasks", nextMoveRows()],
         ["Events", "Events & Attendance", eventRows()],
-        ["Videos", "Recruiting Videos", videoRows()],
         ["Commitments", "Recruiting Outcomes", outcomeRows()],
       ].map(([name, title, rows]: any) => ({ name, title, rows }));
     return [];
