@@ -222,7 +222,6 @@ for (const path of [
   "/parent/journey",
   "/parent/events",
   "/parent/discover",
-  "/videos",
 ]) {
   assert.match(
     parentHref(path, athleteB),

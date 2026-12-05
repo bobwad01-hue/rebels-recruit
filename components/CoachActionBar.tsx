@@ -28,9 +28,7 @@ import {
 } from "@/lib/recruiting-email-playbook";
 import RichEmailEditor, {
   type EmailAttachment,
-  type RichEmailEditorHandle,
 } from "@/components/RichEmailEditor";
-import EmailVideoPicker from "@/components/EmailVideoPicker";
 import EmailSubjectSettings from "@/components/EmailSubjectSettings";
 import EmailSignatureSettings from "@/components/EmailSignatureSettings";
 import RecruitingEmailReader from "@/components/RecruitingEmailReader";
@@ -80,7 +78,7 @@ export default function CoachActionBar({
   staffMode = false,
   athleteEntitlement = "full",
 }: Props) {
-  const emailEditorRef=useRef<RichEmailEditorHandle>(null);
+
   const c = createClient(),
     params = useSearchParams(),
     openedKey = useRef(""),
@@ -298,9 +296,6 @@ export default function CoachActionBar({
     setBody(
       `Hello Coach ${lastName},\n\n${opening}${ask ? `\n\n${ask}` : ""}${sig ? `\n\n${sig}` : ""}`,
     );
-  }
-  function insertVideo(video: { title: string; url: string }) {
-    emailEditorRef.current?.insertVideo(video);
   }
   async function previewPreviousConversation(){
     if(quotedPreviewLoading||busy||!contextualReply||!changedReplySubject||!includePreviousConversation)return;
@@ -1096,8 +1091,6 @@ export default function CoachActionBar({
                         Message
                       </label>
                       <RichEmailEditor
-                        ref={emailEditorRef}
-                        videoPicker={<EmailVideoPicker athleteUserId={athleteUserId} onInsert={insertVideo}/>}
                         value={body}
                         html={bodyHtml}
                         personalizationValues={personalizationValues}
@@ -1128,8 +1121,8 @@ export default function CoachActionBar({
                       <div className="text-xs text-slate-500 mt-2">
                         Choose a font and text size, or select text to format it. Use bold, italic, underline, links, bullets or numbered
                         lists. Up to 5 attachments; 2.5 MB each and 3 MB
-                        combined. Recruiting video links can be inserted
-                        directly from My Videos.
+                        combined. For larger videos, paste a shareable link from YouTube,
+                        Hudl, SportsRecruits, Vimeo or Google Drive.
                       </div>
                         {!staffMode && (
                         <section className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">

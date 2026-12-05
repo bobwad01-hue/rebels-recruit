@@ -30,9 +30,9 @@ export async function POST(req:NextRequest){
    return NextResponse.json({error:'Invalid attachment data.'},{status:400});
   const bytes=Buffer.from(a.data,'base64').length;
   totalBytes+=bytes;
-  if(bytes>2_500_000)return NextResponse.json({error:'Keep each attachment under 2.5 MB.'},{status:400});
+  if(bytes>2_500_000)return NextResponse.json({error:'Keep each attachment under 2.5 MB. For larger videos, use a shareable external link instead.'},{status:400});
  }
- if(totalBytes>3_000_000)return NextResponse.json({error:'Keep the combined attachment size under 3 MB.'},{status:400});
+ if(totalBytes>3_000_000)return NextResponse.json({error:'Keep the combined attachment size under 3 MB. For larger videos, use a shareable external link instead.'},{status:400});
  if(collegeId){const {data:college,error:schoolError}=await c.from('colleges').select('id,name').eq('id',collegeId).maybeSingle();
  if(schoolError||!college)return NextResponse.json({error:'School not found.'},{status:404});}
  // This route is athlete-only. It never modifies the shared coach directory.

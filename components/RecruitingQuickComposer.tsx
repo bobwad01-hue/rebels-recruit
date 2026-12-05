@@ -1,12 +1,11 @@
 'use client';
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import Link from 'next/link';
 import {CheckCircle2,ChevronDown,Mail,Search,Send,Sparkles,X} from 'lucide-react';
 import {createClient} from '@/lib/supabase-browser';
 import {EMAIL_STARTERS,mergeEmailStarters,starterById,type EmailStarter} from '@/lib/recruiting-email-playbook';
 import {buildRecruitingEmailSubject,hasUnresolvedRecruitingSubjectFields} from '@/lib/recruiting-email-format';
-import EmailVideoPicker from '@/components/EmailVideoPicker';
-import RichEmailEditor,{type EmailAttachment,type RichEmailEditorHandle} from '@/components/RichEmailEditor';
+import RichEmailEditor,{type EmailAttachment} from '@/components/RichEmailEditor';
 import EmailSignatureSettings from '@/components/EmailSignatureSettings';
 import EmailSubjectSettings from '@/components/EmailSubjectSettings';
 import {buildRecruitingEmailSignature,hasEmbeddedRecruitingSignature,withRecruitingEmailSignature} from '@/lib/recruiting-email-signature';
@@ -31,7 +30,7 @@ function writeMyOwnSubject(profile:any,college=''){
 type Props={readOnly?:boolean;initialSchool?:School;manualOnly?:boolean;onSent?:()=>void;onBusyChange?:(busy:boolean)=>void};
 export default function RecruitingQuickComposer({readOnly=false,initialSchool,manualOnly=false,onSent,onBusyChange}:Props){
  const draftSchoolId=manualOnly?initialSchool?.id:undefined;
- const emailEditorRef=useRef<RichEmailEditorHandle>(null);
+
  const [userId,setUserId]=useState('');
  const [query,setQuery]=useState('');
  const [choice,setChoice]=useState<Choice|null>(null);
@@ -421,8 +420,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
    </EmailSubjectSettings>
    <div>
     <label className="text-sm font-black">Message</label>
-    <RichEmailEditor ref={emailEditorRef} compact value={body} html={bodyHtml}
-     videoPicker={<EmailVideoPicker athleteUserId={userId||undefined} onInsert={video=>emailEditorRef.current?.insertVideo(video)}/>}
+    <RichEmailEditor compact value={body} html={bodyHtml}
      onChange={(plain,html)=>{setBody(plain);setBodyHtml(html)}}
      attachments={attachments} onAttachmentsChange={setAttachments} disabled={busy||readOnly}/>
     {emailSignature&&<div className="mt-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-3" aria-label="Email signature preview">
@@ -430,7 +428,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
      {!signatureAlreadyInDraft&&<pre className="mt-2 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-slate-700">{emailSignature}</pre>}
      {signatureAlreadyInDraft&&<p className="mt-1 text-xs text-slate-600">This draft already contains a profile-summary signature, so RLTNL will not add a second copy.</p>}
     </div>}
-    <p className="mt-2 text-xs text-slate-500">Choose a font and size, format selected text, add links or attachments. Place the cursor in the message before choosing Add Video to insert the link at that spot. Up to 5 attachments (2.5 MB each, 3 MB total).</p>
+    <p className="mt-2 text-xs text-slate-500">Choose a font and size, format selected text, add links or attachments. Up to 5 attachments (2.5 MB each, 3 MB total). For larger videos, paste a shareable link from YouTube, Hudl, SportsRecruits, Vimeo or Google Drive.</p>
     <EmailSignatureSettings profile={profile} disabled={busy||readOnly} onSaved={next=>setProfile((current:any)=>({...current,signature:{...(current?.signature||{}),...next}}))}/>
    </div>
    {!readOnly&&<section className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 sm:p-4">

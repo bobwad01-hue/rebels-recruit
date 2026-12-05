@@ -1,6 +1,6 @@
-import {Suspense} from 'react';
-import VideoLibrary from './VideoLibrary';
+import {redirect} from 'next/navigation';
 
+// Retired video library; keep old bookmarks safe without reading or deleting saved data.
 export default function VideosPage(){
-  return <Suspense fallback={<div className="min-h-screen bg-slate-50"/>}><VideoLibrary/></Suspense>;
+  redirect('/dashboard');
 }
