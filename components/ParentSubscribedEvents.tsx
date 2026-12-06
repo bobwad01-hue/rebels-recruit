@@ -2,6 +2,7 @@
 
 import {useEffect,useMemo,useState} from 'react';
 import {CalendarDays,ExternalLink,Search,Users} from 'lucide-react';
+import {localCalendarDay} from '@/lib/recruiting-planning';
 import CalendarAttendanceModal from '@/components/CalendarAttendanceModal';
 
 type EventRow={
@@ -17,7 +18,7 @@ function calendarLink(event:EventRow){
  const params=new URLSearchParams({action:'TEMPLATE',text:event.name,dates:`${date}/${next.toISOString().slice(0,10).replace(/-/g,'')}`,location:event.location||'',details:event.registration_url||''});
  return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
-export default function ParentSubscribedEvents({athleteId,preview}:{athleteId:string;preview:boolean}){
+export default function ParentSubscribedEvents({athleteId,preview,timezone='America/Chicago'}:{athleteId:string;preview:boolean;timezone?:string}){
  const [events,setEvents]=useState<EventRow[]>([]);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState('');
@@ -43,9 +44,9 @@ export default function ParentSubscribedEvents({athleteId,preview}:{athleteId:st
   return()=>{alive=false};
  },[params]);
  const upcoming=useMemo(()=>{
-  const today=new Date().toISOString().slice(0,10),needle=query.trim().toLowerCase();
+  const today=localCalendarDay(timezone),needle=query.trim().toLowerCase();
   return events.filter(e=>e.date>=today&&(!needle||[e.name,e.location,e.calendarName,e.description].some(v=>String(v||'').toLowerCase().includes(needle)))).sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name));
- },[events,query]);
+ },[events,query,timezone]);
  const visible=useMemo(()=>upcoming.slice(0,visibleCount),[upcoming,visibleCount]);
  useEffect(()=>{
   if(!visible.length)return;
@@ -94,7 +95,7 @@ export default function ParentSubscribedEvents({athleteId,preview}:{athleteId:st
        <button type="button" onClick={()=>void openEvent(event)} className="block text-left text-sm font-black leading-5 text-slate-900 hover:text-red-700 hover:underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600">{event.name}</button>
        <p className="mt-1 text-xs leading-5 text-slate-600">{fmt(event.date)}{event.location?' · '+event.location:''}</p>
        <p className="mt-0.5 text-xs text-slate-500">From {event.calendarName||'Shared Calendar'} · {event.allTeams?'All organization teams':event.teamNames?.join(', ')||'Team event'}</p>
-       <button type="button" onClick={()=>void openEvent(event)} className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-red-700 hover:underline"><Users size={13}/>{count===undefined?'View KC Rebels Attendance':`${count} KC Rebels ${count===1?'Player':'Players'} Attending`} · See Teams</button>
+       <button type="button" onClick={()=>void openEvent(event)} className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-red-700 hover:underline"><Users size={13}/>{count===undefined?'View Team Attendance':`${count} ${count===1?'Player':'Players'} Attending`} · See Teams</button>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
        <button type="button" onClick={()=>void openEvent(event)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">View Details <ExternalLink size={13}/></button>
