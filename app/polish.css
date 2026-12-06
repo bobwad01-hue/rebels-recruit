@@ -35,3 +35,7 @@ body:has(a[href="/events"][aria-current="page"]) main,body:has(a[href="/game-pla
   flex: 0 0 auto;
 }
 @media(max-width:640px){.btn.rr-school-card-action{min-height:44px;padding:8px 12px}}
+
+/* Match the compact Add School / Pass actions without changing selected compare colors. */
+.rr-school-card-compare{min-height:32px;padding:5px 10px;gap:5px;font-size:12px;line-height:1.2;border-radius:8px;flex:0 0 auto;white-space:nowrap}
+@media(max-width:640px){.rr-school-card-compare{min-height:44px;padding:8px 12px}}

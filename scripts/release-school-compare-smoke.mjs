@@ -42,7 +42,8 @@ assert.match(compare,/<Info size=\{17\}/, 'Comparison provides a clickable circl
 assert.match(compare,/onShowFitInfo\(s.id,e.currentTarget\)/, 'Match icon opens details for its school');
 assert.match(fitModal,/fitInfo.factors.map/, 'Details show factors actually used in the match');
 assert.doesNotMatch(fitModal,/fitInfo.unavailable.join|Not evaluated:|This is not a prediction of recruiting interest or an offer/,'Modal omits verbose unevaluated list and recruiting disclaimer');
-assert.match(fitModal,/Based on \{fitInfo.evaluated\} of \{fitInfo.requested\} preferences evaluated/,'Coverage remains visible inside modal');
+assert.match(fitModal,/fitInfo.evaluated<fitInfo.requested\?"Based on available school information. Some preferences are not yet included."/,'Partial evidence is explained without a numeric ratio');
+assert.doesNotMatch(fitModal,/\{fitInfo.evaluated\} of \{fitInfo.requested\}/,'Modal omits numeric coverage ratio');
 assert.match(athlete,/aria-haspopup="dialog"[\s\S]*?<Info size=\{14\}[\s\S]*?View Details/,'A visible info icon and View Details label open the modal');
 assert.doesNotMatch(athlete,/result.evaluated\}\/\{result.requested\}|title=\{fitTooltip\(result\)\}/,'Card trigger omits coverage count and long tooltip');
 assert.match(athlete,/btn btn-red rr-school-card-action/,'Add School uses compact action style');
@@ -86,3 +87,8 @@ console.log('Find Schools directory, comparison and recommendation regression ch
 
 assert.match(athlete,/id:'all-schools',label:'Search Schools'/,'Search Schools tab label must match the search workflow');
 assert.match(athlete,/>Search Schools<\/h2>/,'Search Schools heading must match the tab');
+
+assert.match(athlete,/<X size=\{13\}\/>Pass<\/button><\/>\}\{compareButton\(s,true\)\}<\/div>/,'Compare shares the Add School and Pass action row');
+assert.doesNotMatch(athlete,/<div className="mt-2">\{compareButton\(s\)\}/,'No separate full-width comparison row');
+assert.match(read('app/polish.css'),/\.rr-school-card-compare\{min-height:32px/,'Compare matches compact desktop height');
+assert.match(read('app/polish.css'),/\.rr-school-card-compare\{min-height:44px/,'Compare retains mobile touch target');
