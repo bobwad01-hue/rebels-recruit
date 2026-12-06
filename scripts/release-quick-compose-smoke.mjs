@@ -25,7 +25,12 @@ assert(quick.includes('setPreviewOpen(false);\n   setNotice')&&coach.includes('s
 assert(presentation.includes('renderEmailHtml(body,bodyHtml)')&&presentation.includes('sandbox=""'),'Preview must use Gmail renderer in sandbox');
 assert(quick.includes('<SignatureSummary')&&coach.includes('<SignatureSummary'),'Signature preview must be shared');
 assert(quick.includes('<SaveTemplateDialog')&&coach.includes('<SaveTemplateDialog'),'Template save must be consolidated');
-for(const source of [quick,coach]){assert(source.includes('<StartingPoint')&&source.includes('<DiscardButton')&&source.includes('<DraftStatus'),'Consistent composer polish');}
+for(const source of [quick,coach]){assert(source.includes('<StartingPoint')&&source.includes('<DiscardButton')&&source.includes('<DraftStatus'),'Consistent composer polish');
+assert(source.includes('savedTemplatesOpen||personalTemplateId')&&source.includes('setPersonalTemplateId(savedPersonalId)'),'Saved template origin must survive restoring a draft');
+assert(source.includes('Start a blank email? This clears the subject, message and attachments.'),'Switching from My Templates must confirm replacing the draft');}
+assert(quick.includes("setPersonalTemplateId(item.id)")&&quick.includes("if(id==='custom'){setSubject('');setBody('');setAttachments([]);return}"),'Quick composer must clear saved-template content, including attachments');
+assert(coach.includes('setPersonalTemplateId(selected.id)')&&coach.includes('resetOwnEmail()')&&coach.includes('setStarter("custom");setOpeningIndex(0);setSubject("");setBody("");setBodyHtml("");setAttachments([]);'),'Coach composer must reset to a truly blank email');
+assert(coach.includes('saved.blankOwnDraft===true')&&coach.includes('if(!meaningful&&!blankOwnDraft)'),'Explicit blank coach draft must not regenerate a template on reopen');
 assert(editor.includes('aria-expanded={personalizationOpen}')&&!editor.includes('<select aria-label="Insert Personalization"'),'Personalization must use custom menu');
 assert(editor.includes('data-[empty=true]:before:content-[attr(data-placeholder)]')&&editor.includes('data-empty={!value.trim()}'),'Empty editor must show writing placeholder even after deleting text');
 assert(quick.includes('!meaningful&&!choice&&!emailAddress.trim()'),'Recipient-only drafts remain recoverable without a misleading saved-message label');

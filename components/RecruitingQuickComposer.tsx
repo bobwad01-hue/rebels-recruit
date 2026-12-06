@@ -49,6 +49,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
  const [recipientName,setRecipientName]=useState('');
  const [templates,setTemplates]=useState<EmailStarter[]>(()=>mergeEmailStarters([]));
  const [templateId,setTemplateId]=useState('custom');
+ const [personalTemplateId,setPersonalTemplateId]=useState<string|null>(null);
  const [personalTemplates,setPersonalTemplates]=useState<{id:string;name:string;subject:string;body:string}[]>([]);
  const [templateName,setTemplateName]=useState('');
  const [templateNotice,setTemplateNotice]=useState('');
@@ -131,6 +132,8 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
      setBody(String(d.body||'').slice(0,20000));
      setBodyHtml(String(d.bodyHtml||'').slice(0,100000));
      setTemplateId(String(d.templateId||'custom'));
+     const savedPersonalId=typeof d.personalTemplateId==='string'&&d.personalTemplateId?d.personalTemplateId:null;
+     setPersonalTemplateId(savedPersonalId);setSavedTemplatesOpen(!!savedPersonalId);
      setOpening(Number(d.opening)||0);
      if(!manualOnly&&Array.isArray(d.ccCoachIds))setCcCoachIds(d.ccCoachIds.map(String).slice(0,10));
      if(d.choice&&['school','coach','email'].includes(d.choice.kind)){
@@ -157,10 +160,10 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
   try{
    if(!meaningful&&!choice&&!emailAddress.trim()&&!recipientName.trim()&&!ccCoachIds.length){window.localStorage.removeItem(draftKey(userId,draftSchoolId));setDraftStatus('');restoredDraft.current=false;return}
    window.localStorage.setItem(draftKey(userId,draftSchoolId),JSON.stringify({
-   choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds
+   choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds,personalTemplateId
    }));setDraftStatus(meaningful?(restoredDraft.current?'restored':'saved'):'');restoredDraft.current=false;
   }catch{setDraftStatus(meaningful?'failed':'')}
- },[draftReady,userId,choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds]);
+ },[draftReady,userId,choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds,personalTemplateId]);
 
  useEffect(()=>{
   if(choice||!showResults||safeSearch(query).length<2){setSchoolResults([]);setCoachResults([]);setSearching(false);setSearchError('');return}
@@ -263,7 +266,8 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
  function loadPersonalTemplate(id:string){
   const item=personalTemplates.find(t=>t.id===id);
   if(!item||!window.confirm('Replace your current draft with this saved message?'))return;
-  setTemplateId('custom');setSubject(item.subject);setBody(item.body);setBodyHtml('');setAttachments([]);
+  setPersonalTemplateId(item.id);setSavedTemplatesOpen(true);
+  setTemplateId('custom');setOpening(0);setSubject(item.subject);setBody(item.body);setBodyHtml('');setAttachments([]);setError('');setNotice('');
   setTemplateNotice('Template loaded. Review your message; your saved signature is added automatically when sending.');
  }
  async function removePersonalTemplate(id:string){
@@ -273,9 +277,9 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
   setPersonalTemplates(current=>current.filter(t=>t.id!==id));setTemplateNotice('Template removed.');
  }
  function applyTemplate(id:string,index=0){
-  setTemplateId(id);setOpening(index);setNotice('');
+  setPersonalTemplateId(null);setTemplateId(id);setOpening(index);setNotice('');setTemplateNotice('');setError('');
   setBodyHtml('');
-  if(id==='custom'){setSubject('');setBody('');return}
+  if(id==='custom'){setSubject('');setBody('');setAttachments([]);return}
   const template=starterById(id,templates),v=values();
   const topic=template.subjectTemplate?fill(template.subjectTemplate,v).split('|')[0].trim():template.label;
   setSubject(buildRecruitingEmailSubject(topic,v,profile?.signature));
@@ -327,7 +331,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
    if(!response.ok||!result.messageId)throw new Error(result.error||'Gmail could not confirm the send.');
    setPreviewOpen(false);
    setNotice(result.logged===false?'Email sent through Gmail, but recruiting activity could not be recorded.':'Email sent through Gmail and recorded in Recruiting Activity.');
-   setSubject('');setBody('');setBodyHtml('');setAttachments([]);setCcCoachIds([]);setTemplateId('custom');setOpening(0);
+   setSubject('');setBody('');setBodyHtml('');setAttachments([]);setCcCoachIds([]);setTemplateId('custom');setPersonalTemplateId(null);setSavedTemplatesOpen(false);setTemplateNotice('');setOpening(0);
    try{window.localStorage.removeItem(draftKey(userId,draftSchoolId))}catch{}
    window.dispatchEvent(new Event('rltnl:coach-emails-updated'));
    window.dispatchEvent(new Event('rebels:data-changed'));
@@ -412,7 +416,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
     </div>
    </details>}
    <div>
-    <StartingPoint active={savedTemplatesOpen?'saved':templateId==='custom'?'custom':'rltnl'} allowSaved={!readOnly} disabled={busy||readOnly} onSelect={mode=>{if(mode==='saved'){setSavedTemplatesOpen(true);return}if(mode==='custom'&&templateId!=='custom'){if(body.trim()&&!window.confirm('Replace your current draft?'))return;applyTemplate('custom')}if(mode==='rltnl'&&templateId==='custom'){if(body.trim()&&!window.confirm('Replace your current draft with a template?'))return;applyTemplate(templates.find(t=>t.id!=='custom')?.id||'custom')}setSavedTemplatesOpen(false)}}/>
+    <StartingPoint active={savedTemplatesOpen||personalTemplateId?'saved':templateId==='custom'?'custom':'rltnl'} allowSaved={!readOnly} disabled={busy||readOnly} onSelect={mode=>{if(mode==='saved'){setSavedTemplatesOpen(true);return}const hasDraft=!!(subject.trim()||body.trim()||bodyHtml.trim()||attachments.length);if(mode==='custom'&&(savedTemplatesOpen||personalTemplateId||templateId!=='custom')){if(hasDraft&&!window.confirm('Start a blank email? This clears the subject, message and attachments.'))return;applyTemplate('custom')}if(mode==='rltnl'&&templateId==='custom'){if(hasDraft&&!window.confirm('Replace your current draft with a template?'))return;applyTemplate(templates.find(t=>t.id!=='custom')?.id||'custom')}setSavedTemplatesOpen(false)}}/>
     {!savedTemplatesOpen&&templateId!=='custom'&&<div className="relative mt-3">
      <label htmlFor="quick-email-template" className="block text-xs font-bold text-slate-700">Choose a starting point</label>
      <select id="quick-email-template" className="input mt-1 w-full appearance-none !pr-12" value={templateId} disabled={busy||readOnly} onChange={e=>applyTemplate(e.target.value)}>
@@ -463,7 +467,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
     <AttachmentButton inputId={attachmentInputId} disabled={busy||readOnly}/>
     {!readOnly&&<TemplateSaveButton disabled={busy||templateBusy||!body.trim()||!subject.trim()} onClick={()=>{setTemplateNotice('');setSaveTemplateOpen(true)}}/>}
     </div><div className="ml-auto flex flex-wrap items-center gap-2">
-    {!readOnly&&<DiscardButton disabled={busy||(!body&&!subject&&!attachments.length)} onClick={()=>{if(window.confirm('Discard this email draft?')){setSubject('');setBody('');setBodyHtml('');setAttachments([]);setTemplateId('custom');setOpening(0);setError('');setNotice('');}}}/>}
+    {!readOnly&&<DiscardButton disabled={busy||(!body&&!subject&&!attachments.length)} onClick={()=>{if(window.confirm('Discard this email draft?')){setSubject('');setBody('');setBodyHtml('');setAttachments([]);setTemplateId('custom');setPersonalTemplateId(null);setSavedTemplatesOpen(false);setTemplateNotice('');setOpening(0);setError('');setNotice('');}}}/>}
     <PreviewButton disabled={busy||!body.trim()} onClick={()=>{setError('');setPreviewOpen(true)}}/>
     <button type="submit" className={emailSendClass(sendDisabled)} disabled={sendDisabled}>
      <Send size={16}/>{readOnly?'Read-only preview':busy?'Sending…':'Send Email'}

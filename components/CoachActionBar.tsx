@@ -97,6 +97,7 @@ export default function CoachActionBar({
       : "";
   const sendGuard=useRef(false);
   const attachmentInputId=useId();
+  const [personalTemplateId,setPersonalTemplateId]=useState<string|null>(null),[blankOwnDraft,setBlankOwnDraft]=useState(false);
   const [savedTemplatesOpen,setSavedTemplatesOpen]=useState(false),[draftStatus,setDraftStatus]=useState<''|'saving'|'saved'|'restored'|'failed'>('');
   const restoredDraft=useRef(false);
   const [previewOpen,setPreviewOpen]=useState(false),[saveTemplateOpen,setSaveTemplateOpen]=useState(false),[templateBusy,setTemplateBusy]=useState(false);
@@ -188,6 +189,7 @@ export default function CoachActionBar({
   function usePersonalTemplate(id: string) {
     const selected = personalTemplates.find((t) => t.id === id);
     if (!selected || !window.confirm("Replace the current draft with this saved template?")) return;
+    setPersonalTemplateId(selected.id);setSavedTemplatesOpen(true);setBlankOwnDraft(false);setOpeningIndex(0);setMessage("");setEmailStatus("idle");
     setStarter("custom");
     setSubject(selected.subject);
     setBody(selected.body);
@@ -385,7 +387,13 @@ export default function CoachActionBar({
     setGmailConnected(connected);
     return connected;
   }
+  function resetOwnEmail(){
+    setPersonalTemplateId(null);setSavedTemplatesOpen(false);setBlankOwnDraft(true);
+    setStarter("custom");setOpeningIndex(0);setSubject("");setBody("");setBodyHtml("");setAttachments([]);
+    setTemplateNotice("");setMessage("");setEmailStatus("idle");setDraftNotice("");setDraftStatus("");
+  }
   async function buildStarter(id: EmailStarterId, index = 0) {
+    setPersonalTemplateId(null);setBlankOwnDraft(false);setTemplateNotice("");
     setStarter(id);
     setOpeningIndex(index);
     setAttachments([]);
@@ -410,7 +418,7 @@ export default function CoachActionBar({
     }
     draftReady.current = false;
     setMessage("");
-    setDraftNotice("");setDraftStatus("");restoredDraft.current=false;setSavedTemplatesOpen(false);
+    setDraftNotice("");setDraftStatus("");restoredDraft.current=false;setSavedTemplatesOpen(false);setPersonalTemplateId(null);setBlankOwnDraft(false);
     setEmailStatus("idle");
     sendGuard.current=false;
     setStartedNewConversation(false);
@@ -425,7 +433,7 @@ export default function CoachActionBar({
     let recovered = false;
     try {
       const saved = JSON.parse(localStorage.getItem(draftKey) || "null");
-      if (saved?.subject && saved?.body) {
+      if (saved && typeof saved.subject==='string' && typeof saved.body==='string' && (saved.subject||saved.body||saved.blankOwnDraft===true)) {
         const p = profile || (await loadProfile());
         const v = values(p);
         const savedStarter = starterById(String(saved.starter || id), templates);
@@ -449,10 +457,13 @@ export default function CoachActionBar({
             ? saved.starter
             : id,
         );
+        const savedPersonalId=typeof saved.personalTemplateId==='string'&&saved.personalTemplateId?saved.personalTemplateId:null;
+        setPersonalTemplateId(savedPersonalId);setSavedTemplatesOpen(!!savedPersonalId);setBlankOwnDraft(saved.blankOwnDraft===true);
         setOpeningIndex(Number(saved.openingIndex || 0));
         setCcCoachIds(Array.isArray(saved.ccCoachIds) ? saved.ccCoachIds : []);
         if (!email && typeof saved.recipientEmail === "string") setRecipientEmail(saved.recipientEmail);
-        setDraftNotice(contextualReply ? "Your saved reply draft was restored." : "Your saved draft was recovered.");restoredDraft.current=true;setDraftStatus("restored");
+        const meaningful=!!(nextSubject.trim()||nextBody.trim());
+        setDraftNotice(meaningful?(contextualReply ? "Your saved reply draft was restored." : "Your saved draft was recovered."):"");restoredDraft.current=meaningful;setDraftStatus(meaningful?"restored":"");
         recovered = true;
       }
     } catch {}
@@ -499,7 +510,8 @@ export default function CoachActionBar({
   }
   useEffect(() => {
     if (!emailOpen || !draftReady.current || emailStatus==="success") return;
-    if(!subject.trim()&&!body.trim()){try{localStorage.removeItem(draftKey)}catch{}setDraftStatus("");return;}
+    const meaningful=!!(subject.trim()||body.trim());
+    if(!meaningful&&!blankOwnDraft){try{localStorage.removeItem(draftKey)}catch{}setDraftStatus("");return;}
     try {
       localStorage.setItem(
         draftKey,
@@ -510,13 +522,15 @@ export default function CoachActionBar({
           includePreviousConversation,
           starter,
           openingIndex,
+          personalTemplateId,
+          blankOwnDraft,
           ccCoachIds,
           recipientEmail: !email ? recipientEmail : undefined,
           savedAt: new Date().toISOString(),
         }),
       );
-      setDraftStatus(restoredDraft.current?"restored":"saved");restoredDraft.current=false;
-    } catch {setDraftStatus("failed")}
+      setDraftStatus(meaningful?(restoredDraft.current?"restored":"saved"):"");restoredDraft.current=false;
+    } catch {setDraftStatus(meaningful?"failed":"")}
   }, [
     emailOpen,
     draftKey,
@@ -526,6 +540,8 @@ export default function CoachActionBar({
     includePreviousConversation,
     starter,
     openingIndex,
+    personalTemplateId,
+    blankOwnDraft,
     ccCoachIds,
     recipientEmail,
     email,
@@ -949,7 +965,7 @@ export default function CoachActionBar({
               ) : (
                 <>
                   <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 sm:p-5">
-                    {!contextualReply&&!staffMode&&<StartingPoint active={savedTemplatesOpen?"saved":starter==="custom"?"custom":"rltnl"} disabled={busy} onSelect={mode=>{if(mode==="saved"){setSavedTemplatesOpen(true);return}if(mode==="custom"&&starter!=="custom"){if(body.trim()&&!window.confirm("Replace your current draft?"))return;void buildStarter("custom")}if(mode==="rltnl"&&starter==="custom"){if(body.trim()&&!window.confirm("Replace your current draft with a template?"))return;const next=templates.find(item=>item.id!=="custom");if(next)void buildStarter(next.id)}setSavedTemplatesOpen(false)}}/>}
+                    {!contextualReply&&!staffMode&&<StartingPoint active={savedTemplatesOpen||personalTemplateId?"saved":starter==="custom"?"custom":"rltnl"} disabled={busy} onSelect={mode=>{if(mode==="saved"){setSavedTemplatesOpen(true);return}const hasDraft=!!(subject.trim()||body.trim()||bodyHtml.trim()||attachments.length);if(mode==="custom"&&(savedTemplatesOpen||personalTemplateId||starter!=="custom")){if(hasDraft&&!window.confirm("Start a blank email? This clears the subject, message and attachments."))return;resetOwnEmail()}if(mode==="rltnl"&&starter==="custom"){if(hasDraft&&!window.confirm("Replace your current draft with a template?"))return;const next=templates.find(item=>item.id!=="custom");if(next)void buildStarter(next.id)}setSavedTemplatesOpen(false)}}/>}
                     {!contextualReply&&!staffMode&&!savedTemplatesOpen&&starter!=="custom" && (
                       <div className="space-y-3">
                     <div>
