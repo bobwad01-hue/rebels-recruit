@@ -153,10 +153,10 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
   if(!draftReady||!userId)return;
   const meaningful=Boolean(subject.trim()||body.trim());
   try{
-   if(!meaningful){window.localStorage.removeItem(draftKey(userId,draftSchoolId));setDraftStatus('');restoredDraft.current=false;return}
+   if(!meaningful&&!choice&&!emailAddress.trim()&&!recipientName.trim()&&!ccCoachIds.length){window.localStorage.removeItem(draftKey(userId,draftSchoolId));setDraftStatus('');restoredDraft.current=false;return}
    window.localStorage.setItem(draftKey(userId,draftSchoolId),JSON.stringify({
    choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds
-   }));setDraftStatus(restoredDraft.current?'restored':'saved');restoredDraft.current=false;
+   }));setDraftStatus(meaningful?(restoredDraft.current?'restored':'saved'):'');restoredDraft.current=false;
   }catch{setDraftStatus(meaningful?'failed':'')}
  },[draftReady,userId,choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds]);
 

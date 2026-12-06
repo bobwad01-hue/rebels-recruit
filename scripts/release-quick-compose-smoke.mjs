@@ -17,7 +17,8 @@ assert(quick.includes('<SignatureSummary')&&coach.includes('<SignatureSummary'),
 assert(quick.includes('<SaveTemplateDialog')&&coach.includes('<SaveTemplateDialog'),'Template save must be consolidated');
 for(const source of [quick,coach]){assert(source.includes('<StartingPoint')&&source.includes('<DiscardButton')&&source.includes('<DraftStatus'),'Consistent composer polish');}
 assert(editor.includes('aria-expanded={personalizationOpen}')&&!editor.includes('<select aria-label="Insert Personalization"'),'Personalization must use custom menu');
-assert(editor.includes('empty:before:content-[attr(data-placeholder)]'),'Empty editor must show writing placeholder');
+assert(editor.includes('data-[empty=true]:before:content-[attr(data-placeholder)]')&&editor.includes('data-empty={!value.trim()}'),'Empty editor must show writing placeholder even after deleting text');
+assert(quick.includes('!meaningful&&!choice&&!emailAddress.trim()'),'Recipient-only drafts remain recoverable without a misleading saved-message label');
 assert(quick.includes('onChange={(plain,html)=>{setBody(plain);setBodyHtml(html)}'));
 assert(quick.includes('choice,subject,body,bodyHtml,templateId'));
 assert(quick.includes('body:prepared.body,bodyHtml:prepared.bodyHtml,attachments,emailPurpose:templateId'), 'Quick composer must send the body and formatted HTML with the automatic signature');
