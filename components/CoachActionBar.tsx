@@ -31,6 +31,8 @@ import RichEmailEditor, {
 } from "@/components/RichEmailEditor";
 import EmailSubjectSettings from "@/components/EmailSubjectSettings";
 import EmailSignatureSettings from "@/components/EmailSignatureSettings";
+import {EmailPreview,PreviewButton,SaveTemplateDialog,SignatureSummary} from "@/components/EmailComposerPresentation";
+import {hasEmbeddedRecruitingSignature,withRecruitingEmailSignature} from "@/lib/recruiting-email-signature";
 import RecruitingEmailReader from "@/components/RecruitingEmailReader";
 import { buildRecruitingEmailSubject, formatDraftSignaturePhones, formatEmailPhone, hasUnresolvedRecruitingSubjectFields } from "@/lib/recruiting-email-format";
 import {gmailSubjectChanged} from "@/lib/gmail-reply-context";
@@ -94,6 +96,7 @@ export default function CoachActionBar({
       ? [params.get("action") || "starter", params.get("replyEmail") || "", params.get("interaction") || "", params.get("sentInteraction") || "", params.get("emailStarter") || ""].join(":")
       : "";
   const sendGuard=useRef(false);
+  const [previewOpen,setPreviewOpen]=useState(false),[saveTemplateOpen,setSaveTemplateOpen]=useState(false),[templateBusy,setTemplateBusy]=useState(false);
   const [emailOpen, setEmailOpen] = useState(false),
     [recipientEmail, setRecipientEmail] = useState(email || emailOverride || ""),
     [recipientSavedNotice, setRecipientSavedNotice] = useState(""),
@@ -162,8 +165,12 @@ export default function CoachActionBar({
       return;
     }
     if (personalTemplates.length >= 30) { setTemplateNotice("You have 30 templates. Delete an old template before saving another."); return; }
+    if(templateBusy)return;
+    setTemplateBusy(true);
     const {data,error}=await c.from("athlete_email_templates").insert({athlete_user_id:personalTemplateOwner,name:name.slice(0,80),subject:subject.slice(0,200),body:body.slice(0,30000)}).select("id,name,subject,body").single();
+    setTemplateBusy(false);
     if (error || !data) { setTemplateNotice("Could not save your template. Please try again."); return; }
+    setSaveTemplateOpen(false);
     setPersonalTemplates(current=>[data,...current].slice(0,30));
     setTemplateName("");
     setTemplateNotice("Saved to My Templates. You can use it on your other devices.");
@@ -276,7 +283,7 @@ export default function CoachActionBar({
   function compose(id: EmailStarterId, index: number, p: any) {
     const s = starterById(id, templates),
       v = values(p),
-      sig = signature(p),
+      sig = staffMode ? signature(p) : "",
       lastName = coachName.trim().split(/\s+/).slice(-1)[0] || coachName;
     setBodyHtml("");
     if (id === "custom") {
@@ -448,7 +455,7 @@ export default function CoachActionBar({
     } catch {}
     if (!recovered) {
       if (contextualReply) {
-        {const p=profile || (await loadProfile());const lastName=coachName.trim().split(/\s+/).slice(-1)[0]||coachName;const sig=signature(p);const kind=contextualReply.kind,choice=contextualReply.choice||"";const drafts:Record<string,{subject:string;body:string}>={
+        {const p=profile || (await loadProfile());const lastName=coachName.trim().split(/\s+/).slice(-1)[0]||coachName;const sig=staffMode?signature(p):"";const kind=contextualReply.kind,choice=contextualReply.choice||"";const drafts:Record<string,{subject:string;body:string}>={
           camp_invitation:{subject:"Re: Camp Invitation",body:choice==="cannot_attend"?"Thank you for thinking of me and for the invitation. Unfortunately, I won't be able to attend, but I really appreciate you reaching out.": "Thank you for sending me the camp information. I'm definitely interested and will take a look at the details. I really appreciate you reaching out!"},
           call_request:{subject:"Re: Call",body:choice==="need_time"?"Thank you for reaching out. I'd really like to talk. The suggested time doesn't work for me, but I'd be happy to find another time that works for both of us.":"Thank you for reaching out. I'd be happy to set up a call and look forward to talking with you."},
           visit_invitation:{subject:"Re: Visit",body:choice==="cannot_attend"?"Thank you very much for the invitation. Unfortunately, I won't be able to make that date, but I really appreciate you thinking of me.":"Thank you for the invitation. I'm very interested in visiting and would love to work out the details."},
@@ -479,6 +486,7 @@ export default function CoachActionBar({
 
   function closeEmail() {
     if (busy) return;
+    setPreviewOpen(false);setSaveTemplateOpen(false);
     setEmailOpen(false);
     if (params.get("action") === "recruiting-reply" || params.get("action") === "camp-reply" || params.get("action") === "continue-thread" || params.has("emailStarter")) {
       const url = new URL(window.location.href);
@@ -630,8 +638,8 @@ export default function CoachActionBar({
           ccCoachIds,
           athleteUserId: ctx.athlete,
           subject,
-          body,
-          bodyHtml,
+          body:preparedEmail.body,
+          bodyHtml:preparedEmail.bodyHtml,
           includePreviousConversation:changedReplySubject?includePreviousConversation:false,
           emailPurpose: starter,
           attachments,
@@ -761,9 +769,12 @@ export default function CoachActionBar({
     coachFullName: withoutTitle,
     collegeName: (collegeName || "").trim(),
   };
-  const personalizedBody = resolveEmailPersonalization(body, personalizationValues);
+  const emailSignature=staffMode?"":signature(profile);
+  const preparedEmail=withRecruitingEmailSignature(body,bodyHtml,emailSignature);
+  const personalizedBody = resolveEmailPersonalization(preparedEmail.body, personalizationValues);
+  const personalizedHtml = resolveEmailPersonalization(preparedEmail.bodyHtml, personalizationValues,true);
   const personalizedSubject = resolveEmailPersonalization(subject, personalizationValues);
-  const personalizationMissing = [...new Set([...personalizedBody.missing, ...personalizedSubject.missing])];
+  const personalizationMissing = [...new Set([...personalizedBody.missing, ...personalizedSubject.missing, ...personalizedHtml.missing])];
   const hasPersonalization = hasEmailPersonalizationTokens(body) || hasEmailPersonalizationTokens(subject);
   return (
     <div className="w-full">
@@ -899,7 +910,7 @@ export default function CoachActionBar({
               data-rr-fullscreen-dialog
               aria-modal="true"
               aria-labelledby="email-dialog-title"
-              className={'flex w-full flex-col overflow-hidden bg-white shadow-2xl ' + (emailStatus === 'success' ? 'max-w-md rounded-2xl' : 'h-[100dvh] max-w-4xl sm:h-[90dvh] sm:max-h-[880px] sm:rounded-2xl')}
+              className={'flex w-full flex-col overflow-hidden bg-white shadow-2xl ' + (emailStatus === 'success' ? 'max-w-md rounded-2xl' : 'h-[100dvh] max-w-6xl sm:h-[94dvh] sm:max-h-[1000px] sm:rounded-2xl')}
             >
               {emailStatus !== "success" && <div className="shrink-0 border-b p-4 sm:p-5 flex justify-between gap-4">
                 <div>
@@ -938,7 +949,7 @@ export default function CoachActionBar({
                 <>
                   <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-4 sm:p-5">
                     {!contextualReply && (
-                      <div className="space-y-4">
+                      <details className="rounded-xl border bg-white px-3 py-2" open={starter!=="custom"||undefined}><summary className="cursor-pointer text-sm font-bold">Starting point · {current.label}</summary><div className="mt-2 space-y-3">
                     <div>
                       <label htmlFor="coach-email-starter" className="text-xs uppercase font-bold muted">
                         Email starting point
@@ -987,7 +998,7 @@ export default function CoachActionBar({
                         </p>
                       </div>
                     )}
-                      </div>
+                      </div></details>
                     )}
                     <div className={contextualReply ? "grid gap-3 sm:grid-cols-2" : "space-y-4"}>
                     <div>
@@ -1109,49 +1120,15 @@ export default function CoachActionBar({
                           ) : (
                             <p className="font-semibold text-slate-700">Personalized for {coachName}{collegeName ? " · " + collegeName : ""}. These values update for each coach; saved templates stay reusable.</p>
                           )}
-                          <details className="mt-1.5">
-                            <summary className="cursor-pointer font-bold text-red-700">Preview completed email</summary>
-                            <div className="mt-2 max-h-60 overflow-auto rounded-lg border bg-white p-3 text-slate-800">
-                              <p className="mb-2 font-semibold">Subject: {personalizedSubject.text}</p>
-                              <pre className="whitespace-pre-wrap break-words font-sans">{personalizedBody.text}</pre>
-                            </div>
-                          </details>
+
                         </section>
                       )}
-                      <div className="text-xs text-slate-500 mt-2">
-                        Choose a font and text size, or select text to format it. Use bold, italic, underline, links, bullets or numbered
-                        lists. Up to 5 attachments; 2.5 MB each and 3 MB
-                        combined. For larger videos, paste a shareable link from YouTube,
-                        Hudl, SportsRecruits, Vimeo or Google Drive.
-                      </div>
-                        {!staffMode && (
-                        <section className="mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
-                          <h3 className="text-sm font-black text-slate-900">My Templates</h3>
-                          <p className="mt-1 text-xs text-slate-600">Like what you wrote? Save it and reuse it for another coach. Templates are private and available across your devices.</p>
-                          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                            <input aria-label="New template name" className="input min-w-0 flex-1" placeholder="Name this message (e.g. Tournament introduction)" maxLength={80} value={templateName} onChange={(event)=>setTemplateName(event.target.value)} disabled={busy}/>
-                            <button type="button" className="btn border bg-white font-bold" onClick={()=>void savePersonalTemplate()} disabled={busy}>Save as Template</button>
-                          </div>
-                          {personalTemplates.length > 0 && (
-                            <div className="mt-3">
-                              <label htmlFor="my-email-templates" className="text-xs font-bold text-slate-700">Reuse a saved message</label>
-                              <select id="my-email-templates" className="input mt-1 w-full" value="" disabled={busy} onChange={(event)=>usePersonalTemplate(event.target.value)}>
-                                <option value="">Choose one of My Templates…</option>
-                                {personalTemplates.map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}
-                              </select>
-                              <div className="mt-2 flex flex-wrap gap-1.5">
-                                {personalTemplates.map(item=><button key={item.id} type="button" disabled={busy} onClick={()=>void deletePersonalTemplate(item.id)} className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600 hover:border-red-200 hover:text-red-700" title={`Delete ${item.name}`}>Remove {item.name}</button>)}
-                              </div>
-                            </div>
-                          )}
-                          {templateNotice && <p role="status" className="mt-2 text-xs font-semibold text-slate-700">{templateNotice}</p>}
-                        </section>
-                      )}
-                    {!staffMode&&<EmailSignatureSettings
-                        profile={profile}
-                        disabled={busy}
-                        onSaved={next=>setProfile((p:any)=>({...p,signature:{...(p?.signature||{}),...next}}))}
-                      />}
+                      {!staffMode&&<SignatureSummary signature={emailSignature} embedded={hasEmbeddedRecruitingSignature(body,emailSignature)}>
+                       <EmailSignatureSettings profile={profile} disabled={busy} onSaved={next=>setProfile((p:any)=>({...p,signature:{...(p?.signature||{}),...next}}))}/>
+                      </SignatureSummary>}
+                      <p className="mt-2 text-xs text-slate-500">5 attachments max · 2.5 MB each · 3 MB total. Share larger videos via a link. Attachments are not saved in drafts.</p>
+                      {!staffMode&&<details className="mt-2 rounded-xl border bg-white p-3"><summary className="cursor-pointer text-sm font-bold">My Templates</summary>{personalTemplates.length>0?<div className="mt-2 space-y-2"><select aria-label="Reuse a saved message" className="input w-full" value="" disabled={busy} onChange={event=>usePersonalTemplate(event.target.value)}><option value="">Choose a saved template…</option>{personalTemplates.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select><div className="flex flex-wrap gap-2">{personalTemplates.map(item=><button key={item.id} type="button" disabled={busy} className="btn text-xs" onClick={()=>void deletePersonalTemplate(item.id)}>Remove {item.name}</button>)}</div></div>:<p className="mt-2 text-xs text-slate-500">No saved templates yet.</p>}</details>}
+                      {templateNotice&&!saveTemplateOpen&&<p role="status" className="mt-2 text-xs text-slate-600">{templateNotice}</p>}
                     </div>
                     {contextualReply?.originalEmail && (
                       <section aria-label={contextualReply.sentInteractionId ? "Previous sent email" : "Previous coach email"} className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
@@ -1239,7 +1216,11 @@ export default function CoachActionBar({
                         )}
                       </div>
                     )}
-                    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                    <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                      <span className="mr-auto text-xs text-slate-500">Draft stored on this device when available.</span>
+                      <PreviewButton disabled={busy||!body.trim()} onClick={()=>{setPreviewOpen(true);if(changedReplySubject&&includePreviousConversation&&!quotedPreview)void previewPreviousConversation()}}/>
+                      {!staffMode&&<button type="button" className="btn" disabled={busy||templateBusy||!subject.trim()||!body.trim()} onClick={()=>{setTemplateNotice("");setSaveTemplateOpen(true)}}>Save as Template</button>}
+                      <button type="button" className="btn" disabled={busy} onClick={()=>{if(window.confirm("Discard this email draft?")){draftReady.current=false;try{localStorage.removeItem(draftKey)}catch{}setSubject("");setBody("");setBodyHtml("");setAttachments([]);closeEmail()}}}>Discard Draft</button>
                       <button
                         className="btn"
                         disabled={busy}
@@ -1269,6 +1250,8 @@ export default function CoachActionBar({
           </div>,
           document.body,
         )}
+      {emailOpen&&previewOpen&&<EmailPreview to={contextualReply?.sentInteractionId?(contextualReply.recipientEmail||email||recipientEmail):email||recipientEmail} cc={schoolCoaches.filter(co=>ccCoachIds.includes(co.id)).map(co=>co.email||"").filter(Boolean)} subject={personalizedSubject.text} body={personalizedBody.text} bodyHtml={personalizedHtml.text} attachments={attachments} missing={personalizationMissing} quote={changedReplySubject&&includePreviousConversation?quotedPreview?.text:undefined} quotePending={changedReplySubject&&includePreviousConversation&&quotedPreviewLoading} quoteError={changedReplySubject&&includePreviousConversation?quotedPreviewError:undefined} onClose={()=>setPreviewOpen(false)}/>}
+      {emailOpen&&saveTemplateOpen&&<SaveTemplateDialog name={templateName} onName={setTemplateName} onSave={()=>void savePersonalTemplate()} notice={templateNotice} busy={templateBusy} onClose={()=>{if(!templateBusy)setSaveTemplateOpen(false)}}/>}
     </div>
   );
 }

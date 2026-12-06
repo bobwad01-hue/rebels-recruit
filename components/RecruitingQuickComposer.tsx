@@ -8,6 +8,8 @@ import {buildRecruitingEmailSubject,hasUnresolvedRecruitingSubjectFields} from '
 import RichEmailEditor,{type EmailAttachment} from '@/components/RichEmailEditor';
 import EmailSignatureSettings from '@/components/EmailSignatureSettings';
 import EmailSubjectSettings from '@/components/EmailSubjectSettings';
+import {EmailPreview,PreviewButton,SaveTemplateDialog,SignatureSummary} from '@/components/EmailComposerPresentation';
+import {resolveEmailPersonalization} from '@/lib/email-personalization';
 import {buildRecruitingEmailSignature,hasEmbeddedRecruitingSignature,withRecruitingEmailSignature} from '@/lib/recruiting-email-signature';
 
 type School={id:string;name:string;city?:string|null;state?:string|null};
@@ -49,6 +51,8 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
  const [templateName,setTemplateName]=useState('');
  const [templateNotice,setTemplateNotice]=useState('');
  const [templateBusy,setTemplateBusy]=useState(false);
+ const [previewOpen,setPreviewOpen]=useState(false),[saveTemplateOpen,setSaveTemplateOpen]=useState(false),[savedTemplatesOpen,setSavedTemplatesOpen]=useState(false);
+ const [draftSaved,setDraftSaved]=useState(false);
  const [opening,setOpening]=useState(0);
  const [profile,setProfile]=useState<any>(null);
  const [subject,setSubject]=useState('');
@@ -85,6 +89,10 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
   ncaa:profile?.signature?.ncaaNumber||profile?.athlete?.ncaa_number||'',
  },profile?.signature||{});
  const signatureAlreadyInDraft=hasEmbeddedRecruitingSignature(body,emailSignature);
+ const personalizationValues={coachFirstName:selectedCoach?.first_name||'',coachLastName:selectedCoach?.last_name||'',coachFullName:selectedCoach?nameOf(selectedCoach):'',collegeName:selectedSchool?.name||''};
+ const preparedPreview=withRecruitingEmailSignature(body,bodyHtml,emailSignature);
+ const previewSubject=resolveEmailPersonalization(subject.trim(),personalizationValues),previewBody=resolveEmailPersonalization(preparedPreview.body,personalizationValues),previewHtml=resolveEmailPersonalization(preparedPreview.bodyHtml,personalizationValues,true);
+ const personalizationMissing=[...new Set([...previewSubject.missing,...previewBody.missing,...previewHtml.missing])];
 
  useEffect(()=>{
   let alive=true;
@@ -142,7 +150,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
   if(!draftReady||!userId)return;
   try{window.localStorage.setItem(draftKey(userId,draftSchoolId),JSON.stringify({
    choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds
-  }))}catch{/* Draft persistence is best effort. */}
+  }));setDraftSaved(true)}catch{setDraftSaved(false)}
  },[draftReady,userId,choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds]);
 
  useEffect(()=>{
@@ -235,7 +243,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
   const {data,error}=await createClient().from('athlete_email_templates').insert({athlete_user_id:userId,name:templateName.trim().slice(0,80),subject:subject.slice(0,200),body:body.slice(0,30000)}).select('id,name,subject,body').single();
   setTemplateBusy(false);
   if(error||!data){setTemplateNotice('Unable to save template. Please try again.');return}
-  setPersonalTemplates(current=>[data,...current]);setTemplateName('');setTemplateNotice('Saved privately. Available on your other devices.');
+  setPersonalTemplates(current=>[data,...current]);setTemplateName('');setSaveTemplateOpen(false);setTemplateNotice('Saved privately. Available on your other devices.');
  }
  function loadPersonalTemplate(id:string){
   const item=personalTemplates.find(t=>t.id===id);
@@ -279,6 +287,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
    setError('Replace the bracketed template prompts with your own details before sending.');return;
   }
   const prepared=withRecruitingEmailSignature(body,bodyHtml,emailSignature);
+  if(personalizationMissing.length){setError('Complete or remove these personalization fields: '+personalizationMissing.join(', '));return;}
   if(prepared.body.length>20000||prepared.bodyHtml.length>100000){setError('Your email, including its signature, is too long.');return;}
   if(connected!==true){setError('Connect Gmail in Settings before sending an email.');return}
   if(ccLoading){setError('Wait for additional coach recipients to load.');return}
@@ -296,7 +305,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
      subject:subject.trim(),body:prepared.body,bodyHtml:prepared.bodyHtml,attachments,emailPurpose:templateId
     }:{
      collegeId:selectedSchool?.id||null,recipientEmail:to,recipientName,
-     subject:subject.trim(),body:prepared.body,bodyHtml:prepared.bodyHtml,attachments,emailPurpose:templateId
+     subject:previewSubject.text,body:previewBody.text,bodyHtml:previewHtml.text,attachments,emailPurpose:templateId
     })
    });
    const result=await response.json().catch(()=>({}));
@@ -311,10 +320,10 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
   finally{setBusy(false);onBusyChange?.(false)}
  }
  return <section className="card w-full min-w-0 p-4 sm:p-5" aria-label="Compose recruiting email">
-  <div className="flex items-start gap-3">
+  <div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3">
    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700"><Mail size={20}/></div>
    <div className="min-w-0"><h2 className="text-lg font-black">Compose Email</h2>
-    <p className="mt-1 text-sm text-slate-600">Start a recruiting conversation with any college coach. You do not need an existing Connection.</p></div>
+    <p className="mt-1 text-sm text-slate-600">Email any college coach, even without an existing Connection.</p></div></div><span role="status" className="text-xs text-slate-500">{draftSaved?"Draft saved on this device":"Draft storage not confirmed"}</span>
   </div>
   {loading?<p className="mt-5 text-sm text-slate-600">Preparing your email composer…</p>:
   <form onSubmit={send} className="mt-5 space-y-4">
@@ -384,19 +393,20 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
     </div>
    </details>}
    <div>
-    <label className="block text-sm font-black">How would you like to start?</label>
-    <div className="mt-2 grid grid-cols-2 gap-2" role="group" aria-label="Email writing approach">
-     <button type="button" disabled={busy||readOnly} aria-pressed={templateId==='custom'} onClick={()=>{if(templateId!=='custom')applyTemplate('custom')}} className={`rounded-xl border px-3 py-3 text-left text-sm font-bold transition ${templateId==='custom'?'border-red-500 bg-red-50 text-red-800':'border-slate-200 bg-white text-slate-700 hover:border-red-300'}`}>Write My Own<span className="mt-1 block text-xs font-normal">Use your own words</span></button>
-     <button type="button" disabled={busy||readOnly} aria-pressed={templateId!=='custom'} onClick={()=>{if(templateId==='custom')applyTemplate(templates.find(t=>t.id!=='custom')?.id||'custom')}} className={`rounded-xl border px-3 py-3 text-left text-sm font-bold transition ${templateId!=='custom'?'border-red-500 bg-red-50 text-red-800':'border-slate-200 bg-white text-slate-700 hover:border-red-300'}`}>Start With a Template<span className="mt-1 block text-xs font-normal">A helpful starting point</span></button>
+    <div className="flex flex-wrap items-center gap-2">
+     <span className="mr-1 text-sm font-bold">Starting point</span>
+     <button type="button" disabled={busy||readOnly} aria-pressed={templateId==='custom'&&!savedTemplatesOpen} onClick={()=>{setSavedTemplatesOpen(false);if(templateId!=='custom'&&(!body.trim()||window.confirm('Replace your current draft?')))applyTemplate('custom')}} className={'btn text-xs '+(templateId==='custom'&&!savedTemplatesOpen?'border-red-500 bg-red-50 text-red-700':'')}>Write My Own</button>
+     <button type="button" disabled={busy||readOnly} aria-pressed={templateId!=='custom'&&!savedTemplatesOpen} onClick={()=>{setSavedTemplatesOpen(false);if(templateId==='custom'&&(!body.trim()||window.confirm('Replace your current draft with a template?')))applyTemplate(templates.find(t=>t.id!=='custom')?.id||'custom')}} className={'btn text-xs '+(templateId!=='custom'&&!savedTemplatesOpen?'border-red-500 bg-red-50 text-red-700':'')}>RLTNL Templates</button>
+     {!readOnly&&<button type="button" className={'btn text-xs '+(savedTemplatesOpen?'border-red-500 bg-red-50 text-red-700':'')} aria-expanded={savedTemplatesOpen} onClick={()=>setSavedTemplatesOpen(v=>!v)} disabled={busy}>My Templates</button>}
     </div>
-    {templateId!=='custom'&&<div className="relative mt-3">
+    {!savedTemplatesOpen&&templateId!=='custom'&&<div className="relative mt-3">
      <label htmlFor="quick-email-template" className="block text-xs font-bold text-slate-700">Choose a starting point</label>
      <select id="quick-email-template" className="input mt-1 w-full appearance-none !pr-12" value={templateId} disabled={busy||readOnly} onChange={e=>applyTemplate(e.target.value)}>
       {templates.filter(t=>t.id!=='custom').map(t=><option key={t.id} value={t.id}>{t.label}</option>)}
      </select>
      <ChevronDown aria-hidden="true" size={18} className="pointer-events-none absolute right-4 bottom-3 text-slate-600"/>
     </div>}
-    {templateId!=='custom'&&<div className="mt-2 rounded-lg border bg-slate-50 p-3 text-xs text-slate-600">
+    {!savedTemplatesOpen&&templateId!=='custom'&&<div className="mt-2 rounded-lg border bg-slate-50 p-3 text-xs text-slate-600">
      <div className="flex items-center gap-2 font-bold text-slate-800"><Sparkles size={15} className="text-red-600"/>RLTNL Email Playbook</div>
      <p className="mt-1">{currentTemplate.guidance}</p>
      {currentTemplate.openings.length>1&&<div className="mt-2 flex flex-wrap gap-2">{currentTemplate.openings.map((o,i)=>
@@ -404,8 +414,8 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
        className={'rounded-lg border px-2.5 py-1.5 text-xs font-bold '+(opening===i?'border-red-600 bg-red-50 text-red-700':'bg-white')}>{o.label}</button>)}</div>}
     </div>}
    </div>
-   {!readOnly&&personalTemplates.length>0&&<div className="rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
-    <h3 className="text-sm font-black text-slate-900">My Saved Templates</h3>
+   {!readOnly&&savedTemplatesOpen&&<div className="rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
+    <h3 className="text-sm font-black text-slate-900">My Templates</h3>{!personalTemplates.length&&<p className="mt-1 text-xs text-slate-600">No saved templates yet. Save a message using the action below.</p>}
     <p className="mt-1 text-xs text-slate-600">Start from a message you've written before, then personalize it for this coach.</p>
     {!!personalTemplates.length&&<div className="mt-3 space-y-2">
      <label htmlFor="quick-personal-template" className="block text-xs font-bold text-slate-700">Reuse one of My Templates</label>
@@ -420,37 +430,31 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
    </EmailSubjectSettings>
    <div>
     <label className="text-sm font-black">Message</label>
-    <RichEmailEditor compact value={body} html={bodyHtml}
+    <RichEmailEditor compact value={body} html={bodyHtml} personalizationValues={personalizationValues}
      onChange={(plain,html)=>{setBody(plain);setBodyHtml(html)}}
      attachments={attachments} onAttachmentsChange={setAttachments} disabled={busy||readOnly}/>
-    {emailSignature&&<div className="mt-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-3" aria-label="Email signature preview">
-     <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-700"><span>My Email Signature</span><span className="text-slate-500">{signatureAlreadyInDraft?'Already included in your message':'Automatically included when sent'}</span></div>
-     {!signatureAlreadyInDraft&&<pre className="mt-2 whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-slate-700">{emailSignature}</pre>}
-     {signatureAlreadyInDraft&&<p className="mt-1 text-xs text-slate-600">This draft already contains a profile-summary signature, so RLTNL will not add a second copy.</p>}
-    </div>}
-    <p className="mt-2 text-xs text-slate-500">Choose a font and size, format selected text, add links or attachments. Up to 5 attachments (2.5 MB each, 3 MB total). For larger videos, paste a shareable link from YouTube, Hudl, SportsRecruits, Vimeo or Google Drive.</p>
-    <EmailSignatureSettings profile={profile} disabled={busy||readOnly} onSaved={next=>setProfile((current:any)=>({...current,signature:{...(current?.signature||{}),...next}}))}/>
+    <SignatureSummary signature={emailSignature} embedded={signatureAlreadyInDraft}>
+     <EmailSignatureSettings profile={profile} disabled={busy||readOnly} onSaved={next=>setProfile((current:any)=>({...current,signature:{...(current?.signature||{}),...next}}))}/>
+    </SignatureSummary>
+    <p className="mt-2 text-xs text-slate-500">5 attachments max · 2.5 MB each · 3 MB total. Share larger videos via a link. Attachments are not saved in drafts.</p>
    </div>
-   {!readOnly&&<section className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 sm:p-4">
-    <h3 className="text-sm font-black text-slate-900">My Templates</h3>
-    <p className="mt-1 text-xs text-slate-600">Save your own email to reuse with other coaches. Your templates are private and sync across devices.</p>
-    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-     <input aria-label="Template name" className="input min-w-0 flex-1" maxLength={80} placeholder="Name this message (e.g. Tournament introduction)" value={templateName} onChange={e=>setTemplateName(e.target.value)} disabled={busy||templateBusy}/>
-     <button type="button" className="btn border bg-white font-bold" onClick={()=>void savePersonalTemplate()} disabled={busy||templateBusy}>{templateBusy?'Saving…':'Save as Template'}</button>
-    </div>
-    {templateNotice&&<p role="status" className="mt-2 text-xs font-semibold text-slate-700">{templateNotice}</p>}
-   </section>}
+   {templateNotice&&!saveTemplateOpen&&<p role="status" className="text-xs text-slate-600">{templateNotice}</p>}
    {connected===false&&<p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
     Connect Gmail before sending. <Link href="/settings" className="font-bold underline">Gmail settings</Link>
    </p>}
    {error&&<p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
    {notice&&<p role="status" className="flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-semibold text-green-800"><CheckCircle2 size={17}/>{notice}</p>}
-   <div className="flex flex-wrap items-center justify-between gap-3">
-    <p className="text-xs text-slate-500">Your message draft is saved on this device (attachments are not saved). Sending is tracked in RLTNL.</p>
+   <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t bg-white py-3 sm:justify-end">
+    <span className="mr-auto text-xs text-slate-500">Sent emails are tracked in RLTNL.</span>
+    <PreviewButton disabled={busy||!body.trim()} onClick={()=>setPreviewOpen(true)}/>
+    {!readOnly&&<button type="button" className="btn" disabled={busy||templateBusy||!body.trim()||!subject.trim()} onClick={()=>{setTemplateNotice('');setSaveTemplateOpen(true)}}>Save as Template</button>}
+    {!readOnly&&<button type="button" className="btn" disabled={busy||(!body&&!subject&&!attachments.length)} onClick={()=>{if(window.confirm('Discard this email draft?')){setSubject('');setBody('');setBodyHtml('');setAttachments([]);setTemplateId('custom');setOpening(0);setError('');setNotice('');}}}>Discard Draft</button>}
     <button type="submit" className="btn btn-red" disabled={busy||loading||ccLoading||readOnly||connected!==true||!validEmail(emailAddress)||!subject.trim()||!body.trim()}>
      <Send size={16}/>{readOnly?'Read-only preview':busy?'Sending…':'Send Email'}
     </button>
    </div>
   </form>}
+ {previewOpen&&<EmailPreview to={emailAddress} cc={ccOptions.filter(co=>ccCoachIds.includes(co.id)).map(co=>co.email||'').filter(Boolean)} subject={previewSubject.text} body={previewBody.text} bodyHtml={previewHtml.text} attachments={attachments} missing={personalizationMissing} onClose={()=>setPreviewOpen(false)}/>}
+ {saveTemplateOpen&&<SaveTemplateDialog name={templateName} onName={setTemplateName} onSave={()=>void savePersonalTemplate()} notice={templateNotice} busy={templateBusy} onClose={()=>{if(!templateBusy)setSaveTemplateOpen(false)}}/>}
  </section>;
 }
