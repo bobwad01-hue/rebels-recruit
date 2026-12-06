@@ -10,13 +10,18 @@ const legacy = read('app/compare/page.tsx');
 const fitEngine = read('lib/college-fit.ts');
 const programHook = read('lib/use-college-fit-programs.ts');
 
-for(const [role,page] of [['athlete',athlete],['parent',parent],['advisor',advisor]]){
+for(const [role,page] of [['parent',parent],['advisor',advisor]]){
   assert.match(page,/\[browse,setBrowse\]=useState\(true\)/,role+' directory must open by default');
   assert.match(page,/Explore All Schools \(Directory\)/,role+' directory must be clearly labeled');
   assert.match(page,/<SchoolCompare schools=\{schools\}/,role+' must offer school comparison');
 }
-assert.ok(athlete.indexOf('Explore All Schools (Directory)')<athlete.indexOf('<SchoolCompare schools={schools}'),'Athlete directory comes before compare');
-assert.ok(athlete.indexOf('<SchoolCompare schools={schools}')<athlete.indexOf('<div className="space-y-10">{displayGroups.map'),'Athlete recommendations remain after compare');
+assert.match(athlete,/activeView==='for-you'/,'Recommendations have a dedicated view');
+assert.match(athlete,/activeView==='all-schools'/,'Directory has a dedicated view');
+assert.match(athlete,/activeView==='compare-schools'/,'Comparison has a dedicated view');
+assert.match(athlete,/selectedIds=\{compareIds\} onSelectedChange=\{setCompareIds\}/,'Comparison uses persistent athlete selection');
+assert.match(athlete,/compareStorageKey\(userId\)/,'Selections must be stored by authenticated user');
+assert.match(athlete,/discoverView\(window.location.hash\)/,'Legacy comparison links open the correct view');
+assert.match(athlete,/quietEmpty/,'Empty review labels have reduced visual prominence');
 for(const [role,page] of [['parent',parent],['advisor',advisor]]){
   assert.match(page,/\{browse&&<section className="mt-7">/,role+' directory must not replace recommendations');
   assert.match(page,/<\/section>}<SchoolCompare schools=\{schools\}/,role+' comparison follows directory');
@@ -30,12 +35,12 @@ assert.match(compare,/schoolHref/, 'School links must preserve role context');
 assert.match(compare,/\.from\('college_programs'\)/, 'Comparison uses populated reported academic programs');
 assert.doesNotMatch(compare,/\.from\('college_majors'\)/, 'Comparison must not rely on the empty legacy college_majors table');
 assert.match(compare,/Verified cost data isn’t available/, 'Missing costs are explained without a large notice');
-assert.match(compare,/return r.percent\+'% Match';/, 'Comparison shows only the match percentage');
-assert.doesNotMatch(compare,/factors checked/, 'Comparison omits evaluated-factor count from the visible score');
+assert.match(compare,/return r.percent\+'% Match · '\+r.evaluated/, 'Comparison shows match and evidence coverage');
+assert.match(compare,/r.requested\+' checked'/,'Comparison includes requested factor count');
 assert.match(compare,/<Info size=\{17\}/, 'Comparison provides a clickable circled info icon');
 assert.match(compare,/onShowFitInfo\(s.id,e.currentTarget\)/, 'Match icon opens details for its school');
 assert.match(compare,/fitInfo.factors.map/, 'Details show only factors actually used in the match');
-assert.doesNotMatch(compare,/fitInfo.unavailable/, 'Details do not list factors excluded from scoring');
+assert.match(compare,/fitInfo.unavailable.join/, 'Details clearly list factors excluded from scoring');
 assert.match(compare,/role="dialog" aria-modal="true" aria-labelledby="fit-info-title"/, 'Match details are in an accessible dialog');
 assert.doesNotMatch(compare,/Fit percentages are based only on evaluated survey preferences/, 'No long methodology footer');
 assert.doesNotMatch(athlete,/Match percentages use the College Fit Survey/, 'No long methodology paragraph');

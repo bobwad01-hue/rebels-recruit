@@ -22,6 +22,6 @@ assert(smart.includes("kind:'offer_review'")&&smart.includes("kind:'offer_deadli
 assert(read('components/HomeNextMove.tsx').includes('visibleRecruitingMoves(moves,hidden)')&&game.includes('visibleRecruitingMoves(nextMoves,hiddenMoves)'));
 assert(read('components/QuickAddMenu.tsx').includes('date:localCalendarDay(timezone)'));
 assert(read('app/recruiting-quickfill/page.tsx').includes('["Throws / Bats",sig.throwBat]'));
-assert(read('app/discover/page.tsx').includes('fitById[s.id]?.requested'));
+assert(read('app/discover/page.tsx').includes('result.requested'));
 
 await import('./release-recruiting-planning-behavior.mjs');

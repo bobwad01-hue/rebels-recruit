@@ -1,12 +1,12 @@
 'use client';
 
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState,type Dispatch,type SetStateAction} from 'react';
 import Link from 'next/link';
 import {CheckCircle2,Info,Plus,Search,X,XCircle} from 'lucide-react';
 import {createClient} from '@/lib/supabase-browser';
 import {factorFor,FitResult} from '@/lib/college-fit';
 
-type School={id:string;name:string;city?:string|null;state?:string|null;division?:string|null;conference?:string|null;school_type?:string|null;logo_url?:string|null};
+type School={id:string;name:string;city?:string|null;state?:string|null;division?:string|null;conference?:string|null;school_type?:string|null;logo_url?:string|null;search_aliases?:string[]|null};
 type Drive={minutes:number;distanceMiles?:number};
 type Suggestion={title:string;ids:string[]};
 type Props={
@@ -16,6 +16,8 @@ type Props={
   times?:Record<string,Drive>;
   suggestions?:Suggestion[];
   schoolHref?:(id:string)=>string;
+  selectedIds?:string[];
+  onSelectedChange?:Dispatch<SetStateAction<string[]>>;
 };
 type Row={label:string;value:(school:School)=>string};
 const unavailable='Data unavailable';
@@ -42,9 +44,11 @@ function readable(v:any){
   if(Array.isArray(v))return v.filter(Boolean).join(', ')||unavailable;
   return v===null||v===undefined||v===''?unavailable:String(v);
 }
-export default function SchoolCompare({schools,fit,fitById={},times={},suggestions=[],schoolHref}:Props){
+export default function SchoolCompare({schools,fit,fitById={},times={},suggestions=[],schoolHref,selectedIds,onSelectedChange}:Props){
   const c=useMemo(()=>createClient(),[]);
-  const [selected,setSelected]=useState<string[]>([]);
+  const [localSelected,setLocalSelected]=useState<string[]>([]);
+  const selected=selectedIds??localSelected;
+  const setSelected=onSelectedChange??setLocalSelected;
   const [pickerSlot,setPickerSlot]=useState<number|null>(null);
   const [fitInfoSchoolId,setFitInfoSchoolId]=useState<string|null>(null);
   const fitInfoTriggerRef=useRef<HTMLButtonElement|null>(null);
@@ -64,11 +68,11 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
   const presets=suggestions.map(g=>({title:g.title,ids:[...new Set(g.ids)].filter(id=>byId.has(id)).slice(0,3)})).filter(g=>g.ids.length>=2).slice(0,4);
   const options=useMemo(()=>{
     const q=query.trim().toLowerCase();
-    return schools.filter(s=>!selected.includes(s.id)&&(!q||[s.name,s.city,s.state,s.division,s.conference].some(v=>String(v||'').toLowerCase().includes(q)))).slice(0,35);
+    return schools.filter(s=>!selected.includes(s.id)&&(!q||[s.name,s.city,s.state,s.division,s.conference,...(s.search_aliases||[])].some(v=>String(v||'').toLowerCase().includes(q)))).slice(0,35);
   },[schools,selected,query]);
 
   useEffect(()=>{
-    if(!selected.length){setEnrichment({});setMajors({});setReviews({});setLoadError(false);return}
+    if(!selected.length){setEnrichment({});setMajors({});setReviews({});setLoadError(false);setLoading(false);return}
     let active=true;
     setLoading(true);setLoadError(false);
     Promise.all([
@@ -96,6 +100,7 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
     setPickerSlot(null);setQuery('');
   }
   useEffect(()=>{
+    if(onSelectedChange)return; // Athlete workspace owns selection and navigation.
     function handleCardCompare(event:Event){
       const id=(event as CustomEvent<string>).detail;
       if(!id||!byId.has(id))return;
@@ -106,7 +111,7 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
     }
     window.addEventListener('rltnl-compare-school',handleCardCompare);
     return()=>window.removeEventListener('rltnl-compare-school',handleCardCompare);
-  },[byId,selected]);
+  },[byId,selected,onSelectedChange]);
   function drive(s:School){return times[[s.city,s.state].filter(Boolean).join(', ')];}
   function driveLabel(s:School){const d=drive(s);if(!d)return unavailable;const minutes=Math.round(d.minutes);return minutes<60?'≈ '+minutes+' min':'≈ '+Math.floor(minutes/60)+' hr '+String(minutes%60).padStart(2,'0')+' min';}
   function factor(s:School,key:'division'|'school_type'|'distance'|'climate'|'academics'){return factorFor(fitById[s.id],key)?.detail||unavailable;}
@@ -114,7 +119,7 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
     const r=fitById[s.id];
     if(!r||r.percent==null)return unavailable;
     if(r.pending)return 'Calculating academic fit…';
-    return r.percent+'% Match';
+    return r.percent+'% Match · '+r.evaluated+'/'+r.requested+' checked';
   }
   function driveAndPreference(s:School){
     const d=driveLabel(s);
@@ -213,14 +218,14 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
           <div><p className="text-xs font-black uppercase tracking-wide text-red-600">College Fit Match</p><h3 id="fit-info-title" className="mt-1 text-lg font-black">{fitInfoSchool.name}</h3></div>
           <button type="button" autoFocus aria-label="Close match details" onClick={closeFitInfo} className="shrink-0 rounded-lg border p-2 text-slate-600 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600"><X size={18}/></button>
         </div>
-        <p className="mt-4 text-xl font-black">{fitInfo.percent}% Match</p>
+        <p className="mt-4 text-xl font-black">{fitInfo.percent}% Match</p><p className="mt-1 text-sm text-slate-600">{fitInfo.evaluated} of {fitInfo.requested} preferences evaluated. This is not a prediction of recruiting interest or an offer.</p>
         <h4 className="mt-5 text-sm font-black">Factors used in this match</h4>
         <ul className="mt-3 space-y-3">
           {fitInfo.factors.map(f=><li key={f.key} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3">
             {f.matched?<CheckCircle2 size={19} className="mt-0.5 shrink-0 text-green-600" aria-label="Matches preference"/>:<XCircle size={19} className="mt-0.5 shrink-0 text-red-600" aria-label="Does not match preference"/>}
             <div className="min-w-0"><div className="text-sm font-bold text-slate-900">{f.label}</div><div className="mt-0.5 text-sm leading-relaxed text-slate-600">{f.detail}</div></div>
           </li>)}
-        </ul>
+        </ul>{fitInfo.unavailable.length>0&&<p className="mt-4 text-sm text-slate-600"><b>Not evaluated:</b> {fitInfo.unavailable.join(", ")}.</p>}
       </div>
     </div>}
     {pickerSlot!==null&&<div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4" onMouseDown={e=>{if(e.target===e.currentTarget)setPickerSlot(null)}}>
