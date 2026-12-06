@@ -87,3 +87,11 @@ assert.doesNotMatch(parentImportRpc,/\bDELETE FROM public\.(athlete_colleges|ath
 assert.match(parentImportRpc,/GRANT EXECUTE ON FUNCTION public.parent_import_recruiting_history_row/,'Approved Parent RPC is callable by authenticated users');
 assert.match(player360,/Suggested Recruiting Follow-Ups/,'Player 360 keeps suggestions distinct from actual Next Steps');
 console.log('Parent import-only write permissions and follow-up labeling regression checks passed');
+
+assert.match(accessRequestPage,/title=\{isParent\?"Athlete Access":"Organization & Athlete Access"\}/);
+assert.match(accessRequestPage,/r\.role==="parent"&&r\.status==="approved"&&!!r\.athlete_user_id/);
+assert.ok(accessRequestPage.indexOf('Connected Athletes (')<accessRequestPage.indexOf('Connect Another Athlete'));
+assert.ok(accessRequestPage.includes('href={`/players/${id}?athlete=${id}`}')&&accessRequestPage.includes('href={`/parent?athlete=${id}`}'));
+assert.ok(accessRequestPage.includes('Only the athlete can restore access.')&&accessRequestPage.includes('Your athlete must approve your access.')&&accessRequestPage.includes('loadFailed ?'));
+assert.ok(accessRequestApi.includes('.eq("parent_user_id", user.id)')&&accessRequestApi.includes('status: p.status === "active" ? "approved" : p.status')&&accessRequestApi.includes('visibleRequests.filter(isActiveParent)')&&accessRequestApi.includes('...(isActiveParent(r)?{athlete_class_year:'));
+console.log('Parent Athlete Access active connections, scoped metadata and navigation checks passed.');

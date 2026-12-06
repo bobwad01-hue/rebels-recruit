@@ -157,18 +157,26 @@ export async function GET(req: NextRequest) {
       const requests = [
         ...(accessRequests || []).filter((r: any) => r.role !== "parent"),
         ...parentRequests,
-      ].sort((a: any, b: any) => String(b.requested_at).localeCompare(String(a.requested_at))).slice(0, 50);
-      const athleteIds = unique(requests.map((r: any) => r.athlete_user_id).filter(Boolean));
-      const { data: athletes } = athleteIds.length ? await admin.from("profiles").select("id,full_name").in("id", athleteIds) : { data: [] };
+      ].sort((a: any, b: any) => String(b.requested_at).localeCompare(String(a.requested_at)));
+      const isActiveParent = (r: any) => r.role === "parent" && r.status === "approved";
+      const visibleRequests = [...requests.filter(isActiveParent), ...requests.filter(r => !isActiveParent(r)).slice(0, 50)];
+      const athleteIds = unique(visibleRequests.map((r: any) => r.athlete_user_id).filter(Boolean));
+      const { data: athletes, error: athleteError } = athleteIds.length ? await admin.from("profiles").select("id,full_name").in("id", athleteIds) : { data: [], error: null };
+      if (athleteError) throw athleteError;
       const athleteNames = new Map((athletes || []).map((p: any) => [p.id, p.full_name]));
       const { data: athleteProfiles, error: jerseyError } = athleteIds.length
         ? await admin.from("athlete_profiles").select("user_id,jersey_number").in("user_id", athleteIds)
         : { data: [], error: null };
       if (jerseyError) throw jerseyError;
       const jerseyById = new Map((athleteProfiles || []).map((p: any) => [p.user_id, p.jersey_number]));
+      // Additional profile metadata is returned only for currently active parent connections.
+      const activeIds = unique(visibleRequests.filter(isActiveParent).map(r=>r.athlete_user_id).filter(Boolean));
+      const {data: activeProfiles,error: activeProfileError} = activeIds.length ? await admin.from("athlete_profiles").select("user_id,class_year,positions").in("user_id",activeIds) : {data:[],error:null};
+      if(activeProfileError) throw activeProfileError;
+      const activeProfileById = new Map((activeProfiles||[]).map((p:any)=>[p.user_id,p]));
       return NextResponse.json({
         organizations: (organizations || []).map((o: any) => ({ ...o, teams: (o.teams || []).filter((t: any) => !t.archived_at) })),
-        requests: requests.map((r: any) => ({ ...r, athlete_name: athleteNames.get(r.athlete_user_id) || null, athlete_jersey_number: jerseyById.get(r.athlete_user_id) ?? null })),
+        requests: visibleRequests.map((r: any) => ({ ...r, athlete_name: athleteNames.get(r.athlete_user_id) || null, athlete_jersey_number: jerseyById.get(r.athlete_user_id) ?? null, ...(isActiveParent(r)?{athlete_class_year:activeProfileById.get(r.athlete_user_id)?.class_year??null,athlete_positions:activeProfileById.get(r.athlete_user_id)?.positions??null}:{}) })),
       });
     }
     if (view === "review") {
