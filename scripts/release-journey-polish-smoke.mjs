@@ -31,3 +31,6 @@ assert.match(migration,/grant execute on function public\.get_parent_journey_det
 assert.match(migration,/i\.email_subject, i\.email_type, i\.email_content/,'RPC must supply structured email data');
 
 console.log('Journey polish and Parent read-only regression checks passed.');
+
+assert.doesNotMatch(parent,/Why this matters:/,'Parent Journey should not repeat instructional banners');
+assert.match(parent,/recruiting activity and relationship history\./,'Parent Journey uses concise subtitle');
