@@ -21,7 +21,7 @@ assert(loader.includes('const uid=user.id')&&!route.includes('searchParams'),'Pl
 assert(smart.includes("kind:'offer_review'")&&smart.includes("kind:'offer_deadline'")&&smart.includes("last===null?'introduction':'stale'"));
 assert(read('components/HomeNextMove.tsx').includes('visibleRecruitingMoves(moves,hidden)')&&game.includes('visibleRecruitingMoves(nextMoves,hiddenMoves)'));
 assert(read('components/QuickAddMenu.tsx').includes('date:localCalendarDay(timezone)'));
-assert(read('app/recruiting-quickfill/page.tsx').includes('["Throws / Bats",sig.throwBat]'));
+assert(read('lib/quickfill.ts').includes("['Throws / Bats',sig.throwBat]")&&read('app/recruiting-quickfill/page.tsx').includes('quickFillGroups('));
 assert(read('components/SchoolFitDetailsModal.tsx').includes('fitInfo.requested'));
 
 await import('./release-recruiting-planning-behavior.mjs');
