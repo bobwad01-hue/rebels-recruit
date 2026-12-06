@@ -1226,7 +1226,7 @@ export default function CoachActionBar({
                       <DiscardButton disabled={busy} onClick={()=>{if(window.confirm("Discard this email draft?")){draftReady.current=false;try{localStorage.removeItem(draftKey)}catch{}setSubject("");setBody("");setBodyHtml("");setAttachments([]);closeEmail()}}}/>
                       <PreviewButton disabled={busy||!body.trim()} onClick={()=>{setMessage("");setEmailStatus("idle");setPreviewOpen(true);if(changedReplySubject&&includePreviousConversation&&!quotedPreview)void previewPreviousConversation()}}/>
                       <button
-                        className="btn btn-red"
+                        className="btn btn-red rr-email-send"
                         disabled={
                           busy ||
                           gmailConnected === false ||

@@ -464,7 +464,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
     </div><div className="ml-auto flex flex-wrap items-center gap-2">
     {!readOnly&&<DiscardButton disabled={busy||(!body&&!subject&&!attachments.length)} onClick={()=>{if(window.confirm('Discard this email draft?')){setSubject('');setBody('');setBodyHtml('');setAttachments([]);setTemplateId('custom');setOpening(0);setError('');setNotice('');}}}/>}
     <PreviewButton disabled={busy||!body.trim()} onClick={()=>{setError('');setPreviewOpen(true)}}/>
-    <button type="submit" className="btn btn-red" disabled={busy||loading||ccLoading||readOnly||connected!==true||!validEmail(emailAddress)||!subject.trim()||!body.trim()}>
+    <button type="submit" className="btn btn-red rr-email-send" disabled={busy||loading||ccLoading||readOnly||connected!==true||!validEmail(emailAddress)||!subject.trim()||!body.trim()}>
      <Send size={16}/>{readOnly?'Read-only preview':busy?'Sending…':'Send Email'}
     </button></div>
     <p className="w-full text-xs text-slate-500">Sent emails are tracked in RLTNL.</p>
