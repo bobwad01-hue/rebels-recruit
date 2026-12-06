@@ -1,4 +1,5 @@
 'use client';
+import AthleteContextBoundary from '@/components/AthleteContextBoundary';
 import {useEffect,useState} from 'react';
 import AppShell from '@/components/AppShell';
 import PageHeader from '@/components/PageHeader';
@@ -9,7 +10,7 @@ import {createClient} from '@/lib/supabase-browser';
 import {parentCan,resolveParentView} from '@/lib/parent-context';
 import {addPreviewToHref,type OwnerPreview} from '@/lib/owner-preview';
 const one=(v:any)=>Array.isArray(v)?v[0]:v;
-export default function ParentConnections(){
+function ParentConnectionsContent(){
  const c=createClient();
  const [loading,setLoading]=useState(true),[allowed,setAllowed]=useState(false),[loadError,setLoadError]=useState(''),[athleteId,setAthleteId]=useState(''),[name,setName]=useState('Athlete'),[schools,setSchools]=useState<any[]>([]),[coaches,setCoaches]=useState<any[]>([]),[ranks,setRanks]=useState<Record<string,number>>({}),[preview,setPreview]=useState<OwnerPreview>({active:false,role:null,athleteId:null});
  useEffect(()=>{let active=true;(async()=>{try{
@@ -32,3 +33,5 @@ export default function ParentConnections(){
  if(!allowed||loadError)return <AppShell><PageFrame size="5xl"><StatePanel tone="error" title="Connections access unavailable" description={loadError||'Your Parent / Guardian connection is awaiting approval or has been revoked. Once approved or restored by your athlete, all Parent sections become available.'}/></PageFrame></AppShell>;
  return <AppShell><PageFrame><div className="w-full max-w-[1000px]"><PageHeader eyebrow="PARENT / GUARDIAN" title="Connections" subtitle={name+"'s school and coach relationships. Review recruiting progress while keeping decisions and coach communication with the athlete."}/><div className="mt-5 rounded-xl border bg-slate-50 px-4 py-3 text-sm text-slate-700"><b>Your role:</b> Review school and coach relationships. Rankings, recruiting stages and coach communication remain athlete-owned.</div><div className="mt-5"><ConnectionsBoard key={athleteId} athleteId={athleteId} initialColleges={schools} initialCoaches={coaches} initialRanks={ranks} recruitingStage="recruit" readOnly allowHistory={false} hrefContext={contextHref}/></div></div></PageFrame></AppShell>
 }
+
+export default function ParentConnections(){return <AthleteContextBoundary page={ParentConnectionsContent}/>;}

@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
+import AthleteContextBoundary from "@/components/AthleteContextBoundary";
+import SchoolFitPreferences from "@/components/SchoolFitPreferences";
 import Link from "next/link";
 import {
   Activity,
@@ -34,13 +36,14 @@ const fmt = (d: any) =>
         { month: "short", day: "numeric", year: "numeric" },
       )
     : "";
-export default function Player360() {
+function Player360Content() {
   const { id } = useParams<{ id: string }>();
   const c = createClient();
   const [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [role, setRole] = useState(""),
     [player, setPlayer] = useState<any>(null),
+    [fitProfile,setFitProfile]=useState<any>(null),[fitUnavailable,setFitUnavailable]=useState(false),
     [colleges, setColleges] = useState<any[]>([]),
     [coaches, setCoaches] = useState<any[]>([]),
     [interactions, setInteractions] = useState<any[]>([]),
@@ -197,7 +200,7 @@ export default function Player360() {
           )
           .eq("athlete_user_id", id),
         fetch(`/api/profile/email-signature?athlete=${id}`,{cache:"no-store"}).then(async(r)=>({ok:r.ok,data:r.ok?await r.json():null})).catch(()=>({ok:false,data:null})),
-        c.from("college_fit_profiles").select("completed_at").eq("user_id", id).maybeSingle(),
+        c.from("college_fit_profiles").select("completed_at,updated_at,academic_interests,divisions,school_sizes,settings,weather_preferences,campus_experience,city_access_preferences,competition_preferences,religious_affiliation_preferences,school_types,top_priorities,max_drive_minutes,distance_importance,max_annual_cost,cost_importance,athletic_aid_required,notes").eq("user_id", id).maybeSingle(),
       ]);
       const failures = [
         p.error && "player profile",
@@ -230,6 +233,7 @@ export default function Player360() {
         return;
       }
       setPlayer({ ...p.data, ...(ap.data || {}), fit_completed_at: fit.data?.completed_at || null });
+      setFitProfile(fit.data||null);setFitUnavailable(!!fit.error);
       setSignatureProfile(sig?.data?.signature || {});
       if (ap.data?.primary_team_id) {
         const { data: teamRow } = await c.from("teams").select("name").eq("id", ap.data.primary_team_id).maybeSingle();
@@ -744,6 +748,7 @@ export default function Player360() {
               </Link>
             )}
           </section>
+            {can("view_fit") && <SchoolFitPreferences fit={fitProfile} unavailable={fitUnavailable} name={player?.full_name||"Athlete"} compact/>}
             {can("view_events") && (
           <section className="card p-5">
             <div className="rr-eyebrow">UPCOMING EVENTS</div>
@@ -829,3 +834,5 @@ function Row({ k, v }: { k: string; v: any }) {
     </div>
   );
 }
+
+export default function Player360(){return <AthleteContextBoundary page={Player360Content}/>;}
