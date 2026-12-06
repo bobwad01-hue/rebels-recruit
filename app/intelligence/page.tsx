@@ -27,13 +27,31 @@ export default function RecruitingInsights(){
  const [ps,rs,ints,rems,acs,evs]=await Promise.all([
   c.from('profiles').select('id,full_name,email').in('id',athleteIds),
   c.from('athlete_coaches').select('id,athlete_user_id,coach_id,college_id,last_contact_date,next_step,colleges(name),college_coaches(first_name,last_name,title,email)').in('athlete_user_id',athleteIds).is('archived_at',null),
-  c.from('interactions').select('id,athlete_user_id,coach_id,college_id,type,date,date_precision,date_year,date_month,created_at,note,initiated_by,colleges(name),college_coaches(first_name,last_name,title)').in('athlete_user_id',athleteIds).order('date',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false}).limit(4000),
+  c.from('interactions').select('id,athlete_user_id,coach_id,college_id,type,date,date_precision,date_year,date_month,created_at,note,initiated_by').in('athlete_user_id',athleteIds).order('date',{ascending:false,nullsFirst:false}).order('created_at',{ascending:false}).limit(4000),
   c.from('reminders').select('id,athlete_user_id,coach_id,college_id,title,due_date,status').in('athlete_user_id',athleteIds),
   c.from('athlete_colleges').select('id,athlete_user_id,college_id,status,created_at,archived_at,colleges(name,logo_url,division)').in('athlete_user_id',athleteIds),
   c.from('athlete_events').select('athlete_user_id,status,events(id,name,type,date,college_id,colleges(name))').in('athlete_user_id',athleteIds)
  ]);
- if([ps,rs,ints,rems,acs,evs].some(r=>r.error)){setLoadError('Recruiting Insights could not load all required data.');setLoading(false);return}
- if(m?.organization_id&&(effectiveRole==='admin'||effectiveRole==='owner')){const [{data:ts},{data:tm}]=await Promise.all([c.from('teams').select('id,name,age_group,sort_order').eq('organization_id',m.organization_id).is('archived_at',null).order('sort_order'),c.from('team_members').select('team_id,user_id').in('user_id',athleteIds)]);setOrgTeams(ts||[]);setTeamMembers(tm||[]);const{data:h}=await c.from('organization_recruiting_history').select('id,athlete_name,graduation_year,college_id,college_coach_id,college_coach_name,colleges(id,name)').eq('organization_id',m.organization_id);setHistorical(h||[])}else{setHistorical([]);setOrgTeams([]);setTeamMembers([])};setProfiles(ps.data||[]);setRelationships(rs.data||[]);setInteractions(ints.data||[]);setReminders(rems.data||[]);setColleges(acs.data||[]);setEvents(evs.data||[]);try{const all=await Promise.all(athleteIds.map(id=>fetch(`/api/recruiting-journey?athlete=${encodeURIComponent(id)}`,{cache:'no-store'}).then(async r=>r.ok?(await r.json()).milestones||[]:[])));setMilestones(all.flat())}catch{setMilestones([])}
+ const failedSources=[['athlete profiles',ps],['coach relationships',rs],['recruiting activity',ints],['Next Steps',rems],['school relationships',acs],['events',evs]] as const;
+ const failed=failedSources.filter(([,r])=>r.error).map(([label])=>label);
+ if(failed.length){setLoadError('Unable to load '+failed.join(', ')+'. Refresh and try again.');setLoading(false);return}
+ // Avoid ambiguous PostgREST interaction embeds. The interaction rows are already
+ // role-scoped and RLS-protected; fetch only their referenced directory records.
+ const interactionRows=ints.data||[];
+ const schoolIds=[...new Set(interactionRows.map(r=>r.college_id).filter(Boolean))],coachIds=[...new Set(interactionRows.map(r=>r.coach_id).filter(Boolean))];
+ const schoolLookup=new Map<string,any>(),coachLookup=new Map<string,any>();
+ for(let offset=0;offset<Math.max(schoolIds.length,coachIds.length);offset+=100){
+  const schoolBatch=schoolIds.slice(offset,offset+100),coachBatch=coachIds.slice(offset,offset+100);
+  const [schoolResult,coachResult]=await Promise.all([
+   schoolBatch.length?c.from('colleges').select('id,name').in('id',schoolBatch):Promise.resolve({data:[],error:null}),
+   coachBatch.length?c.from('college_coaches').select('id,first_name,last_name,title').in('id',coachBatch):Promise.resolve({data:[],error:null})
+  ]);
+  if(schoolResult.error||coachResult.error){setLoadError('Unable to load school or coach directory details. Refresh and try again.');setLoading(false);return}
+  for(const row of schoolResult.data||[])schoolLookup.set(String(row.id),row);
+  for(const row of coachResult.data||[])coachLookup.set(String(row.id),row);
+ }
+ const enrichedInteractions=interactionRows.map(r=>({...r,colleges:schoolLookup.get(String(r.college_id))||null,college_coaches:coachLookup.get(String(r.coach_id))||null}));
+ if(m?.organization_id&&(effectiveRole==='admin'||effectiveRole==='owner')){const [{data:ts},{data:tm}]=await Promise.all([c.from('teams').select('id,name,age_group,sort_order').eq('organization_id',m.organization_id).is('archived_at',null).order('sort_order'),c.from('team_members').select('team_id,user_id').in('user_id',athleteIds)]);setOrgTeams(ts||[]);setTeamMembers(tm||[]);const{data:h}=await c.from('organization_recruiting_history').select('id,athlete_name,graduation_year,college_id,college_coach_id,college_coach_name,colleges(id,name)').eq('organization_id',m.organization_id);setHistorical(h||[])}else{setHistorical([]);setOrgTeams([]);setTeamMembers([])};setProfiles(ps.data||[]);setRelationships(rs.data||[]);setInteractions(enrichedInteractions);setReminders(rems.data||[]);setColleges(acs.data||[]);setEvents(evs.data||[]);try{const all=await Promise.all(athleteIds.map(id=>fetch(`/api/recruiting-journey?athlete=${encodeURIComponent(id)}`,{cache:'no-store'}).then(async r=>r.ok?(await r.json()).milestones||[]:[])));setMilestones(all.flat())}catch{setMilestones([])}
  if(typeof window!=='undefined'){const q=new URLSearchParams(window.location.search);const requested=q.get('athlete');const momentum=q.get('momentum')||'';const requestedView=q.get('view');if((requestedView==='overview'||requestedView==='schools'||requestedView==='coaches')&&effectiveRole!=='athlete')setView(requestedView);if(effectiveRole!=='athlete')setSelectedAthlete(requested&&athleteIds.includes(requested)?requested:'all');if(momentum)setMomentumFilter(momentum)}else if(effectiveRole!=='athlete'&&!selectedAthlete)setSelectedAthlete('all');setLoading(false)}
  useEffect(()=>{load()},[]);
  const insights=useMemo(()=>buildRelationshipInsights(relationships,interactions),[relationships,interactions]);const pm=useMemo(()=>new Map(profiles.map(p=>[p.id,p])),[profiles]);
