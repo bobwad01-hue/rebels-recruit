@@ -17,3 +17,11 @@ assert(sharedFocus.includes('return readOnly?<div')&&sharedFocus.includes('!read
 assert(parentGame.includes("m.kind!=='task'")&&parentGame.includes('Current Next Steps')&&parentGame.includes("parentCan(ctx,'view_game_plan')"));
 assert(loader.includes('goalProgress,plannedEvents')&&athleteGame.includes('result.goalProgress'));
 console.log('Shared Game Plan naming, monthly goal progress and read-only rendering checks passed.');
+
+const supportRows=read('components/ParentSupportRows.tsx');
+assert(read('app/parent/page.tsx').includes('<ParentSupportRows items={help} hrefFor={ph}/>')&&parentGame.includes('<ParentSupportRows items={support} hrefFor={ph}/>'));
+assert(supportRows.includes('divide-y')&&supportRows.includes('ChevronRight'));
+assert(sharedFocus.includes('readOnly&&rows.length===3?"xl:grid-cols-3"'));
+assert(parentGame.includes('{moves.length>0&&nextStepsSection}')&&parentGame.includes('{!moves.length&&nextStepsSection}'));
+assert(parentGame.indexOf('{moves.length>0&&nextStepsSection}')<parentGame.indexOf('CURRENT RECRUITING FOCUS')&&parentGame.indexOf('{!moves.length&&nextStepsSection}')>parentGame.indexOf('<MonthlyFocus'));
+console.log('Parent Game Plan compact shared guidance, responsive goals and outstanding-task priority checks passed.');
