@@ -1,4 +1,5 @@
 "use client";
+import RecruitingStagePill from '@/components/RecruitingStagePill';
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -747,7 +748,7 @@ export default function OrganizationCommandCenter() {
                   className="group flex items-center justify-between gap-2 rounded-md border bg-white px-2.5 py-1.5 text-xs hover:border-slate-400 hover:bg-slate-50"
                   key={stage}
                 >
-                  <span>{stage}</span>
+                  <RecruitingStagePill stage={stage}/>
                   <span className="flex items-center gap-1">
                     <b>{stageCount(stage)}</b>
                     <ArrowRight size={13} className="opacity-40 group-hover:opacity-100" />

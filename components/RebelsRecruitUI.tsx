@@ -1,4 +1,5 @@
 'use client';
+import {pipelineTone} from '@/lib/recruiting-stage-colors';
 import {useState,type ReactNode} from 'react';
 import {faviconForWebsite,schoolAbbreviation} from '@/lib/school-branding';
 
@@ -23,7 +24,7 @@ export function HealthRing({score,size='md'}:{score:number;size?:'sm'|'md'|'lg'}
 }
 export function PipelinePill({stage}:{stage:string}){
  const labels:any={building_list:'Building List',outreach:'Outreach',relationships:'Relationships',camps:'Camps',visits:'Visits',offers:'Offers',committed:'Committed',signed:'Signed'};
- return <span className={'rr-pipeline-pill rr-pipeline-'+(stage||'building_list')}>{labels[stage]||'Building List'}</span>
+ return <span className={'rr-stage-pill '+pipelineTone(stage)}>{labels[stage]||'Building List'}</span>
 }
 export function StatusPill({status,children}:{status:'active'|'offer'|'committed'|'attention'|'neutral';children:ReactNode}){return <span className={'rr-status-pill rr-status-'+status}>{children}</span>}
 export function AttentionBadge({children}:{children:ReactNode}){return <span className="rr-attention-badge">{children}</span>}
