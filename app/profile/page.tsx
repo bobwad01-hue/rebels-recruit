@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Sparkles, ChevronRight } from "lucide-react";
+import QuestionnaireDetailsFields from "@/components/QuestionnaireDetailsFields";
+import {detailsFrom,detailPayload,type Details} from "@/lib/quickfill";
 import AppShell from "@/components/AppShell";
 import PlayerPhotoUpload from "@/components/PlayerPhotoUpload";
 import PageHeader from "@/components/PageHeader";
@@ -57,6 +59,7 @@ export default function Profile() {
   const [slaps, setSlaps] = useState(false);
   const [ncaaNumber, setNcaaNumber] = useState("");
   const [draftReady, setDraftReady] = useState(false);
+  const [details,setDetails]=useState<Details>(detailsFrom(null));const saveLock=useRef(false);
 
   useEffect(() => {
     (async () => {
@@ -69,19 +72,20 @@ export default function Profile() {
       }
       setEmail(user.email || "");
       setUserId(user.id);
-      const [profileResult, athleteResult, teamResponse, signatureResponse] = await Promise.all([
+      const [profileResult, athleteResult, teamResponse, signatureResponse,detailsResult] = await Promise.all([
         c.from("profiles").select("full_name,phone,timezone,profile_completed_at,avatar_url").eq("id", user.id).single(),
         c.from("athlete_profiles").select("*").eq("user_id", user.id).maybeSingle(),
         fetch("/api/profile/team"),
         fetch("/api/profile/email-signature"),
+        c.from("athlete_questionnaire_details").select("*").eq("user_id",user.id).maybeSingle(),
       ]);
-      if (profileResult.error || athleteResult.error || !teamResponse.ok || !signatureResponse.ok) {
+      if (profileResult.error || athleteResult.error || detailsResult.error || !teamResponse.ok || !signatureResponse.ok) {
         setLoadError("Your complete profile could not be loaded. No changes have been made. Please try again.");
         setLoading(false);
         return;
       }
       const p = profileResult.data;
-      const a = athleteResult.data;
+      const a = athleteResult.data;setDetails(detailsFrom(detailsResult.data));
       const teamRes = (await teamResponse.json()) as { organizations?: any[]; teams?: any[]; currentOrganizationId?: string; currentTeamId?: string; error?: string };
       const sigRes = (await signatureResponse.json()) as { signature?: Record<string, any> };
       setName(p?.full_name || "");
@@ -151,7 +155,7 @@ export default function Profile() {
   useEffect(() => {
     if (!draftReady || !userId) return;
     const draft = {name,phone,classYear,jerseyNumber,school,positions,gpa,homeCity,state,homeZip,majors,timezone,xTwitter,sportsRecruitsUrl,travelTeamCoachName,travelTeamCoachPhone,travelTeamCoachEmail,highSchoolCity,highSchoolState,highSchoolCoachName,highSchoolCoachPhone,highSchoolCoachEmail,throws,bats,slaps,ncaaNumber};
-    window.localStorage.setItem(`rr-profile-draft:${userId}`, JSON.stringify(draft));
+    try{window.localStorage.setItem(`rr-profile-draft:${userId}`, JSON.stringify(draft))}catch{}
   }, [draftReady,userId,name,phone,classYear,jerseyNumber,school,positions,gpa,homeCity,state,homeZip,majors,timezone,xTwitter,sportsRecruitsUrl,travelTeamCoachName,travelTeamCoachPhone,travelTeamCoachEmail,highSchoolCity,highSchoolState,highSchoolCoachName,highSchoolCoachPhone,highSchoolCoachEmail,throws,bats,slaps,ncaaNumber]);
 
   const teamOptions = useMemo(() => teams.filter((t: any) => t.organization_id === organizationId), [teams, organizationId]);
@@ -169,32 +173,37 @@ export default function Profile() {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    setMsg("");
+    if(saveLock.current)return;setMsg("");
     if (!name.trim() || !phone.trim() || !classYear || !jerseyNumber.trim() || !school.trim() || !homeCity.trim() || !state.trim() || !homeZip.trim() || !positions.length || !timezone || !gpa || !majors.trim()) {
       setMsg("Please complete every required profile field before continuing.");
       return;
     }
-    setSaving(true);
+    let extra:ReturnType<typeof detailPayload>;try{extra=detailPayload(details)}catch(e){setMsg(e instanceof Error?e.message:"Check your optional answers.");return}
+    if(!Number.isFinite(Number(gpa))||Number(gpa)<0||Number(gpa)>10){setMsg("Enter a valid existing GPA.");return}
+    saveLock.current=true;setSaving(true);
+    try{
     const c = createClient();
     const { data: { user } } = await c.auth.getUser();
+    if(!user||user.id!==userId)throw Error("Your session has changed. Reload your profile.");
     const completedAt = new Date().toISOString();
     const throwBat = throws && bats ? `${throws}/${bats}${bats === "L" && slaps ? " (Slap)" : ""}` : "";
-    const [p, a, tr, sr] = await Promise.all([
+    const [p, a, tr, sr, extraResult] = await Promise.all([
       c.from("profiles").update({ full_name: name.trim(), phone: phone.trim(), timezone, profile_completed_at: completedAt }).eq("id", user?.id),
       c.from("athlete_profiles").upsert({ user_id: user?.id, class_year: Number(classYear), jersey_number: jerseyNumber.trim(), school_name: school.trim(), positions, gpa: Number(gpa), home_city: homeCity.trim(), primary_state: state.trim(), home_zip: homeZip.trim(), interested_majors: majors.split(",").map((x) => x.trim()).filter(Boolean) }, { onConflict: "user_id" }),
       organizationId && teamId ? fetch("/api/profile/team", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ organizationId, teamId }) }) : Promise.resolve(new Response(JSON.stringify({ok:true}),{status:200})),
       fetch("/api/profile/email-signature", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ organizationId, xTwitter, sportsRecruitsUrl, travelTeamName: selectedTeam?.name || "", travelTeamCoachName, travelTeamCoachPhone, travelTeamCoachEmail, highSchoolCity, highSchoolState, highSchoolCoachName, highSchoolCoachPhone, highSchoolCoachEmail, throwBat, ncaaNumber }) }),
+      c.from("athlete_questionnaire_details").upsert({user_id:user.id,...extra,updated_at:completedAt},{onConflict:"user_id"}),
     ]);
     setSaving(false);
     let teamError = "";
     let signatureError = "";
     try { if (!tr.ok) teamError = (await tr.json()).error || "Could not save organization and team."; } catch {}
     try { if (!sr.ok) signatureError = (await sr.json()).error || "Could not save recruiting contact information."; } catch {}
-    if (p.error || a.error || teamError || signatureError) {
-      setMsg(p.error?.message || a.error?.message || teamError || signatureError || "Could not save profile.");
+    if (p.error || a.error || extraResult.error || teamError || signatureError) {
+      setMsg(p.error?.message || a.error?.message || extraResult.error?.message || teamError || signatureError || "Could not save profile.");
       return;
     }
-    if (user?.id) window.localStorage.removeItem(`rr-profile-draft:${user.id}`);
+    setDraftReady(false);if (user?.id)try{window.localStorage.removeItem(`rr-profile-draft:${user.id}`)}catch{}
     setMsg("Profile saved.");
     if (isOnboarding) {
       // Team invitation signup already creates active membership before profile setup.
@@ -208,18 +217,20 @@ export default function Profile() {
         setMsg("Your profile was saved, but we could not verify your team access. Please refresh and try again.");
       }
     }
+    }catch(e){setMsg(e instanceof Error?e.message:"Could not save all profile changes. Please retry.")}finally{saveLock.current=false;setSaving(false)}
   }
 
   return (
     <AppShell>
       <PageFrame size="5xl">
-        <PageHeader title={isOnboarding ? "Set Up Your Profile" : "Profile"} subtitle={isOnboarding ? "Complete your athlete profile so RLTNL Recruiting can personalize your experience." : "Keep your athlete, softball, academic and recruiting-contact information current in one place."} />
+        <PageHeader title={isOnboarding ? "Set Up Your Profile" : "Athlete Profile"} subtitle={isOnboarding ? "Complete your athlete profile so RLTNL Recruiting can personalize your experience." : "Keep your athlete, softball, academic and recruiting-contact information current in one place."} />
         {!isOnboarding && <Link href="/fit-profile" className="rr-priority-card rr-interactive-card mb-5 p-4 flex items-center gap-3"><Sparkles size={21} className="text-red-600" /><div className="flex-1"><div className="rr-eyebrow">SCHOOL DISCOVERY</div><div className="font-black">School Preferences</div><div className="muted text-xs mt-0.5">Tell RLTNL Recruiting what matters to you so Find Schools and School Fit can work better.</div></div><ChevronRight size={18} /></Link>}
+        {!isOnboarding&&<div className="mb-5 flex flex-wrap gap-2"><Link href="/recruiting-quickfill" className="btn">Open Recruiting QuickFill</Link><a href="#profile-essentials" className="btn">Profile essentials</a><a href="#recruiting-contacts" className="btn">Recruiting contacts</a><a href="#questionnaire-details" className="btn">Questionnaire answers</a></div>}
         {loading && <StatePanel title="Loading profile" description="Loading your saved profile information..." />}
         {loadError && <StatePanel title="Profile could not be loaded" description={loadError} tone="error" action={<button className="btn" onClick={() => location.reload()}>Try Again</button>} />}
         {!loading && !loadError && (
           <form onSubmit={save} className="space-y-5">
-            <section className="card p-5 sm:p-6">
+            <section id="profile-essentials" className="card p-5 sm:p-6 scroll-mt-24">
               <div className="mb-5"><h2 className="font-black text-lg">Player photo</h2><p className="muted text-sm mt-1">This headshot appears throughout RLTNL Recruiting, including Big Board and War Room.</p></div>
               {userId&&<div className="mb-6 pb-6 border-b"><PlayerPhotoUpload athleteId={userId} name={name||"Player"} initialUrl={avatarUrl} onSaved={setAvatarUrl}/></div>}
               <div className="mb-5"><h2 className="font-black text-lg">Profile essentials</h2><p className="muted text-sm mt-1">All fields below are required. These details drive personalization, filtering and your recruiting identity.</p></div>
@@ -248,14 +259,14 @@ export default function Profile() {
                 <label><b className="text-sm">Home city *</b><input required className="input mt-1" value={homeCity} onChange={(e) => setHomeCity(e.target.value)} /></label>
                 <label><b className="text-sm">Home state *</b><input required className="input mt-1" value={state} onChange={(e) => setState(e.target.value)} /></label>
                 <label><b className="text-sm">Home ZIP *</b><input required className="input mt-1" value={homeZip} onChange={(e) => setHomeZip(e.target.value.replace(/[^0-9-]/g, ""))} /></label>
-                <div className="md:col-span-2"><b className="text-sm">Positions *</b><div className="flex flex-wrap gap-2 mt-2">{SOFTBALL_POSITIONS.map((p) => <button key={p} type="button" onClick={() => togglePosition(p)} aria-pressed={positions.includes(p)} className={`min-h-11 rounded-lg border px-3 py-2 text-sm font-bold ${positions.includes(p) ? "bg-slate-950 text-white" : "bg-white"}`}>{p}</button>)}</div></div>
+                <div className="md:col-span-2"><b className="text-sm">Positions *</b><div className="flex flex-wrap gap-2 mt-2">{SOFTBALL_POSITIONS.map((p) => <button key={p} type="button" onClick={() => togglePosition(p)} aria-pressed={positions.includes(p)} className={`min-h-11 rounded-lg border px-3 py-2 text-sm font-bold ${positions.includes(p) ? "bg-slate-950 text-white" : "bg-white"}`}>{p}</button>)}</div>{positions.length>0&&<label className="mt-3 block max-w-xs"><b className="text-sm">Primary position</b><select className="input mt-1" value={positions[0]} onChange={e=>setPositions(v=>[e.target.value,...v.filter(p=>p!==e.target.value)])}>{positions.map(p=><option key={p}>{p}</option>)}</select></label>}</div>
                 <label><b className="text-sm">Time zone *</b><select required className="input mt-1" value={timezone} onChange={(e) => setTimezone(e.target.value)}>{US_TIMEZONES.map((z) => <option key={z.value} value={z.value}>{z.label}</option>)}</select></label>
-                <label><b className="text-sm">GPA *</b><input required className="input mt-1" value={gpa} onChange={(e) => setGpa(e.target.value)} /></label>
+                <label><b className="text-sm">GPA (existing value) *</b><input required className="input mt-1" value={gpa} onChange={(e) => setGpa(e.target.value)} /></label>
                 <label className="md:col-span-2"><b className="text-sm">Academic interests / possible majors *</b><input required className="input mt-1" value={majors} onChange={(e) => setMajors(e.target.value)} /></label>
               </div>
             </section>
             {!isOnboarding && (
-              <section className="card p-5 sm:p-6">
+              <section id="recruiting-contacts" className="card p-5 sm:p-6 scroll-mt-24">
                 <div className="mb-5"><h2 className="font-black text-lg">Recruiting contact & email profile</h2><p className="muted text-sm mt-1">Optional information used in recruiting emails and profile summaries.</p></div>
                 <div className="grid md:grid-cols-2 gap-4">
                   <label><b className="text-sm">Email</b><input className="input mt-1 bg-slate-50" value={email} readOnly /></label>
@@ -275,6 +286,7 @@ export default function Profile() {
                 </div>
               </section>
             )}
+            {!isOnboarding&&<QuestionnaireDetailsFields value={details} onChange={setDetails}/>}
             {msg && <StatePanel title={msg === "Profile saved." ? "Saved" : "Profile needs attention"} description={msg} tone={msg === "Profile saved." ? "success" : "warning"} />}
             <button className="btn btn-red w-full sm:w-auto sm:min-w-56" disabled={saving}>{saving ? "Saving..." : isOnboarding ? "Save Profile & Continue" : "Save Profile"}</button>
             {isOnboarding && <p className="muted text-xs">Every field marked * is required. Organization and team are optional.</p>}

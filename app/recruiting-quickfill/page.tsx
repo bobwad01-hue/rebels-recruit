@@ -1,50 +1,51 @@
 "use client";
-import {useEffect,useState} from "react";
-import Link from "next/link";
-import {Check,Copy,ExternalLink,ClipboardList} from "lucide-react";
-import AppShell from "@/components/AppShell";
-import PageHeader from "@/components/PageHeader";
-import {createClient} from "@/lib/supabase-browser";
-
-type Field={label:string;value:string};
-const clean=(value:unknown)=>value===null||value===undefined?"":String(value).trim();
+import {useEffect,useMemo,useRef,useState} from 'react';
+import Link from 'next/link';
+import {Check,Copy,ExternalLink,ClipboardList,Search,X,UserRound,Trophy,GraduationCap,Users,School,Link as LinkIcon,PanelRightOpen} from 'lucide-react';
+import AppShell from '@/components/AppShell';
+import PageHeader from '@/components/PageHeader';
+import {createClient} from '@/lib/supabase-browser';
+import {quickFillGroups,filterQuickFill,safeWebsite,QUESTIONNAIRE_TYPES,type QuickGroup} from '@/lib/quickfill';
+import {localCalendarDay} from '@/lib/recruiting-planning';
+import {announceDataChanged} from '@/lib/feedback';
+const icons=[UserRound,Trophy,GraduationCap,Users,School,LinkIcon];
+type Target={id:string;name:string;website:string};
 export default function RecruitingQuickFill(){
- const [loading,setLoading]=useState(true),[error,setError]=useState(""),[groups,setGroups]=useState<{title:string;fields:Field[]}[]>([]),[copied,setCopied]=useState("");
- useEffect(()=>{let active=true;(async()=>{try{
-  const db=createClient(),{data:{user},error:authError}=await db.auth.getUser();
-  if(authError||!user)throw new Error("Sign in to view your recruiting information.");
-  const [p,a,signature,team]=await Promise.all([
-   db.from("profiles").select("full_name,phone,email").eq("id",user.id).maybeSingle(),
-   db.from("athlete_profiles").select("*").eq("user_id",user.id).maybeSingle(),
-   fetch("/api/profile/email-signature",{cache:"no-store"}),
-   fetch("/api/profile/team",{cache:"no-store"})
-  ]);
-  if(p.error||a.error)throw new Error("Your profile information could not be loaded.");
-  const sig=signature.ok?(await signature.json()).signature||{}:{};
-  const t=team.ok?await team.json():{};
-  const athlete:Record<string,any>=a.data||{},profile:Record<string,any>=p.data||{};
-  const teamRow=(t.teams||[]).find((x:any)=>x.id===t.currentTeamId);
-  const orgRow=(t.organizations||[]).find((x:any)=>x.organization_id===t.currentOrganizationId);
-  const positions=Array.isArray(athlete.positions)?athlete.positions.join(", "):"";
-  const majors=Array.isArray(athlete.interested_majors)?athlete.interested_majors.join(", "):"";
-  const sections=[
-   {title:"Personal & Contact",fields:[["Full name",profile.full_name],["Email",user.email||profile.email],["Phone",profile.phone],["Hometown", [athlete.home_city,athlete.primary_state].filter(Boolean).join(", ")],["ZIP code",athlete.home_zip]]},
-   {title:"Softball & Travel Team",fields:[["Graduation year",athlete.class_year],["Primary position",Array.isArray(athlete.positions)?athlete.positions[0]:""],["Positions",positions],["Jersey number",athlete.jersey_number],["Throws / Bats",sig.throwBat],["Travel organization",orgRow?.organizations?.name||orgRow?.name],["Travel team",teamRow?.name],["Travel coach",sig.travelTeamCoachName],["Travel coach email",sig.travelTeamCoachEmail],["Travel coach phone",sig.travelTeamCoachPhone]]},
-   {title:"Academics & High School",fields:[["High school",athlete.school_name],["High school city",sig.highSchoolCity],["High school state",sig.highSchoolState],["GPA",athlete.gpa],["Interested majors",majors],["High school coach",sig.highSchoolCoachName],["High school coach email",sig.highSchoolCoachEmail],["High school coach phone",sig.highSchoolCoachPhone],["NCAA Eligibility Center number",sig.ncaaNumber]]},
-   {title:"Recruiting Links",fields:[["X / Twitter",sig.xTwitter],["SportsRecruits profile",sig.sportsRecruitsUrl]]}
-  ].map(section=>({title:section.title,fields:section.fields.map(([label,value])=>({label:clean(label),value:clean(value)}))}));
-  if(active)setGroups(sections);
- }catch(e){if(active)setError(e instanceof Error?e.message:"Unable to load your information.")}finally{if(active)setLoading(false)}})();return()=>{active=false}},[]);
- async function copy(value:string,label:string){try{await navigator.clipboard.writeText(value);setCopied(label)}catch{setCopied("");setError("Copy failed. Please select and copy the answer manually.")}}
- return <AppShell><div className="max-w-5xl mx-auto">
-  <PageHeader title="Recruiting QuickFill" subtitle="Copy your saved recruiting details into college questionnaires—one answer at a time."/>
-  <div className="card p-4 sm:p-5 mb-5 flex flex-wrap items-center justify-between gap-3">
-   <div><p className="font-bold text-slate-900">No second profile to fill out.</p><p className="text-sm text-slate-600 mt-1">Open a college's recruiting form in another tab, then copy your saved answers from here. Always review before submitting.</p></div>
-   <Link href="/profile" className="btn inline-flex items-center gap-2"><ExternalLink size={16}/>Complete or Update Profile</Link>
-  </div>
-  {loading&&<div className="card p-10 text-center text-slate-600">Loading your recruiting information…</div>}
-  {error&&<div className="card p-6 text-red-700" role="alert">{error}</div>}
-  {!loading&&!error&&<div className="grid gap-5 md:grid-cols-2">{groups.map(group=><section key={group.title} className="card p-5 sm:p-6 min-w-0"><h2 className="font-black text-lg flex items-center gap-2"><ClipboardList size={19} className="text-red-600"/>{group.title}</h2><div className="mt-4 divide-y divide-slate-100">{group.fields.map(field=><div key={field.label} className="py-3 flex items-center justify-between gap-3"><div className="min-w-0"><div className="text-xs font-semibold text-slate-500">{field.label}</div><div className={"text-sm mt-1 break-words "+(field.value?"font-semibold text-slate-900":"italic text-slate-400")}>{field.value||"Not in your profile"}</div></div><button type="button" disabled={!field.value} onClick={()=>copy(field.value,field.label)} className="btn shrink-0 text-xs inline-flex items-center gap-1.5 disabled:opacity-40" aria-label={"Copy "+field.label}>{copied===field.label?<Check size={14}/>:<Copy size={14}/>} {copied===field.label?"Copied":"Copy"}</button></div>)}</div></section>)}</div>}
-  {!loading&&!error&&<p className="text-sm text-slate-500 mt-5 mb-8">Missing something? Use <Link href="/profile" className="underline font-semibold">Complete or Update Profile</Link> to maintain one source of truth. RLTNL does not fill or submit external college forms for you.</p>}
- </div></AppShell>
+ const [loading,setLoading]=useState(true),[error,setError]=useState(''),[notice,setNotice]=useState(''),[groups,setGroups]=useState<QuickGroup[]>([]),[copied,setCopied]=useState(''),[query,setQuery]=useState(''),[missing,setMissing]=useState(false),[companion,setCompanion]=useState(false),[targets,setTargets]=useState<Target[]>([]),[school,setSchool]=useState(''),[submitted,setSubmitted]=useState<Set<string>>(new Set()),[trackingReady,setTrackingReady]=useState(false),[timezone,setTimezone]=useState('America/Chicago'),[busy,setBusy]=useState(false),[actor,setActor]=useState('');
+ const saveLock=useRef(false),copyTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
+ useEffect(()=>{let active=true;setCompanion(new URLSearchParams(location.search).get('companion')==='1');(async()=>{try{
+ const db=createClient(),{data:{user},error:authError}=await db.auth.getUser();if(authError||!user)throw Error('Sign in to view your recruiting information.');
+ const [p,a,signature,team,d,roles,r,h]=await Promise.all([
+ db.from('profiles').select('full_name,phone,email,timezone').eq('id',user.id).maybeSingle(),
+ db.from('athlete_profiles').select('*').eq('user_id',user.id).maybeSingle(),
+ fetch('/api/profile/email-signature',{cache:'no-store'}),fetch('/api/profile/team',{cache:'no-store'}),
+ db.from('athlete_questionnaire_details').select('*').eq('user_id',user.id).maybeSingle(),
+ db.from('user_roles').select('role').eq('user_id',user.id).eq('role','athlete').maybeSingle(),
+ db.from('athlete_colleges').select('college_id,colleges(id,name,website)').eq('athlete_user_id',user.id).is('archived_at',null),
+ db.from('interactions').select('college_id').eq('athlete_user_id',user.id).in('type',QUESTIONNAIRE_TYPES)
+ ]);
+ if(!active)return;
+ if(roles.error||!roles.data)throw Error('QuickFill is available to your own athlete account.');
+ if(p.error||a.error||d.error||!signature.ok||!team.ok)throw Error('Your saved profile could not be loaded completely. Please retry.');
+ const sig=(await signature.json()).signature||{},t=await team.json();
+ if(!active)return;
+ setGroups(quickFillGroups(p.data||{},a.data||{},sig,t,d.data||{},user.email||''));setActor(user.id);setTimezone(p.data?.timezone||'America/Chicago');
+ if(!r.error&&!h.error){const list=(r.data||[]).map((x:any)=>Array.isArray(x.colleges)?x.colleges[0]:x.colleges).filter(Boolean).map((x:any)=>({id:x.id,name:x.name,website:safeWebsite(x.website)})).sort((a:Target,b:Target)=>a.name.localeCompare(b.name));setTargets(list);setSubmitted(new Set((h.data||[]).map((x:any)=>x.college_id)));setTrackingReady(true);const requested=new URLSearchParams(location.search).get('school');if(list.some(x=>x.id===requested))setSchool(requested||'')}else setNotice('Questionnaire tracking is temporarily unavailable. Your saved answers are still available.');
+ }catch(e){if(active)setError(e instanceof Error?e.message:'Unable to load your information.')}finally{if(active)setLoading(false)}})();return()=>{active=false;if(copyTimer.current)clearTimeout(copyTimer.current)}},[]);
+ async function copy(value:string,label:string){try{await navigator.clipboard.writeText(value);setCopied(label);setNotice('');if(copyTimer.current)clearTimeout(copyTimer.current);copyTimer.current=setTimeout(()=>setCopied(''),1800)}catch{setCopied('');setNotice('Copy failed. Select the answer and copy it manually. Your answers are still available.')}}
+ const visible=useMemo(()=>filterQuickFill(groups,query,missing),[groups,query,missing]);
+ const selected=targets.find(t=>t.id===school);const total=groups.reduce((n,g)=>n+g.fields.length,0),saved=groups.reduce((n,g)=>n+g.fields.filter(f=>f.value).length,0);
+ async function record(){if(!actor||!selected||submitted.has(school)||!trackingReady||saveLock.current)return;if(!window.confirm('Confirm you have actually submitted the recruiting questionnaire to '+selected.name+'. This records it in Journey; it does not submit an external form.'))return;saveLock.current=true;setBusy(true);setNotice('');try{const db=createClient(),{data:{user}}=await db.auth.getUser();if(user?.id!==actor)throw Error('Your session has changed. Reload QuickFill.');const result=await db.rpc('record_questionnaire_submission',{target_college_id:school,submitted_on:localCalendarDay(timezone)});if(result.error||!result.data)throw Error(result.error?.message||'Could not record submission.');setSubmitted(v=>new Set([...v,school]));announceDataChanged({entity:'interaction',action:'created',id:result.data});setNotice('Questionnaire submission is recorded in Journey.');}catch(e){setNotice(e instanceof Error?e.message:'Could not record submission.')}finally{setBusy(false);saveLock.current=false}}
+ const body=<div className={companion?'mx-auto max-w-lg p-3':'mx-auto max-w-6xl px-4 py-4 sm:px-6'}>
+ <PageHeader title="Recruiting QuickFill" subtitle="Find and copy your saved answers into college recruiting questionnaires." action={<Link href="/profile" className="btn">Edit Profile</Link>}/>
+ {loading?<div className="card p-8 text-center muted">Loading your recruiting information…</div>:error?<div role="alert" className="card p-5 text-red-700">{error}<button type="button" className="btn mt-3 block" onClick={()=>location.reload()}>Retry</button></div>:<>
+ <div className="card mb-4 p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><b>No second profile to fill out.</b><p className="muted mt-1 text-xs">Copy only the information you choose to share. Review every answer before submitting.</p></div>{!companion&&<button type="button" className="btn" onClick={()=>window.open('/recruiting-quickfill?companion=1','rltnl-quickfill','popup,width=480,height=780')}><PanelRightOpen size={16}/>Open Companion</button>}</div><div className="mt-3 text-sm font-semibold">{saved} of {total} copyable answers available <span className="muted font-normal">· Optional answers can remain blank.</span></div></div>
+ {!companion&&<section className="card mb-4 p-4"><h2 className="font-black flex items-center gap-2"><ClipboardList size={18}/>Completing a recruiting questionnaire?</h2><p className="muted text-sm mt-1">Choose a school from your current Connections. Open its website to locate the recruiting form; no verified questionnaire link is stored yet.</p>{trackingReady?<><div className="mt-3 flex flex-wrap items-center gap-2"><select className="input !w-auto max-w-full min-w-[180px]" aria-label="Select school" value={school} disabled={busy} onChange={e=>{setSchool(e.target.value);setNotice('')}}><option value="">Select a school</option>{targets.map(t=><option key={t.id} value={t.id}>{t.name}{submitted.has(t.id)?' · Submitted':''}</option>)}</select>{selected?.website&&<a href={selected.website} target="_blank" rel="noopener noreferrer" className="btn"><ExternalLink size={15}/>Open School Website</a>}<button type="button" className="btn btn-red" disabled={!selected||busy||submitted.has(school)} onClick={()=>void record()}>{submitted.has(school)?<><Check size={16}/>Submission recorded</>:busy?'Recording…':'Mark Questionnaire Submitted'}</button></div>{!targets.length&&<p className="mt-2 text-sm muted">Add a school in <Link href="/connections" className="underline font-bold">Connections</Link> to track a questionnaire.</p>}{selected&&submitted.has(school)&&<div className="mt-3 flex flex-wrap gap-2"><Link href={'/journey?school='+school} className="btn">View Journey</Link><Link href={'/colleges/'+school} className="btn">View School</Link></div>}</>:<p className="muted mt-2 text-sm">Questionnaire tracking unavailable.</p>}</section>}
+ <div className="card mb-4 p-3"><div className="relative"><Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"/><input aria-label="Find an answer" placeholder="Find an answer, e.g. GPA, coach email…" className="input w-full !pl-10 !pr-10" value={query} onChange={e=>setQuery(e.target.value)}/>{query&&<button type="button" aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 p-2" onClick={()=>setQuery('')}><X size={16}/></button>}</div><div className="mt-3 flex flex-wrap items-center justify-between gap-2"><label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" checked={missing} onChange={e=>setMissing(e.target.checked)}/>Show missing information only</label>{(query||missing)&&<button type="button" className="text-xs font-bold text-red-700" onClick={()=>{setQuery('');setMissing(false)}}>Clear Filters</button>}</div></div>
+ {notice&&<p role="status" className="card mb-3 p-3 text-sm">{notice}</p>}
+ <div className={companion?'grid gap-3':'grid gap-4 lg:grid-cols-2 items-start'}>{visible.map(g=>{const original=groups.find(x=>x.title===g.title)!,Icon=icons[groups.indexOf(original)]||ClipboardList;return <section key={g.title} className="card p-4 min-w-0"><div className="flex items-center justify-between gap-2"><h2 className="font-black flex items-center gap-2"><Icon size={17} className="text-red-700"/>{g.title}</h2><span className="shrink-0 text-xs text-slate-500">{original.fields.filter(f=>f.value).length}/{original.fields.length} saved</span></div><div className="mt-3 divide-y divide-slate-100">{g.fields.map(field=>{const key=g.title+':'+field.label;return <div key={key} className="flex items-center justify-between gap-2 py-2.5"><div className="min-w-0"><p className="text-xs font-semibold text-slate-500">{field.label}</p><p className={'mt-1 break-words text-sm '+(field.value?'font-semibold':'text-slate-400')}>{field.value||'Not provided'}</p></div>{field.value?<button type="button" className="btn shrink-0 text-xs" aria-label={'Copy '+field.label} onClick={()=>void copy(field.value,key)}>{copied===key?<Check size={14}/>:<Copy size={14}/>} {copied===key?'Copied':'Copy'}</button>:<span className="text-xs text-slate-500">Missing</span>}</div>})}</div></section>})}</div>
+ {!visible.length&&<div className="card p-6 text-center muted">No answers match your filters.</div>}
+ <p className="muted mt-4 text-xs">RLTNL never automatically fills or submits a college's external form. Update saved answers in your <Link href="/profile#questionnaire-details" className="font-semibold underline">athlete profile</Link>.</p>
+ </>}</div>;
+ return companion?body:<AppShell>{body}</AppShell>;
 }
