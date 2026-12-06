@@ -1,13 +1,14 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef, useId } from "react";
 import {
   GripVertical,
   ChevronUp,
   ChevronDown,
   Target,
-  CheckCircle2
+  CheckCircle2, X
 } from "lucide-react";
+import RecruitingStagePill from "@/components/RecruitingStagePill";
 import { createClient } from "@/lib/supabase-browser";
 
 type TargetRow = {
@@ -22,7 +23,7 @@ type TargetRow = {
   rank: number;
 };
 type RankItem = {collegeId:string|null;rank:number};
-type Props = { fallbackColleges?: any[]; compact?: boolean; onRanksChange?: (ranks:RankItem[])=>void };
+type Props = { fallbackColleges?: any[]; compact?: boolean; modal?:boolean; onRanksChange?: (ranks:RankItem[])=>void };
 const one = (v: any) => (Array.isArray(v) ? v[0] : v);
 const lower = (v: any) => String(v || "").toLowerCase();
 const SchoolName = ({
@@ -46,9 +47,12 @@ const SchoolName = ({
 export default function TargetRanking({
   fallbackColleges = [],
   compact = false,
+  modal = false,
   onRanksChange,
 }: Props) {
   const c = createClient();
+  const dialogRef=useRef<HTMLDialogElement>(null),dialogTitle=useId();
+  const openRankings=()=>{setRankView("all");dialogRef.current?.showModal()};
   const [rows, setRows] = useState<TargetRow[]>([]),
     [busy, setBusy] = useState(false),
     [msg, setMsg] = useState(""),
@@ -194,9 +198,7 @@ export default function TargetRanking({
               <div className="truncate flex-1">
                 <SchoolName row={r} className="font-semibold" />
               </div>
-              <span className="status-pill">
-                {String(r.status || "Researching").replace(/_/g, " ")}
-              </span>
+              <RecruitingStagePill stage={r.status}/>
             </div>
           ))}
           {!ordered.length && (
@@ -205,9 +207,8 @@ export default function TargetRanking({
         </div>
       </div>
     );
-  return (
-    <>
-      <section className="card mb-4 px-4 py-3.5">
+  const content=(
+      <section className={modal?"p-4 sm:p-5":"card mb-4 px-4 py-3.5"}>
         {loadError && (
           <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             {loadError}{" "}
@@ -218,7 +219,7 @@ export default function TargetRanking({
         )}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
           <div>
-            <h2 className="font-black text-base flex items-center gap-2">
+            <h2 id={dialogTitle} className="font-black text-base flex items-center gap-2">
               <Target size={17} />
               Target Rankings
             </h2>
@@ -258,9 +259,7 @@ export default function TargetRanking({
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <SchoolName row={r} />
-                    <span className="status-pill">
-                      {String(r.status || "Researching").replace(/_/g, " ")}
-                    </span>
+                    <RecruitingStagePill stage={r.status}/>
                   </div>
                   <div className="muted text-[11px] mt-0.5">
                     {[r.division, r.state, r.conference]
@@ -321,6 +320,7 @@ export default function TargetRanking({
           </div>
         )}
       </section>
-    </>
   );
+  if(modal)return <><button type="button" className="btn" aria-haspopup="dialog" onClick={openRankings}><Target size={16}/>Manage Rankings</button><dialog ref={dialogRef} aria-labelledby={dialogTitle} className="m-auto max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-2xl overflow-y-auto rounded-2xl border bg-white p-0 shadow-xl backdrop:bg-slate-950/55" onClick={e=>{if(e.target===e.currentTarget&&!busy)dialogRef.current?.close()}} onCancel={e=>{if(busy)e.preventDefault()}}><div className="flex justify-end px-4 pt-3"><button type="button" aria-label="Close rankings" disabled={busy} className="btn !p-2" onClick={()=>dialogRef.current?.close()}><X size={16}/></button></div>{content}</dialog></>;
+  return content;
 }

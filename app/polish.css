@@ -39,3 +39,19 @@ body:has(a[href="/events"][aria-current="page"]) main,body:has(a[href="/game-pla
 /* Match the compact Add School / Pass actions without changing selected compare colors. */
 .rr-school-card-compare{min-height:32px;padding:5px 10px;gap:5px;font-size:12px;line-height:1.2;border-radius:8px;flex:0 0 auto;white-space:nowrap}
 @media(max-width:640px){.rr-school-card-compare{min-height:44px;padding:8px 12px}}
+
+/* Shared recruiting stage palette; text remains the primary stage indicator. */
+.rr-stage-researching{--stage-bg:#f1f5f9;--stage-fg:#475569;--stage-border:#cbd5e1}
+.rr-stage-target{--stage-bg:#e2e8f0;--stage-fg:#334155;--stage-border:#94a3b8}
+.rr-stage-contacted{--stage-bg:#e0f2fe;--stage-fg:#075985;--stage-border:#7dd3fc}
+.rr-stage-engaged{--stage-bg:#dbeafe;--stage-fg:#1d4ed8;--stage-border:#93c5fd}
+.rr-stage-interested{--stage-bg:#ede9fe;--stage-fg:#6d28d9;--stage-border:#c4b5fd}
+.rr-stage-visit{--stage-bg:#ffedd5;--stage-fg:#9a3412;--stage-border:#fdba74}
+.rr-stage-offer{--stage-bg:#dcfce7;--stage-fg:#166534;--stage-border:#86efac}
+.rr-stage-committed{--stage-bg:#166534;--stage-fg:#fff;--stage-border:#166534}
+.rr-stage-signed{--stage-bg:#065f46;--stage-fg:#fff;--stage-border:#065f46}
+.rr-stage-archived{--stage-bg:#f1f5f9;--stage-fg:#64748b;--stage-border:#cbd5e1}
+.rr-stage-pill,.rr-pipeline-pill.rr-stage-target,.rr-pipeline-pill.rr-stage-contacted,.rr-pipeline-pill.rr-stage-engaged,.rr-pipeline-pill.rr-stage-visit,.rr-pipeline-pill.rr-stage-offer,.rr-pipeline-pill.rr-stage-committed,.rr-pipeline-pill.rr-stage-signed{display:inline-flex;align-items:center;white-space:nowrap;border-radius:999px;padding:4px 9px;font-size:11px;font-weight:700;line-height:1.3;background:var(--stage-bg)!important;color:var(--stage-fg)!important;border:1px solid var(--stage-border)!important}
+.rr-stage-select{background:var(--stage-bg)!important;color:var(--stage-fg)!important;border-color:var(--stage-border)!important}
+.rr-stage-select option{background:white;color:#0f172a}
+.rr-stage-column{border-top-color:var(--stage-border)!important}
