@@ -21,7 +21,7 @@ export default function SchoolFitDetailsModal({schoolName,fitInfo,onClose}:{scho
     <button ref={closeRef} type="button" aria-label="Close match details" onClick={onClose} className="shrink-0 rounded-lg border p-2 text-slate-600 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600"><X size={18}/></button>
    </div>
    <p className="mt-4 text-xl font-black">{fitInfo.pending?'Checking fit…':fitInfo.percent==null?'Fit not yet verified':fitInfo.percent+'% Match'}</p>
-   <p className="mt-1 text-sm text-slate-600">{fitInfo.evaluated} of {fitInfo.requested} preferences evaluated. This is not a prediction of recruiting interest or an offer.</p>
+   {fitInfo.requested>0&&<p className="mt-1 text-sm text-slate-600">Based on {fitInfo.evaluated} of {fitInfo.requested} preferences evaluated.</p>}
    {fitInfo.factors.length>0&&<><h4 className="mt-5 text-sm font-black">Factors used in this match</h4>
    <ul className="mt-3 space-y-2">
     {fitInfo.factors.map(f=><li key={f.key} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3">
@@ -29,7 +29,6 @@ export default function SchoolFitDetailsModal({schoolName,fitInfo,onClose}:{scho
      <div className="min-w-0"><div className="text-sm font-bold">{f.label}</div><div className="mt-0.5 text-sm leading-relaxed text-slate-600">{f.detail}</div></div>
     </li>)}
    </ul></>}
-   {fitInfo.unavailable.length>0&&<p className="mt-4 text-sm text-slate-600"><b>Not evaluated:</b> {fitInfo.unavailable.join(', ')}.</p>}
    {fitInfo.requested===0&&<p className="mt-4 text-sm text-slate-600">Add Fit Preferences to receive a personalized match.</p>}
   </div>
  </dialog>

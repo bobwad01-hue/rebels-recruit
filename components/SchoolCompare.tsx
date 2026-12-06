@@ -120,7 +120,7 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
     const r=fitById[s.id];
     if(!r||r.percent==null)return unavailable;
     if(r.pending)return 'Calculating academic fit…';
-    return r.percent+'% Match · '+r.evaluated+'/'+r.requested+' checked';
+    return r.percent+'% Match';
   }
   function driveAndPreference(s:School){
     const d=driveLabel(s);
