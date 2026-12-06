@@ -102,3 +102,28 @@ export function buildRecruitingIntelligence(input:IntelligenceInput){
  const top=signals.sort((a,b)=>b.priority-a.priority).slice(0,6);
  return {score,health,scoreReady:ready,stage,stageLabel:stageLabel(stage),categories,activeSchools:active.length,targetSchools:target.length,coachRelationships:coaches.length,lastMeaningfulActivityDays:lastExact,openNextMoves:openMoves.length,overdueNextMoves:overdueMoves,upcomingEvents:upcoming.length,signals:top,topPriority:top[0]||null,healthFactors:factors,opportunities:opportunities.slice(0,3),relationshipIntelligence,scoreFormula:committed?'Your recorded commitment completes Recruiting Health at 100/100.':offerCount?`Your score recognizes ${offerCount} recorded offer-stage school${offerCount===1?'':'s'} or active offer record${offerCount===1?'':'s'}. Reaching the offer stage establishes a strong Recruiting Health floor, even if routine outreach slows. Category scores still show areas you can improve.`:`Your score is earned from Foundation, School Discovery & Fit, Coach Relationships, Follow-Through and Recent Activity. Expectations adjust for your ${stageLabel(stage).toLowerCase()} stage, and activity points can fade when recruiting activity slows.`};
 }
+
+// Staff dashboard priority is separate from the athlete's Recruiting Health score.
+// Cooling is descriptive; it does not override an offer/commitment or open work.
+export function buildStaffAttention(input:IntelligenceInput,relationship=buildRelationshipIntelligence(input)){
+ const schools=(input.colleges||[]).filter(x=>!x.archived_at),coaches=(input.coaches||[]).filter(x=>!x.archived_at);
+ const today=new Date().toISOString().slice(0,10);
+ const overdue=[...(input.tasks||[]).filter(x=>x.status!=='completed'),...(input.reminders||[]).filter(x=>['open','overdue','snoozed'].includes(String(x.status)))].filter(x=>x.due_date&&String(x.due_date).slice(0,10)<today).length;
+ const last=[...(input.interactions||[]).filter(x=>x.date_precision==='exact'&&x.date).map(x=>String(x.date).slice(0,10)),...coaches.map(x=>x.last_contact_date?String(x.last_contact_date).slice(0,10):'')].filter(Boolean).sort().reverse()[0]||'';
+ const elapsed=age(last);
+ const offerIds=new Set<string>([...schools.filter(x=>['offer','decision'].includes(String(x.status||'').toLowerCase())).map(x=>String(x.college_id||x.id)),...(input.offers||[]).filter(x=>x.college_id&&!['withdrawn','declined','rejected','rescinded','expired'].includes(String(x.status||'').toLowerCase())).map(x=>String(x.college_id))]);
+ const committed=schools.some(x=>String(x.status||'').toLowerCase()==='committed');
+ const cooling=relationship.coolingRelationships,waiting=relationship.waitingOnAthlete,momentum=relationship.momentumRelationships;
+ let priority=0,reason='',attentionType='',detail='';
+ if(overdue){priority=120+overdue;reason=overdue+' overdue Next Step'+(overdue===1?'':'s');attentionType='overdue';detail='Review overdue work before adding new Next Steps.'}
+ else if(waiting){priority=110+waiting;reason=waiting+' coach contact'+(waiting===1?'':'s')+' may need a reply';attentionType='reply';detail='Review the latest recorded coach contact with the athlete.'}
+ else if(committed){detail='Support the recorded commitment and any remaining transition work.'}
+ else if(offerIds.size){priority=65;reason='Review offer details';attentionType='offer';detail=offerIds.size+' offer-stage school'+(offerIds.size===1?'':'s')+' · Review financial terms and decision timelines.'}
+ else if(!schools.length){priority=55;reason='No active schools';attentionType='foundation';detail='Help build a school list.'}
+ else if(!coaches.length){priority=50;reason='No coach contacts';attentionType='foundation';detail='Help identify relevant coaches at tracked schools.'}
+ else if(cooling){priority=80+Math.min(cooling,20);reason=cooling+' cooling relationship'+(cooling===1?'':'s');attentionType='cooling';detail='Review which active relationships warrant follow-through.'}
+ else if(elapsed!==null&&elapsed>=14){priority=70+Math.min(elapsed,30);reason=elapsed+'d no activity';attentionType='stale';detail='Review recorded activity before prompting new outreach.'}
+ else if(!last){priority=60;reason='No coach contact recorded yet';attentionType='no_contact';detail='Check whether an introduction is needed or previous contact should be logged.'}
+ else if(momentum){priority=20;reason='Relationship momentum';attentionType='momentum';detail='Keep productive relationships moving.'}
+ return {overdue,last,priority,reason,attentionType,detail,waiting,cooling,momentum,attentionReasons:priority>=40?[reason]:[]};
+}

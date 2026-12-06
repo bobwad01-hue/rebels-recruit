@@ -75,3 +75,13 @@ assert.ok(board.includes('offers:athleteOffers'),'Recruiting HQ must pass offer 
 assert.ok(board.includes("offers?'offers':state.pipeline_stage"),'Offer outcomes must override stale organization pipeline stages');
 assert.ok(board.includes("committed?'committed':offers?'offers'"),'Commitment must outrank offers on Recruiting HQ');
 console.log('Recruiting Health scoring, cross-view source and QuickFill regression tests passed');
+
+const {buildStaffAttention}=module.exports;
+const aged=new Date(Date.now()-45*86400000).toISOString().slice(0,10);const school={id:'s',college_id:'s',status:'Researching'},coach={id:'c',coach_id:'c',college_id:'s',last_contact_date:aged};
+const attention=buildStaffAttention({colleges:[school],coaches:[coach]});assert.equal(attention.cooling,1);assert.equal(attention.attentionType,'cooling');
+const offerAttention=buildStaffAttention({colleges:[{...school,status:'Offer'}],coaches:[coach]});assert.equal(offerAttention.cooling,1);assert.equal(offerAttention.attentionType,'offer');assert.equal(offerAttention.reason,'Review offer details');
+assert.equal(buildStaffAttention({colleges:[{...school,status:'Committed'}],coaches:[coach]}).attentionReasons.length,0);
+assert.equal(buildStaffAttention({colleges:[{...school,status:'Offer'}],coaches:[coach],tasks:[{id:'t',status:'open',due_date:aged}]}).attentionType,'overdue');
+for(const path of ['app/advisors/page.tsx','app/organization/recruiting-board/page.tsx'])assert.ok(readFileSync(new URL('../'+path,import.meta.url),'utf8').includes('buildStaffAttention({'));
+assert.ok(board.includes('const needs=(r:any)=>r.attentionReasons.length>0'));
+console.log('Shared staff attention, offer-stage guidance, commitment and overdue checks passed.');
