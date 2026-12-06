@@ -12,6 +12,9 @@ import {
   School,
   Target,
 } from "lucide-react";
+import RecruitingStagePill from "@/components/RecruitingStagePill";
+import {fetchParentPlan,PARENT_FOCUS,recentDatedActivity} from "@/lib/parent-recruiting";
+import {localCalendarDay} from "@/lib/recruiting-planning";
 import AppShell from "@/components/AppShell";
 import PlayerPhotoUpload from "@/components/PlayerPhotoUpload";
 import PageHeader from "@/components/PageHeader";
@@ -50,7 +53,7 @@ export default function Player360() {
       role: null,
       athleteId: null,
     }),
-    [showConnections, setShowConnections] = useState(false);
+    [showConnections, setShowConnections] = useState(false),[parentPlan,setParentPlan]=useState<any>(null);
   useEffect(() => {
     (async () => {
       if (!id) return;
@@ -149,7 +152,7 @@ export default function Player360() {
       const [p, ap, cs, ch, int, re, ta, ae, sig, fit] = await Promise.all([
         c
           .from("profiles")
-          .select("id,full_name,email,avatar_url,profile_completed_at")
+          .select("id,full_name,email,avatar_url,profile_completed_at,timezone")
           .eq("id", id)
           .maybeSingle(),
         c.from("athlete_profiles").select("*").eq("user_id", id).maybeSingle(),
@@ -162,7 +165,7 @@ export default function Player360() {
         c
           .from("athlete_coaches")
           .select(
-            "id,college_id,last_contact_date,next_step,relationship_rating,colleges(id,name),college_coaches(id,first_name,last_name,title,email)",
+            "id,coach_id,college_id,archived_at,last_contact_date,next_step,relationship_rating,colleges(id,name),college_coaches(id,first_name,last_name,title,email)",
           )
           .eq("athlete_user_id", id),
         c
@@ -171,8 +174,8 @@ export default function Player360() {
             "id,college_id,coach_id,type,note,date,date_precision,created_at,initiated_by",
           )
           .eq("athlete_user_id", id)
-          .order("date", { ascending: false })
-          .limit(100),
+          .order("date", { ascending: false, nullsFirst:false })
+          .order("created_at",{ascending:false}).limit(200),
         c
           .from("reminders")
           .select(
@@ -230,8 +233,9 @@ export default function Player360() {
         const { data: teamRow } = await c.from("teams").select("name").eq("id", ap.data.primary_team_id).maybeSingle();
         setTeamName(teamRow?.name || sig?.data?.signature?.travelTeamName || "");
       } else setTeamName(sig?.data?.signature?.travelTeamName || "");
+      if(r==="parent"){setParentPlan(await fetchParentPlan(id,pr==="parent"&&pa===id).catch(()=>null));}
       setColleges(cs.data || []);
-      setCoaches(ch.data || []);
+      setCoaches((ch.data || []).filter(x=>!x.archived_at));
       const collegeMap = new Map(
         (cs.data || []).map((row: any) => [row.college_id, one(row.colleges)]),
       );
@@ -256,6 +260,7 @@ export default function Player360() {
             ...one(x.events),
             athlete_event_id: x.id,
             status: x.status,
+            rsvp:x.status,
           }))
           .filter((x: any) => x.id),
       );
@@ -276,8 +281,8 @@ export default function Player360() {
     [colleges, coaches, interactions, reminders, tasks, events, player?.class_year, player?.profile_completed_at, player?.fit_completed_at],
   );
   const moves = useMemo(
-    () => buildSmartNextMoves({ tasks, coaches, colleges, events, interactions }),
-    [tasks, coaches, colleges, events, interactions],
+    () => role==="parent"?(parentPlan?.moves||[]):buildSmartNextMoves({ tasks, coaches, colleges, events, interactions }),
+    [role,parentPlan,tasks, coaches, colleges, events, interactions],
   );
   const parent = role === "parent",
     athleteView = role === "athlete",
@@ -288,7 +293,9 @@ export default function Player360() {
   const parentHref = (href?: string) => {
     let h = href || "/parent/goals";
     if (parent) {
-      if (h.startsWith("/game-plan")) h = "/parent/goals";
+      if (h.startsWith("/offers")) h="/parent/connections";
+      else if (h.startsWith("/coaches/new")) h="/parent/connections";
+      else if (h.startsWith("/game-plan")) h = "/parent/goals";
       else if (
         h === "/events" ||
         h.startsWith("/events?") ||
@@ -314,6 +321,7 @@ export default function Player360() {
         h = `${u.pathname}${u.search}${u.hash}`;
       }
     }
+    if(parent&&h.startsWith("/parent/")){const u=new URL(h,"https://rltnl.com");u.searchParams.set("athlete",id);h=u.pathname+u.search+u.hash}
     return ph(h);
   };
   const staffHref = (href: string) => {
@@ -355,7 +363,7 @@ export default function Player360() {
             : advisor
               ? `/advisors/connections?player=${id}`
               : ph("/connections");
-  const currentColleges = colleges.filter((x) => !x.archived_at),
+  const currentColleges = colleges.filter((x) => !x.archived_at).sort((a,b)=>parent?(parentPlan?.schoolRanks?.[a.id]||99999)-(parentPlan?.schoolRanks?.[b.id]||99999)||String(one(a.colleges)?.name).localeCompare(String(one(b.colleges)?.name)):0),
     visibleConnections = showConnections
       ? currentColleges
       : currentColleges.slice(0, 5);
@@ -393,12 +401,12 @@ export default function Player360() {
         </div>
         <div className="grid grid-cols-2 xl:grid-cols-6 gap-3">
           {[
-            ["Recruiting Health", `${intelligence.score}`, intelligence.health],
+            ["Recruiting Health", parent?(parentPlan?.health?.score??"—"):`${intelligence.score}`, parent?(parentPlan?.health?.label||"Unavailable"):intelligence.health],
             ["Active Schools", intelligence.activeSchools, ""],
-            ["Target Schools", intelligence.targetSchools, ""],
-            ["Coach Relationships", intelligence.coachRelationships, ""],
+            [parent?"Offer-stage schools / active offers":"Target Schools", parent?(parentPlan?.offerCount??"—"):intelligence.targetSchools, ""],
+            ["Coach Relationships", parent?coaches.filter(c=>currentColleges.some(s=>s.college_id===c.college_id)).length:intelligence.coachRelationships, ""],
             ["Open Next Steps", parent ? reminders.filter((r: any) => ["open", "snoozed"].includes(r.status)).length + tasks.filter((t: any) => t.status !== "completed").length : moves.length, ""],
-            [parent ? "Tracked Events" : "Upcoming Events", intelligence.upcomingEvents, parent ? "Athlete-added events" : ""],
+            [parent ? "Tracked Events" : "Upcoming Events", parent?events.filter(e=>e.status==="going"&&e.date>=localCalendarDay(player?.timezone||"America/Chicago")).length:intelligence.upcomingEvents, parent ? "Marked Going" : ""],
           ].map(([label, value, sub]: any) => (
             <Metric
               key={label}
@@ -409,7 +417,7 @@ export default function Player360() {
             />
           ))}
         </div>
-        <div className="grid xl:grid-cols-3 gap-6 mt-6">
+        <div className="grid xl:grid-cols-3 gap-6 mt-6 items-start">
           <section
             id="recruiting-intelligence"
             className="card p-5 lg:col-span-2 scroll-mt-24"
@@ -426,7 +434,7 @@ export default function Player360() {
               </div>
               <Target size={22} />
             </div>
-            {intelligence.topPriority ? (
+            {parent?<div className="mt-4 space-y-3">{parentPlan?<><div className="rr-priority-card p-4"><h3 className="font-black">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.title}</h3><p className="text-sm mt-2">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.detail}</p><Link href={parentHref("/parent/goals")} className="text-sm font-bold text-red-700 mt-3 inline-block">Review Next Steps →</Link></div>{moves.filter((m:any)=>m.kind!=="task").slice(0,4).map((m:any)=><Link key={m.id} href={parentHref(m.href)} className="block border rounded-xl p-3"><b className="text-sm">{m.title}</b><p className="muted text-xs mt-1">{m.detail}</p></Link>)}</>:<p className="muted text-sm">Shared recommendations unavailable.</p>}</div>:<>{intelligence.topPriority ? (
               <div className="mt-4 rr-priority-card p-4">
                 <div className="font-black">
                   {parent ? "What to support next" : advisor ? "Priority signal" : "Do this next"}:{" "}
@@ -494,7 +502,7 @@ export default function Player360() {
                 ),
               )}
             </div>
-            {athleteView && (
+            </>}{athleteView && (
               <Link href={ph("/health")} className="btn mt-4">
                 See how Recruiting Health works <ArrowRight size={14} />
               </Link>
@@ -528,7 +536,7 @@ export default function Player360() {
             )}
           </section>
         </div>
-        {can("view_game_plan") && (
+        {!parent&&can("view_game_plan") && (
           <section id="next-moves" className="card p-5 mt-6 scroll-mt-24">
             <div className="rr-eyebrow">
               {parent ? "RECRUITING GUIDANCE" : "NEXT STEPS"}
@@ -580,7 +588,7 @@ export default function Player360() {
             </div>
           </section>
         )}
-        <div className="grid xl:grid-cols-2 gap-6 mt-6">
+        <div className="grid xl:grid-cols-2 gap-6 mt-6 items-start">
           {can("view_connections") && (
             <section className="card p-5">
               <div className="flex items-center justify-between gap-3">
@@ -613,12 +621,10 @@ export default function Player360() {
                       className="py-3 flex justify-between gap-3 hover:bg-slate-50 -mx-2 px-2 rounded-lg"
                     >
                       <span className="font-bold text-sm">
-                        {s?.name || "School"}
+                        {parent&&parentPlan?.schoolRanks?.[x.id]?`#${parentPlan.schoolRanks[x.id]} `:""}{s?.name || "School"}
                       </span>
                       <span className="flex items-center gap-2">
-                        <span className="muted text-xs">
-                          {x.status || "Researching"}
-                        </span>
+                        <RecruitingStagePill stage={x.status}/>
                         <ArrowRight size={13} />
                       </span>
                     </Link>
@@ -672,7 +678,7 @@ export default function Player360() {
                 </h2>
               </div>
               <div className="mt-3 divide-y">
-                {interactions.slice(0, 8).map((x) => {
+                {recentDatedActivity(interactions,8).map((x) => {
                   const school = one(x.colleges),
                     coach = one(x.college_coaches);
                   const activityHref = parent
@@ -718,7 +724,7 @@ export default function Player360() {
                         )}
                         <span>
                           ·{" "}
-                          {x.date_precision === "exact" && x.date
+                          {(!x.date_precision||x.date_precision === "exact") && x.date
                             ? fmt(x.date)
                             : x.date_precision === "month"
                               ? "Month known"
@@ -755,7 +761,7 @@ export default function Player360() {
             </div>
             <div className="grid md:grid-cols-3 gap-3 mt-4">
               {events
-                .filter((e) => e.date >= new Date().toISOString().slice(0, 10))
+                .filter((e) => e.date >= localCalendarDay(player?.timezone||"America/Chicago")&&(!parent||e.status==="going"))
                 .slice(0, 6)
                 .map((e) => {
                   const href = parent
