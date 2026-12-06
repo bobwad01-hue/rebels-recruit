@@ -1,5 +1,10 @@
 import type {ReactNode} from 'react';
+import {CheckCircle2,Clock3} from 'lucide-react';
+import {pastEventLabel} from '@/lib/event-workspace';
 import {CollegeLogo} from '@/components/RebelsRecruitUI';
 export const EVENT_CARD_CLASS='border rounded-xl p-3.5 bg-white';
 export function EventDateBlock({date}:{date:string}){const d=new Date(String(date).slice(0,10)+'T12:00:00');return <div className="shrink-0 rounded-lg bg-slate-50 border px-2.5 py-2 text-center min-w-[52px]"><div className="text-[10px] font-bold uppercase text-slate-500">{Number.isNaN(d.getTime())?'Date':d.toLocaleDateString('en-US',{month:'short'})}</div><div className="text-xl font-black">{Number.isNaN(d.getTime())?'—':String(date).slice(8,10)}</div></div>}
 export function EventIdentity({date,school,children}:{date:string;school?:any;children:ReactNode}){return <div className="flex items-start gap-3"><EventDateBlock date={date}/>{school&&<CollegeLogo name={school.name} logoUrl={school.logo_url} website={school.website} size="lg"/>}<div className="min-w-0 flex-1">{children}</div></div>}
+
+export function EventFollowupIndicator({status,debrief,reminders=[],loaded=true}:{status:string;debrief?:any;reminders?:any[];loaded?:boolean}){const {label,tone}=pastEventLabel(status,debrief,reminders,loaded);return <span className={`inline-flex items-center gap-1.5 text-xs font-bold ${tone==='success'?'text-green-700':tone==='warning'?'text-amber-800':'text-slate-600'}`}>{tone==='success'?<CheckCircle2 size={14} aria-hidden="true"/>:tone==='warning'?<Clock3 size={14} aria-hidden="true"/>:null}{label}</span>}
+export function EventSummaryCounts({upcoming,preparation,followup}:{upcoming:number|string;preparation:number|string;followup:number|string}){return <div className="mb-4 grid grid-cols-3 gap-2">{[['Upcoming',upcoming],['Need Preparation',preparation],['Need Follow-Up',followup]].map(([label,count])=><div key={label} className="card p-3 sm:p-4"><div className="text-2xl font-black">{count}</div><div className="text-xs font-semibold text-slate-600">{label}</div></div>)}</div>}
