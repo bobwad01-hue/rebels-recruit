@@ -34,3 +34,13 @@ assert(sharedFocus.includes('carry||priorCount>0')&&!sharedFocus.includes('selec
 assert(sharedFocus.includes('Progress temporarily unavailable.')&&sharedFocus.includes('Progress tracked manually.')&&sharedFocus.includes('role="progressbar"'));
 assert(athleteGame.includes('Gmail replies are not imported')&&athleteGame.includes('Check Gmail before following up'));
 console.log('Game Plan concise copy, accessible contextual help, goal notice and visible warnings checks passed.');
+
+const parentOffers=read('app/parent/offers/page.tsx'),offerComparison=read('components/OfferComparison.tsx'),ownOffers=read('app/offers/page.tsx');
+for(const page of [parentGame,read('app/parent/page.tsx')]){assert(page.includes("href:'/parent/offers?view=compare'")&&page.includes("href:'/parent/offers?view=deadlines'")&&page.includes("title:'Discuss your athlete’s top schools'"))}
+assert(parentOffers.includes(".eq('parent_user_id',user.id).eq('athlete_user_id',athleteId).eq('status','active')")&&parentOffers.includes("if(error||!access)return <Unavailable/>"));
+assert(parentOffers.indexOf("if(error||!access)return <Unavailable/>")<parentOffers.indexOf('const admin=createAdminClient()')&&parentOffers.includes(".eq('role','super_owner')"));
+assert(parentOffers.includes('view={view} readOnly')&&!/\.upsert\(|\.update\(|\.delete\(|action=/.test(parentOffers));
+assert(offerComparison.includes('!readOnly&&renderStatus')&&offerComparison.includes('!readOnly&&renderManage')&&offerComparison.includes('!readOnly&&<p')&&ownOffers.includes('renderStatus={o=>')&&ownOffers.includes('renderManage={o=>'));
+assert(loader.includes("(parent?admin:c).from('athlete_school_offers')"));
+assert(player360.includes('/parent/offers?view=deadlines')&&parentGame.includes("m.kind==='offer_deadline'?'/parent/offers?view=deadlines'"));
+console.log('Parent offer destinations, scoped read-only projection, shared comparison and deadline checks passed.');

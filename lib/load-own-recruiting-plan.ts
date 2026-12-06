@@ -27,7 +27,7 @@ async function loadRecruitingPlanFor(c:Awaited<ReturnType<typeof createClient>>,
  c.from('event_debriefs').select('event_id').eq('athlete_user_id',uid),
  c.from('athlete_advisor_assignments').select('id,advisor_user_id,invited_at,status').eq('athlete_user_id',uid).eq('status','pending'),
  c.from('profiles').select('timezone').eq('id',uid).maybeSingle(),
- c.from('athlete_school_offers').select('college_id,status,decision_deadline').eq('athlete_user_id',uid),
+ (parent?admin:c).from('athlete_school_offers').select('college_id,status,decision_deadline').eq('athlete_user_id',uid),
  admin.from('audit_log').select('entity_id,metadata,created_at').eq('actor_user_id',uid).eq('entity_type','athlete_college_target_rank').order('created_at',{ascending:false}),
  admin.from('gmail_recruiting_messages').select('interaction_id,extracted_data').eq('athlete_user_id',uid).order('received_at',{ascending:false}).limit(100)
  ]);

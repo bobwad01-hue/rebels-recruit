@@ -31,3 +31,14 @@ console.log('Recruiting planning behavior tests passed.');
 const monthly=plan.monthlyGoalProgress({today:'2026-12-06',colleges:[{created_at:'2026-12-01'}],interactions:[{coach_id:'old',college_id:'s1',type:'Email Sent',date:'2026-11-20'},{coach_id:'old',college_id:'s1',type:'Email Sent',date:'2026-12-02'},{coach_id:'new',college_id:'s2',type:'Email Sent',date:'2026-12-03'},{coach_id:'future',college_id:'s3',type:'Email Sent',date:'2026-12-07'}],events:[{rsvp:'going',date:'2027-01-01'},{rsvp:'going',date:'2026-12-20'}]});
 assert.equal(monthly[plan.MONTHLY_GOAL_TITLES[0]].count,1);assert.equal(monthly[plan.MONTHLY_GOAL_TITLES[2]].count,1);assert.equal(monthly[plan.MONTHLY_GOAL_TITLES[3]].count,1);assert.equal(monthly[plan.MONTHLY_GOAL_TITLES[4]].count,1);assert(!monthly[plan.DECISION_GOALS[0]]);assert.equal(plan.isStageGoal('decide',plan.MONTHLY_GOAL_TITLES[2]),false);
 console.log('Monthly recorded progress, new coach vs follow-up, month boundaries and preserved stage selections checks passed.');
+
+const offerReview=load('lib/offer-review.ts');
+const completeOffer={tuition_fees:25000,housing_meals:10000,other_costs:1000,academic_aid:5000,athletic_aid:10000,other_grants:0};
+assert.equal(offerReview.offerTotals(completeOffer).net,21000);
+assert.equal(offerReview.offerTotals({...completeOffer,other_grants:null}).net,null);
+assert.equal(offerReview.offerTotals({}).total,null);
+assert.equal(offerReview.offerTotals({...completeOffer,academic_aid:40000}).net,0);
+assert.equal(offerReview.offerStageWithoutRecord([{college_id:'a',status:'Offer'},{college_id:'b',status:'Decision'},{college_id:'c',status:'Offer',archived_at:'x'}],[{college_id:'a'}])[0].college_id,'b');
+const deadlineTest=offerReview.deadlineRows([{id:'missing',status:'considering'},{id:'past',status:'received',decision_deadline:'2026-12-01'},{id:'today',status:'considering',decision_deadline:'2026-12-06'},{id:'closed',status:'declined',decision_deadline:'2026-12-01'}],'2026-12-06');
+assert.equal(deadlineTest.length,3);assert.equal(deadlineTest[0].deadlineStatus,'Past deadline');assert.equal(deadlineTest[1].deadlineStatus,'Due today');assert.equal(deadlineTest[2].deadlineStatus,'Not recorded');
+console.log('Offer completeness, financial estimates, stage-only records and deadline ordering checks passed.');

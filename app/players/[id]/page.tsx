@@ -295,7 +295,7 @@ export default function Player360() {
   const parentHref = (href?: string) => {
     let h = href || "/parent/goals";
     if (parent) {
-      if (h.startsWith("/offers")) h="/parent/connections";
+      if (h.startsWith("/offers")) h="/parent/offers?view=compare";
       else if (h.startsWith("/coaches/new")) h="/parent/connections";
       else if (h.startsWith("/game-plan")) h = "/parent/goals";
       else if (
@@ -440,7 +440,7 @@ export default function Player360() {
               </div>
               <Target size={22} />
             </div>
-            {parent?<div className="mt-4 space-y-3">{parentPlan?<><div className="rr-priority-card p-4"><h3 className="font-black">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.title}</h3><p className="text-sm mt-2">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.detail}</p><Link href={parentHref(PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.href||"/parent/goals")} className="text-sm font-bold text-red-700 mt-3 inline-block">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.action||"Review Next Steps"} →</Link></div>{moves.filter((m:any)=>m.kind!=="task").slice(0,4).map((m:any)=><Link key={m.id} href={parentHref(m.href)} className="flex items-center gap-3 border rounded-xl p-3 rr-interactive-card"><div className="flex-1 min-w-0"><b className="text-sm">{m.kind==="offer_review"?"Review recorded offer details":m.title}</b><p className="muted text-xs mt-1">{m.detail}</p></div><ChevronRight size={16} className="text-slate-500 shrink-0"/></Link>)}</>:<p className="muted text-sm">Shared recommendations unavailable.</p>}</div>:<>{intelligence.topPriority ? (
+            {parent?<div className="mt-4 space-y-3">{parentPlan?<><div className="rr-priority-card p-4"><h3 className="font-black">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.title}</h3><p className="text-sm mt-2">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.detail}</p><Link href={parentHref(PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.href||"/parent/goals")} className="text-sm font-bold text-red-700 mt-3 inline-block">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.action||"Review Next Steps"} →</Link></div>{moves.filter((m:any)=>m.kind!=="task").slice(0,4).map((m:any)=><Link key={m.id} href={parentHref(m.kind==="offer_deadline"?"/parent/offers?view=deadlines":m.href)} className="flex items-center gap-3 border rounded-xl p-3 rr-interactive-card"><div className="flex-1 min-w-0"><b className="text-sm">{m.kind==="offer_review"?"Review recorded offer details":m.title}</b><p className="muted text-xs mt-1">{m.detail}</p></div><ChevronRight size={16} className="text-slate-500 shrink-0"/></Link>)}</>:<p className="muted text-sm">Shared recommendations unavailable.</p>}</div>:<>{intelligence.topPriority ? (
               <div className="mt-4 rr-priority-card p-4">
                 <div className="font-black">
                   {parent ? "What to support next" : advisor ? "Priority signal" : "Do this next"}:{" "}
