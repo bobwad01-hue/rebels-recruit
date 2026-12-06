@@ -39,14 +39,14 @@ export default function CalendarAttendanceModal({event,onClose}:{event:EventDeta
  const org=event.organizationName==='Kansas City Rebels'?'KC Rebels':event.organizationName||'Organization';
  useEffect(()=>{function closeOnEscape(e:KeyboardEvent){if(e.key==='Escape')onClose()}window.addEventListener('keydown',closeOnEscape);return()=>window.removeEventListener('keydown',closeOnEscape)},[onClose]);
  return <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-3 sm:p-6" onMouseDown={e=>{if(e.target===e.currentTarget)onClose()}}>
-  <div role="dialog" aria-modal="true" aria-labelledby="attendance-event-title" style={{maxWidth:560}} className="w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
+  <div role="dialog" aria-modal="true" aria-labelledby="attendance-event-title" style={{maxWidth:560}} className="rr-dialog-panel w-full max-w-lg max-h-[90vh] overflow-y-auto rounded-2xl border border-slate-200 bg-white shadow-2xl">
    <header className="border-b border-slate-200 px-5 pb-5 pt-5 sm:px-7 sm:pb-6 sm:pt-6">
     <div className="flex items-start justify-between gap-4">
      <div className="min-w-0">
       <div className="mb-2.5 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[.13em] text-red-600"><Users size={14}/>{org} Attendance</div>
       <h2 id="attendance-event-title" className="text-xl sm:text-2xl font-black leading-tight tracking-tight text-slate-900 break-words">{event.name}</h2>
      </div>
-     <button type="button" onClick={onClose} aria-label="Close event details" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"><X size={18}/></button>
+     <button type="button" onClick={onClose} aria-label="Close event details" className="rr-dialog-close"><X size={18}/></button>
     </div>
     <div className="mt-5 flex flex-col gap-2.5 text-sm text-slate-600">
      <div className="flex items-start gap-2.5"><CalendarDays size={17} className="mt-0.5 shrink-0 text-slate-500"/><span className="font-semibold text-slate-700">{dateLabel}</span></div>
