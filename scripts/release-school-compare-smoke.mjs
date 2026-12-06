@@ -69,3 +69,6 @@ for(const [role,page] of [['athlete',athlete],['parent',parent],['advisor',advis
 assert.doesNotMatch(compare,/\.from\('athlete_colleges'\)/, 'Comparing must never alter athlete Connections');
 assert.match(legacy,/redirect\('\/discover#compare-schools'\)/, 'Legacy compare route must use the canonical Find Schools comparison');
 console.log('Find Schools directory, comparison and recommendation regression checks passed.');
+
+assert.match(athlete,/id:'all-schools',label:'Search Schools'/,'Search Schools tab label must match the search workflow');
+assert.match(athlete,/>Search Schools<\/h2>/,'Search Schools heading must match the tab');
