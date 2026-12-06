@@ -114,6 +114,7 @@ export default function TargetRanking({
   useEffect(() => {
     load();
   }, [fallbackColleges,onRanksChange]);
+  useEffect(()=>{if(modal&&window.location.hash==="#rankings"){setRankView("all");if(dialogRef.current&&!dialogRef.current.open)dialogRef.current.showModal()}},[modal]);
   const ordered = useMemo(
     () =>
       [...rows].sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name)),
@@ -321,6 +322,6 @@ export default function TargetRanking({
         )}
       </section>
   );
-  if(modal)return <><button type="button" className="btn" aria-haspopup="dialog" onClick={openRankings}><Target size={16}/>Manage Rankings</button><dialog ref={dialogRef} aria-labelledby={dialogTitle} className="m-auto max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-2xl overflow-y-auto rounded-2xl border bg-white p-0 shadow-xl backdrop:bg-slate-950/55" onClick={e=>{if(e.target===e.currentTarget&&!busy)dialogRef.current?.close()}} onCancel={e=>{if(busy)e.preventDefault()}}><div className="flex justify-end px-4 pt-3"><button type="button" aria-label="Close rankings" disabled={busy} className="btn !p-2" onClick={()=>dialogRef.current?.close()}><X size={16}/></button></div>{content}</dialog></>;
+  if(modal)return <><button id="rankings" type="button" className="btn" aria-haspopup="dialog" onClick={openRankings}><Target size={16}/>Manage Rankings</button><dialog ref={dialogRef} aria-labelledby={dialogTitle} className="m-auto max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-2xl overflow-y-auto rounded-2xl border bg-white p-0 shadow-xl backdrop:bg-slate-950/55" onClick={e=>{if(e.target===e.currentTarget&&!busy)dialogRef.current?.close()}} onCancel={e=>{if(busy)e.preventDefault()}}><div className="flex justify-end px-4 pt-3"><button type="button" aria-label="Close rankings" disabled={busy} className="btn !p-2" onClick={()=>dialogRef.current?.close()}><X size={16}/></button></div>{content}</dialog></>;
   return content;
 }

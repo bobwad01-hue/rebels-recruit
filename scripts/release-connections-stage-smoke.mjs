@@ -1,0 +1,27 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import vm from 'node:vm';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const ts=createRequire(import.meta.url)('typescript');
+function load(path,imports={}){const module={exports:{}};vm.runInNewContext(ts.transpileModule(read(path),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module,exports:module.exports,require:id=>imports[id],Object});return module.exports}
+const journey=load('lib/recruiting-journey.ts'),palette=load('lib/recruiting-stage-colors.ts',{'@/lib/recruiting-journey':journey});
+const css=read('app/polish.css');
+const tones=journey.RECRUITING_JOURNEY.map(s=>palette.journeyTone(s));
+assert.equal(new Set(tones).size,8);
+for(const tone of tones)assert(css.includes('.'+tone+'{'));
+assert.equal(palette.journeyTone('Decision'),palette.journeyTone('Offer'));
+assert.equal(palette.journeyTone('Recruiting Interest'),palette.journeyTone('Interested'));
+assert.equal(palette.journeyTone('Target'),palette.journeyTone('Target School'));
+assert.equal(palette.pipelineTone('offers'),palette.journeyTone('Offer'));
+assert.equal(palette.pipelineTone('committed'),palette.journeyTone('Committed'));
+assert.equal(palette.pipelineTone('visits'),palette.journeyTone('Visit/Camp'));
+const connections=read('components/ConnectionsBoard.tsx'),ranking=read('components/TargetRanking.tsx');
+assert(connections.includes('aria-expanded={open}')&&connections.includes('hidden={!open}'));
+assert(connections.includes('Expand All')&&connections.includes('Collapse All'));
+assert(connections.includes('<TargetRanking modal fallbackColleges={rankingColleges} onRanksChange={handleRanksChange}'));
+assert(ranking.includes('dialogRef.current?.showModal()')&&ranking.includes('onDragStart=')&&ranking.includes('onDrop=')&&ranking.includes('Changes save automatically'));
+for(const path of ['components/ConnectionsBoard.tsx','components/TargetRanking.tsx','components/HomeWhereWeStand.tsx','components/HomeTopTargets.tsx','components/AdvisorTargetRankings.tsx','components/StaffConnectionsBoard.tsx','app/parent/connections/page.tsx','components/CollegesCoachesBoard.tsx','app/colleges/[id]/page.tsx','app/game-plan/page.tsx','app/organization/OrganizationCommandCenter.tsx'])assert(read(path).includes('<RecruitingStagePill'),path+' must use shared stage colors');
+assert(read('components/RebelsRecruitUI.tsx').includes('pipelineTone(stage)'));
+assert(read('app/organization/recruiting-board/page.tsx').includes('pipelineTone(key)'));
+console.log('Connections, ranking modal and shared recruiting stage palette checks passed.');
