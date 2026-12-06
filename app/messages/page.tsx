@@ -4,13 +4,13 @@ import {conversationTitle,conversationSearch,latestConversationSummaries,visible
 type Mode='direct'|'group'|'all';type Tab='messages'|'tasks';type Mailbox='inbox'|'archived';
 export default function Messages(){const c=createClient();const[me,setMe]=useState<any>(null),[role,setRole]=useState('athlete'),[tab,setTab]=useState<Tab>('messages'),[contacts,setContacts]=useState<any[]>([]),[conversations,setConversations]=useState<any[]>([]),[selected,setSelected]=useState<any>(null),[messages,setMessages]=useState<any[]>([]),[drafts,setDrafts]=useState<Record<string,string>>({}),[recipientIds,setRecipientIds]=useState<string[]>([]),[subject,setSubject]=useState(''),[mode,setMode]=useState<Mode>('direct'),[creating,setCreating]=useState(false),[error,setError]=useState(''),[loadError,setLoadError]=useState(''),[partialWarning,setPartialWarning]=useState(''),[messageLoadError,setMessageLoadError]=useState(''),[loading,setLoading]=useState(true),[mailbox,setMailbox]=useState<Mailbox>('inbox'),[hasOrgAccess,setHasOrgAccess]=useState(false),[parentPreview,setParentPreview]=useState(false),[noAccess,setNoAccess]=useState(false),[sending,setSending]=useState(false),[online,setOnline]=useState(true),[query,setQuery]=useState(''),[recipientQuery,setRecipientQuery]=useState(''),[supportId,setSupportId]=useState<string|null>(null),[summaries,setSummaries]=useState<Record<string,{latest:string;preview:string;unread:number}>>({}),[threadLoading,setThreadLoading]=useState(false),[mobileOpen,setMobileOpen]=useState(false),[composeOpen,setComposeOpen]=useState(false),[archiveBusy,setArchiveBusy]=useState(false);
 const dialog=useRef<HTMLDialogElement>(null),threadEnd=useRef<HTMLDivElement>(null),requestId=useRef(0),sendLock=useRef(false),createLock=useRef(false),archiveLock=useRef(false),initialLink=useRef(false),conversationActor=useRef<string|null>(null);
-const support=usePlatformInbox(!loading&&!parentPreview&&!!me,supportId,me?.id||null);
+const support=usePlatformInbox(!loading&&!parentPreview&&!!me,tab==='messages'?supportId:null,me?.id||null);
 const activeSupport=support.threads.find(t=>t.id===supportId);
 const draftKey=selected?.id&&me?.id?messageDraftKey(me.id,'private',selected.id):'';
 const body=draftKey?drafts[draftKey]||'':'';
 function setBody(value:string,id=selected?.id){if(!id||!me?.id||parentPreview)return;const key=messageDraftKey(me.id,'private',id);setDrafts(old=>({...old,[key]:value}));try{if(value.trim())localStorage.setItem(key,value);else localStorage.removeItem(key)}catch{}}
 function restoreDraft(id:string){if(!me?.id||parentPreview)return;const key=messageDraftKey(me.id,'private',id);try{setDrafts(old=>key in old?old:{...old,[key]:localStorage.getItem(key)||''})}catch{}}
-useEffect(()=>{if(composeOpen&&!dialog.current?.open)dialog.current?.showModal();if(!composeOpen&&dialog.current?.open)dialog.current.close()},[composeOpen]);
+useEffect(()=>{if(composeOpen&&!dialog.current?.open)dialog.current?.showModal();if(!composeOpen&&dialog.current?.open)dialog.current.close()},[composeOpen,loading,loadError,noAccess,parentPreview]);
 useEffect(()=>{threadEnd.current?.scrollIntoView({block:'nearest',behavior:'auto'})},[messages.length,supportId,activeSupport?.messages.length,selected?.id,mobileOpen]);
 useEffect(()=>{setOnline(navigator.onLine);const on=()=>setOnline(true),off=()=>setOnline(false);window.addEventListener('online',on);window.addEventListener('offline',off);return()=>{window.removeEventListener('online',on);window.removeEventListener('offline',off)}},[]);
 function addWarning(text:string){setPartialWarning(current=>current?`${current} ${text}`:text)}
@@ -23,13 +23,13 @@ async function refreshSummaries(rows:any[],actorId:string){
  const result=await c.from('advisor_messages').select('id,conversation_id,sender_user_id,created_at,read_at,body').in('conversation_id',ids).order('created_at',{ascending:false}).limit(1000);
  if(!result.error)setSummaries(latestConversationSummaries(result.data||[],actorId));
 }
-async function loadMessages(conv:any,markRead=true){
- const token=++requestId.current;setSelected(conv);setMessageLoadError('');setThreadLoading(true);setMessages([]);restoreDraft(conv.id);
+async function loadMessages(conv:any,markRead=true,quiet=false){
+ const token=++requestId.current;if(!quiet){setSelected(conv);setMessageLoadError('');setThreadLoading(true);setMessages([]);restoreDraft(conv.id)}
  const result=await c.from('advisor_messages').select('id,body,sender_user_id,created_at,read_at').eq('conversation_id',conv.id).order('created_at');
  if(token!==requestId.current)return;
  setThreadLoading(false);
- if(result.error){setMessageLoadError('Messages in this conversation could not be loaded. Try again.');return}
- setMessages(result.data||[]);
+ if(result.error){if(!quiet)setMessageLoadError('Messages in this conversation could not be loaded. Try again.');return}
+ setMessageLoadError('');setMessages(result.data||[]);
  const unread=(result.data||[]).filter((m:any)=>m.sender_user_id!==me?.id&&!m.read_at);
  if(markRead&&unread.length&&!parentPreview){
   const mark=await c.from('advisor_messages').update({read_at:new Date().toISOString()}).in('id',unread.map((m:any)=>m.id));
@@ -42,6 +42,7 @@ function openSupport(id:string){if(sending||archiveBusy||support.busy)return;++r
 function switchMailbox(next:Mailbox){if(sending||support.busy||archiveBusy)return;++requestId.current;setMailbox(next);setSelected(null);setSupportId(null);setMessages([]);setThreadLoading(false);setMobileOpen(false);setMessageLoadError('')}
 useEffect(()=>{void load()},[]);
 useEffect(()=>{if(loading||!conversationActor.current||parentPreview)return;const refresh=()=>{if(conversationActor.current)void refreshSummaries(conversations,conversationActor.current)};const timer=window.setInterval(refresh,30000);return()=>window.clearInterval(timer)},[loading,conversations,parentPreview]);
+useEffect(()=>{if(!selected?.id||parentPreview||loading||tab!=='messages')return;const timer=window.setInterval(()=>{if(!sendLock.current&&!archiveLock.current&&(mobileOpen||window.matchMedia('(min-width:768px)').matches))void loadMessages(selected,true,true)},15000);return()=>window.clearInterval(timer)},[selected?.id,loading,tab,parentPreview,mobileOpen]);
 const recipients=useMemo(()=>mode==='all'?contacts.map((p:any)=>String(p.id)):recipientIds,[mode,contacts,recipientIds]);async function startConversation(){if(!me||!recipients.length||parentPreview||!online||createLock.current)return;createLock.current=true;setCreating(true);setError('');const targetIds=[...new Set(recipients.map(String))].sort();const existing=conversations.find((conv:any)=>{const ids=[...(conv.participant_ids||[])].map(String).sort();const sameMembers=ids.length===targetIds.length&&ids.every((id:string,i:number)=>id===targetIds[i]);const sameType=mode==='direct'?conv.conversation_type==='direct':conv.conversation_type==='group';return sameType&&sameMembers});if(existing){setRecipientIds([]);setSubject('');setMailbox(existing.archived_at?'archived':'inbox');setComposeOpen(false);openConversation(existing);setCreating(false);createLock.current=false;return}if(role==='parent'){const{data:id,error:e}=await c.rpc('start_parent_conversation',{target_athlete_id:recipients[0],conversation_subject:subject||null});if(e||!id){setError(e?.message||'Unable to start conversation.');setCreating(false);createLock.current=false;return}const conv={id,conversation_type:'direct',subject:subject||null,created_by_user_id:me.id,created_at:new Date().toISOString()};setRecipientIds([]);setSubject('');setComposeOpen(false);setMailbox('inbox');await load();openConversation({...conv,display_title:contacts.find(p=>p.id===recipients[0])?.full_name||'Conversation'});setCreating(false);createLock.current=false;return}const{data:conversationId,error:e}=await c.rpc('start_advisor_conversation',{target_user_ids:recipients,conversation_type_in:mode==='direct'?'direct':'group',conversation_subject:(mode==='all'?(subject||'All Players'):subject)||null});if(e||!conversationId){setError('We couldn’t start this conversation. Please try again.');setCreating(false);createLock.current=false;return}await load();const convResult=await c.from('advisor_conversations').select('id,conversation_type,subject,created_by_user_id,created_at').eq('id',conversationId).maybeSingle();const conv=convResult.data||{id:conversationId,conversation_type:mode==='direct'?'direct':'group',subject:(mode==='all'?(subject||'All Players'):subject)||null,created_by_user_id:me.id,created_at:new Date().toISOString()};setRecipientIds([]);setSubject('');setComposeOpen(false);setMailbox('inbox');openConversation({...conv,display_title:mode==='direct'?contacts.find(p=>p.id===recipients[0])?.full_name||'Direct conversation':subject||contacts.filter(p=>recipients.includes(String(p.id))).map(p=>p.full_name||p.email).join(', ')||'Group conversation',participant_ids:recipients,participant_names:contacts.filter(p=>recipients.includes(String(p.id))).map(p=>p.full_name||p.email)});setCreating(false);createLock.current=false}async function setArchived(conv:any,archive:boolean){
  if(!me||parentPreview||!online||archiveLock.current||sendLock.current)return;
  archiveLock.current=true;setArchiveBusy(true);setError('');
@@ -54,7 +55,7 @@ const recipients=useMemo(()=>mode==='all'?contacts.map((p:any)=>String(p.id)):re
  finally{archiveLock.current=false;setArchiveBusy(false)}
 }
 async function send(){
- if(!selected||!body.trim()||!me||parentPreview||sendLock.current||!online)return;
+ if(!selected||!body.trim()||!me||parentPreview||sendLock.current||!online||threadLoading||archiveLock.current)return;
  const conv=selected,value=body.trim();
  sendLock.current=true;setSending(true);setError('');
  try{
@@ -82,7 +83,7 @@ const chooseCompose=()=>{setError('');setRecipientQuery('');setMode('direct');se
 const closeCompose=()=>{if(!creating){setComposeOpen(false);setError('')}};
 const activeConversation=!!(selected||activeSupport);
 const displayError=activeSupport?support.error:messageLoadError;
-const participants=new Map((selected?.participant_ids||[]).map((id:string,i:number)=>[id,selected?.participant_names?.[i]||'Participant']));
+const participants=new Map<string,string>((selected?.participant_ids||[]).map((id:string,i:number)=>[id,selected?.participant_names?.[i]||'Participant']));
 return <AppShell><main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
  <PageHeader eyebrow={parent||staff||hasOrgAccess?undefined:'STAY CONNECTED'} title={parent?'Family Message Center':'Messages'} subtitle={parent?'Private recruiting-support conversations with your athlete. Coach communication remains in the athlete’s account.':leader?'Message players one-on-one or in groups, reach the full roster and manage assigned recruiting work.':staff?'Message players and manage the recruiting work you assign them.':"Stay connected with the people supporting your recruiting journey."}/>
  {loadError&&<p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{loadError}</p>}
