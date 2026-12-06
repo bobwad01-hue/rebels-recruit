@@ -57,7 +57,7 @@ for (const section of [parentGoals,parentConnections,parentJourney]) {
   assert.doesNotMatch(section,/has not granted access to/,'No legacy granular parent permission denial');
   assert.match(section,/Parent \/ Guardian connection is awaiting approval or has been revoked/,'Section access uses whole-connection language');
 }
-assert.match(player360,/parent \? "Tracked Events" : "Upcoming Events"/,'Parent Player 360 distinguishes tracked events from shared calendars');
+assert.match(player360,/\["Planned Events", plannedEvents\.length/,'Player 360 distinguishes planned events from shared calendars');
 assert.match(player360,/parent \? reminders\.filter/,'Parent Player 360 counts actual open reminders, not suggested next moves');
 assert.match(parentEvents,/id="tracked-events"/,'Tracked events metric links to the correct section');
 console.log('Parent restoration QA regression checks passed');

@@ -9,10 +9,12 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ChevronRight,
   School,
   Target,
 } from "lucide-react";
 import RecruitingStagePill from "@/components/RecruitingStagePill";
+import { CollegeLogo } from "@/components/RebelsRecruitUI";
 import {fetchParentPlan,PARENT_FOCUS,recentDatedActivity} from "@/lib/parent-recruiting";
 import {localCalendarDay} from "@/lib/recruiting-planning";
 import AppShell from "@/components/AppShell";
@@ -159,7 +161,7 @@ export default function Player360() {
         c
           .from("athlete_colleges")
           .select(
-            "id,college_id,status,archived_at,fit_rating,colleges(id,name,state,city,division)",
+            "id,college_id,status,archived_at,fit_rating,colleges(id,name,state,city,division,logo_url,website)",
           )
           .eq("athlete_user_id", id),
         c
@@ -352,7 +354,7 @@ export default function Player360() {
           : advisor
             ? `#next-moves`
             : ph("/game-plan#next-moves")
-        : (label === "Upcoming Events" || label === "Tracked Events")
+        : (label === "Upcoming Events" || label === "Planned Events")
           ? parent
             ? parentHref("/parent/events#tracked-events")
             : advisor
@@ -367,6 +369,9 @@ export default function Player360() {
     visibleConnections = showConnections
       ? currentColleges
       : currentColleges.slice(0, 5);
+  const plannedEvents = events.filter(e=>e.status==="going"&&e.date>=localCalendarDay(player?.timezone||"America/Chicago")).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const recentActivity = recentDatedActivity(interactions,5);
+  const activeCoachCount = coaches.filter(c=>currentColleges.some(s=>s.college_id===c.college_id)).length;
   if (loading)
     return (
       <AppShell>
@@ -399,14 +404,14 @@ export default function Player360() {
             subtitle={`${player?.class_year || "Class year not set"}${player?.positions?.length ? " · " + player.positions.join(" / ") : ""}`}
           /></div>
         </div>
-        <div className="grid grid-cols-2 xl:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-6 gap-3">
           {[
             ["Recruiting Health", parent?(parentPlan?.health?.score??"—"):`${intelligence.score}`, parent?(parentPlan?.health?.label||"Unavailable"):intelligence.health],
             ["Active Schools", intelligence.activeSchools, ""],
-            [parent?"Offer-stage schools / active offers":"Target Schools", parent?(parentPlan?.offerCount??"—"):intelligence.targetSchools, ""],
-            ["Coach Relationships", parent?coaches.filter(c=>currentColleges.some(s=>s.college_id===c.college_id)).length:intelligence.coachRelationships, ""],
+            [parent?"Offer-Stage Schools":"Target Schools", parent?(parentPlan?.offerCount??"—"):intelligence.targetSchools, parent?"Includes active offer records":""],
+            ["Active Coach Relationships", activeCoachCount, "At active schools"],
             ["Open Next Steps", parent ? reminders.filter((r: any) => ["open", "snoozed"].includes(r.status)).length + tasks.filter((t: any) => t.status !== "completed").length : moves.length, ""],
-            [parent ? "Tracked Events" : "Upcoming Events", parent?events.filter(e=>e.status==="going"&&e.date>=localCalendarDay(player?.timezone||"America/Chicago")).length:intelligence.upcomingEvents, parent ? "Marked Going" : ""],
+            ["Planned Events", plannedEvents.length, "Marked Going"],
           ].map(([label, value, sub]: any) => (
             <Metric
               key={label}
@@ -417,10 +422,11 @@ export default function Player360() {
             />
           ))}
         </div>
-        <div className="grid xl:grid-cols-3 gap-6 mt-6 items-start">
-          <section
+        <div className="grid xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-5 mt-6 items-start">
+          <div className="min-w-0 space-y-5" data-player360-column="main">
+            <section
             id="recruiting-intelligence"
-            className="card p-5 lg:col-span-2 scroll-mt-24"
+            className="card p-5 scroll-mt-24"
           >
             <div className="flex items-center justify-between">
               <div>
@@ -434,7 +440,7 @@ export default function Player360() {
               </div>
               <Target size={22} />
             </div>
-            {parent?<div className="mt-4 space-y-3">{parentPlan?<><div className="rr-priority-card p-4"><h3 className="font-black">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.title}</h3><p className="text-sm mt-2">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.detail}</p><Link href={parentHref("/parent/goals")} className="text-sm font-bold text-red-700 mt-3 inline-block">Review Next Steps →</Link></div>{moves.filter((m:any)=>m.kind!=="task").slice(0,4).map((m:any)=><Link key={m.id} href={parentHref(m.href)} className="block border rounded-xl p-3"><b className="text-sm">{m.title}</b><p className="muted text-xs mt-1">{m.detail}</p></Link>)}</>:<p className="muted text-sm">Shared recommendations unavailable.</p>}</div>:<>{intelligence.topPriority ? (
+            {parent?<div className="mt-4 space-y-3">{parentPlan?<><div className="rr-priority-card p-4"><h3 className="font-black">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.title}</h3><p className="text-sm mt-2">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.detail}</p><Link href={parentHref(PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.href||"/parent/goals")} className="text-sm font-bold text-red-700 mt-3 inline-block">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.action||"Review Next Steps"} →</Link></div>{moves.filter((m:any)=>m.kind!=="task").slice(0,4).map((m:any)=><Link key={m.id} href={parentHref(m.href)} className="flex items-center gap-3 border rounded-xl p-3 rr-interactive-card"><div className="flex-1 min-w-0"><b className="text-sm">{m.kind==="offer_review"?"Review recorded offer details":m.title}</b><p className="muted text-xs mt-1">{m.detail}</p></div><ChevronRight size={16} className="text-slate-500 shrink-0"/></Link>)}</>:<p className="muted text-sm">Shared recommendations unavailable.</p>}</div>:<>{intelligence.topPriority ? (
               <div className="mt-4 rr-priority-card p-4">
                 <div className="font-black">
                   {parent ? "What to support next" : advisor ? "Priority signal" : "Do this next"}:{" "}
@@ -508,36 +514,82 @@ export default function Player360() {
               </Link>
             )}
           </section>
-          <section className="card p-5">
-            <div className="rr-eyebrow">PLAYER PROFILE</div>
-            <h2 className="font-black text-lg">Recruiting essentials</h2>
-            <div className="mt-4 space-y-3 text-sm">
-              <Row k="Class" v={player?.class_year || "Not set"} />
-              <Row k="Position" v={player?.positions?.join(" / ") || "Not set"} />
-              <Row k="Jersey #" v={player?.jersey_number || "Not set"} />
-              <Row k="GPA" v={player?.gpa || "Not set"} />
-              <Row k="Home" v={[player?.home_city||signatureProfile?.highSchoolCity,player?.primary_state||signatureProfile?.highSchoolState].filter(Boolean).join(", ") || player?.home_zip || "Not set"} />
-              <Row k="Interested majors" v={player?.interested_majors?.join(", ") || "Not set"} />
-              <div className="pt-3 mt-3 border-t"><div className="text-[10px] font-black uppercase tracking-[.14em] text-slate-500">High School</div></div>
-              <Row k="School" v={player?.school_name || "Not set"} />
-              <Row k="Coach" v={signatureProfile?.highSchoolCoachName || "Not set"} />
-              <Row k="Coach phone" v={signatureProfile?.highSchoolCoachPhone || "Not set"} />
-              <Row k="Coach email" v={signatureProfile?.highSchoolCoachEmail || "Not set"} />
-              <div className="pt-3 mt-3 border-t"><div className="text-[10px] font-black uppercase tracking-[.14em] text-slate-500">Travel Team</div></div>
-              <Row k="Team" v={teamName || signatureProfile?.travelTeamName || "Not set"} />
-              <Row k="Coach" v={signatureProfile?.travelTeamCoachName || "Not set"} />
-              <Row k="Coach phone" v={signatureProfile?.travelTeamCoachPhone || "Not set"} />
-              <Row k="Coach email" v={signatureProfile?.travelTeamCoachEmail || "Not set"} />
-            </div>
-            {athleteView && !preview.active && (
-              <Link href="/profile" className="btn w-full mt-5">
-                Update Profile
+            {can("view_connections") && (
+            <section className="card p-5">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="rr-eyebrow">CONNECTIONS</div>
+                  <div className="flex items-center gap-2">
+                    <School size={18} />
+                    <h2 className="font-black text-lg">
+                      Priority Schools ({currentColleges.length})
+                    </h2>
+                  </div>
+                </div>
+
+              </div>
+              <div className="mt-3 divide-y">
+                {visibleConnections.map((x) => {
+                  const s = one(x.colleges);
+                  return (
+                    <Link
+                      key={x.id}
+                      href={contextHref(`/colleges/${s?.id}${athleteQuery}`)}
+                      className="py-3 flex items-center justify-between gap-3 hover:bg-slate-50 -mx-2 px-2 rounded-lg"
+                    >
+                      <span className="flex items-center gap-2 min-w-0">
+                        {parent&&parentPlan?.schoolRanks?.[x.id]&&<span className="text-xs font-bold text-slate-500 shrink-0">#{parentPlan.schoolRanks[x.id]}</span>}
+                        <CollegeLogo name={s?.name||"School"} logoUrl={s?.logo_url} website={s?.website} size="md"/>
+                        <span className="font-bold text-sm break-words">{s?.name || "School"}</span>
+                      </span>
+                      <span className="flex items-center gap-2 shrink-0">
+                        <RecruitingStagePill stage={x.status}/>
+                        <ArrowRight size={13} />
+                      </span>
+                    </Link>
+                  );
+                })}
+                {!visibleConnections.length && (
+                  <div className="rr-empty-state">
+                    <div className="font-black">
+                      No current school relationships.
+                    </div>
+                  </div>
+                )}
+              </div>
+              {currentColleges.length > 5 && (
+                <button
+                  type="button"
+                  onClick={() => setShowConnections((v) => !v)}
+                  className="btn mt-3"
+                  aria-expanded={showConnections}
+                >
+                  {showConnections ? (
+                    <ChevronUp size={16} />
+                  ) : (
+                    <ChevronDown size={16} />
+                  )}{" "}
+                  {showConnections
+                    ? "View Less"
+                    : `View All ${currentColleges.length} Schools`}
+                </button>
+              )}
+              <Link
+                href={
+                  parent
+                    ? parentHref("/parent/connections")
+                    : advisor
+                      ? `/advisors/connections?player=${id}`
+                      : ph("/connections")
+                }
+                className="btn mt-3 ml-2"
+              >
+                Review Connections
               </Link>
-            )}
-          </section>
-        </div>
-        {!parent&&can("view_game_plan") && (
-          <section id="next-moves" className="card p-5 mt-6 scroll-mt-24">
+            </section>
+          )}
+            {!parent&&can("view_game_plan") && (
+          <section id="next-moves" className="card p-5 scroll-mt-24">
             <div className="rr-eyebrow">
               {parent ? "RECRUITING GUIDANCE" : "NEXT STEPS"}
             </div>
@@ -588,87 +640,7 @@ export default function Player360() {
             </div>
           </section>
         )}
-        <div className="grid xl:grid-cols-2 gap-6 mt-6 items-start">
-          {can("view_connections") && (
-            <section className="card p-5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <div className="rr-eyebrow">CONNECTIONS</div>
-                  <div className="flex items-center gap-2">
-                    <School size={18} />
-                    <h2 className="font-black text-lg">
-                      Priority Schools ({currentColleges.length})
-                    </h2>
-                  </div>
-                </div>
-                {currentColleges.length > 5 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowConnections((v) => !v)}
-                    className="text-sm font-black hover:underline"
-                  >
-                    {showConnections ? "View Less" : "View All"}
-                  </button>
-                )}
-              </div>
-              <div className="mt-3 divide-y">
-                {visibleConnections.map((x) => {
-                  const s = one(x.colleges);
-                  return (
-                    <Link
-                      key={x.id}
-                      href={contextHref(`/colleges/${s?.id}${athleteQuery}`)}
-                      className="py-3 flex justify-between gap-3 hover:bg-slate-50 -mx-2 px-2 rounded-lg"
-                    >
-                      <span className="font-bold text-sm">
-                        {parent&&parentPlan?.schoolRanks?.[x.id]?`#${parentPlan.schoolRanks[x.id]} `:""}{s?.name || "School"}
-                      </span>
-                      <span className="flex items-center gap-2">
-                        <RecruitingStagePill stage={x.status}/>
-                        <ArrowRight size={13} />
-                      </span>
-                    </Link>
-                  );
-                })}
-                {!visibleConnections.length && (
-                  <div className="rr-empty-state">
-                    <div className="font-black">
-                      No current school relationships.
-                    </div>
-                  </div>
-                )}
-              </div>
-              {currentColleges.length > 5 && (
-                <button
-                  type="button"
-                  onClick={() => setShowConnections((v) => !v)}
-                  className="btn w-full mt-3"
-                >
-                  {showConnections ? (
-                    <ChevronUp size={16} />
-                  ) : (
-                    <ChevronDown size={16} />
-                  )}{" "}
-                  {showConnections
-                    ? "View Less"
-                    : `View All ${currentColleges.length} Schools`}
-                </button>
-              )}
-              <Link
-                href={
-                  parent
-                    ? parentHref("/parent/connections")
-                    : advisor
-                      ? `/advisors/connections?player=${id}`
-                      : ph("/connections")
-                }
-                className="btn w-full mt-3"
-              >
-                Review Connections
-              </Link>
-            </section>
-          )}
-          {can("view_activity") && (
+            {can("view_activity") && (
             <section className="card p-5">
               <div className="rr-eyebrow">JOURNEY</div>
               <div className="flex items-center gap-2">
@@ -678,7 +650,7 @@ export default function Player360() {
                 </h2>
               </div>
               <div className="mt-3 divide-y">
-                {recentDatedActivity(interactions,8).map((x) => {
+                {recentActivity.map((x) => {
                   const school = one(x.colleges),
                     coach = one(x.college_coaches);
                   const activityHref = parent
@@ -687,26 +659,14 @@ export default function Player360() {
                       ? `/advisors/activity?player=${id}`
                       : ph(`/activity/${x.id}`);
                   return (
-                    <div key={x.id} className="py-3">
-                      <Link
-                        href={activityHref}
-                        className="font-bold text-sm hover:text-red-700"
-                      >
-                        {x.type}
-                      </Link>
-                      <div className="muted text-xs flex flex-wrap gap-1">
-                        {school?.id ? (
-                          <Link
-                            href={contextHref(
-                              `/colleges/${school.id}${athleteQuery}`,
-                            )}
-                            className="hover:underline font-semibold"
-                          >
-                            {school.name}
-                          </Link>
-                        ) : (
-                          <span>General recruiting</span>
-                        )}
+                    <div key={x.id} className="py-3 flex gap-3 items-start">
+                      <Activity size={16} className="text-slate-500 shrink-0 mt-1"/>
+                      <div className="min-w-0">
+                      {school?.id ? (
+                          <Link href={contextHref(`/colleges/${school.id}${athleteQuery}`)} className="font-bold text-sm hover:text-red-700 break-words">{school.name}</Link>
+                        ) : <div className="font-bold text-sm">General recruiting</div>}
+                      <div className="muted text-xs flex flex-wrap gap-1 mt-1">
+                        <Link href={activityHref} className="hover:underline font-semibold">{x.type}</Link>
                         {coach?.id && (
                           <>
                             <span>·</span>
@@ -733,9 +693,11 @@ export default function Player360() {
                                 : "Date unknown"}
                         </span>
                       </div>
+                      </div>
                     </div>
                   );
                 })}
+                {!recentActivity.length&&<p className="muted text-sm py-3">No dated recruiting activity yet. Open Journey to review all recorded activity.</p>}
               </div>
               <Link
                 href={
@@ -745,24 +707,53 @@ export default function Player360() {
                       ? `/advisors/activity?player=${id}`
                       : ph("/journey")
                 }
-                className="btn w-full mt-3"
+                className="btn mt-3"
               >
                 Open Full Journey
               </Link>
             </section>
           )}
-        </div>
-        {can("view_events") && (
-          <section className="card p-5 mt-6">
+          </div>
+          <div className="min-w-0 space-y-5" data-player360-column="context">
+            <section className="card p-5">
+            <div className="rr-eyebrow">PLAYER PROFILE</div>
+            <h2 className="font-black text-lg">Recruiting essentials</h2>
+            <div className="mt-4 space-y-2.5 text-sm">
+              <div className="grid grid-cols-2 gap-x-3 gap-y-2.5">
+              <Row k="Class" v={player?.class_year || "Not set"} />
+              <Row k="Position" v={player?.positions?.join(" / ") || "Not set"} />
+              <Row k="Jersey #" v={player?.jersey_number || "Not set"} />
+              <Row k="GPA" v={player?.gpa || "Not set"} />
+              </div>
+              <Row k="Home" v={[player?.home_city||signatureProfile?.highSchoolCity,player?.primary_state||signatureProfile?.highSchoolState].filter(Boolean).join(", ") || player?.home_zip || "Not set"} />
+              <Row k="Interested majors" v={player?.interested_majors?.join(", ") || "Not set"} />
+              <div className="pt-3 mt-3 border-t"><div className="text-[10px] font-black uppercase tracking-[.14em] text-slate-500">High School</div></div>
+              <Row k="School" v={player?.school_name || "Not set"} />
+              <Row k="Coach" v={signatureProfile?.highSchoolCoachName || "Not set"} />
+              <Row k="Coach phone" v={signatureProfile?.highSchoolCoachPhone || "Not set"} />
+              <Row k="Coach email" v={signatureProfile?.highSchoolCoachEmail || "Not set"} />
+              <div className="pt-3 mt-3 border-t"><div className="text-[10px] font-black uppercase tracking-[.14em] text-slate-500">Travel Team</div></div>
+              <Row k="Team" v={teamName || signatureProfile?.travelTeamName || "Not set"} />
+              <Row k="Coach" v={signatureProfile?.travelTeamCoachName || "Not set"} />
+              <Row k="Coach phone" v={signatureProfile?.travelTeamCoachPhone || "Not set"} />
+              <Row k="Coach email" v={signatureProfile?.travelTeamCoachEmail || "Not set"} />
+            </div>
+            {athleteView && !preview.active && (
+              <Link href="/profile" className="btn w-full mt-5">
+                Update Profile
+              </Link>
+            )}
+          </section>
+            {can("view_events") && (
+          <section className="card p-5">
             <div className="rr-eyebrow">UPCOMING EVENTS</div>
             <div className="flex items-center gap-2">
               <CalendarDays size={18} />
               <h2 className="font-black text-lg">Prepare for what is coming</h2>
             </div>
-            <div className="grid md:grid-cols-3 gap-3 mt-4">
-              {events
-                .filter((e) => e.date >= localCalendarDay(player?.timezone||"America/Chicago")&&(!parent||e.status==="going"))
-                .slice(0, 6)
+            {plannedEvents.length===0?<div className="mt-4"><div className="font-black text-2xl">0 <span className="muted font-semibold text-sm">planned</span></div><p className="muted text-sm mt-1">No upcoming events marked Going. Review Events to browse opportunities and other attendance statuses.</p></div>:null}
+            <div className="grid gap-2 mt-3">
+              {plannedEvents.slice(0, 6)
                 .map((e) => {
                   const href = parent
                     ? parentHref("/parent/events")
@@ -797,13 +788,15 @@ export default function Player360() {
                 })}
             </div>
             <Link
-              href={parent ? parentHref("/parent/events") : "/events"}
-              className="btn w-full mt-4"
+              href={parent ? parentHref("/parent/events") : ph("/events")}
+              className="btn mt-3"
             >
               Review All Events
             </Link>
           </section>
         )}
+          </div>
+        </div>
       </div>
     </AppShell>
   );
@@ -820,11 +813,11 @@ function Metric({
   href: string;
 }) {
   return (
-    <Link href={href} className="rr-metric-card p-4 rr-interactive-card">
+    <Link href={href} className="rr-metric-card p-4 rr-interactive-card flex flex-col">
       <div className="rr-metric-label">{label}</div>
       <div className="rr-metric-value">{value}</div>
       {sub && <div className="text-xs font-bold mt-1">{sub}</div>}
-      <div className="text-[11px] font-black mt-2">Review →</div>
+      <div className="text-[11px] font-black mt-auto pt-2">Review →</div>
     </Link>
   );
 }
@@ -832,7 +825,7 @@ function Row({ k, v }: { k: string; v: any }) {
   return (
     <div>
       <div className="muted text-xs">{k}</div>
-      <div className="font-bold mt-1">{v}</div>
+      <div className="font-bold mt-0.5 break-words">{v}</div>
     </div>
   );
 }
