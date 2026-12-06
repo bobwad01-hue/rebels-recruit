@@ -10,3 +10,5 @@ assert(h.discoveryGroup({_college:{id:'r'},_source:'org'},new Set(['r']),{},null
 const p=read('app/events/page.tsx'),prep=read('app/events/[id]/prep/page.tsx'),rsvp=read('app/api/events/rsvp/route.ts');
 assert(p.includes("useState<EventTab>('mine')")&&p.includes('Needs Follow-Up')&&p.includes('Event preparation'));assert(!p.includes('> Attended</span>'));assert(p.includes('data.prepEventIds')&&rsvp.includes('statuses,prepEventIds'));assert(prep.includes('onEmailSent={completeFollowUpAfterEmail}')&&prep.includes('addCalendarDays(today,1)'));assert(prep.includes('onConflict: "athlete_user_id,event_id"'));assert(read('components/OrganizationEventAttendance.tsx').includes('busy||previewReadOnly'));
 console.log('Event workspace, RSVP state, preparation, follow-up and discovery checks passed.');
+
+assert(read('app/game-plan/page.tsx').includes('href={`/events/${e.id}/prep`}'));assert(read('app/dashboard/page.tsx').includes('upcomingEventCards'));assert(prep.includes('debriefSaveLock.current'));

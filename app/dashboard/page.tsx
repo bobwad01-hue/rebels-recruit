@@ -12,6 +12,7 @@ import {
   Target,
   Clock3,
 } from "lucide-react";
+import {localCalendarDay as eventCalendarDay} from "@/lib/recruiting-planning";
 import AppShell from "@/components/AppShell";
 import CoachEmailAlerts from "@/components/CoachEmailAlerts";
 import PageHeader from "@/components/PageHeader";
@@ -309,6 +310,9 @@ export default async function Dashboard({
   });
   const outcome=planningOutcome(activeColleges,offerRows||[],interactionRows);const recruitingStage=ownPlan?.stage||outcome.stage;const stageCopy=PLANNING_COPY[recruitingStage];const name = profile.data?.full_name?.split(" ")[0];
   const timezone = profile.data?.timezone || DEFAULT_TIMEZONE;
+  const eventToday=eventCalendarDay(timezone),upcomingEventCards=eventRows.filter((e:any)=>e.rsvp==="going"&&e.date>=eventToday).sort((a:any,b:any)=>String(a.date).localeCompare(String(b.date))).slice(0,3);
+  const eventDebriefIds=new Set((eventDebriefs.data||[]).map((e:any)=>e.event_id));
+  const eventFollowups=eventRows.filter((e:any)=>e.rsvp==="going"&&e.date<eventToday&&!eventDebriefIds.has(e.id)&&/camp|visit|showcase|prospect|recruit/i.test(e.name+" "+e.type));
   const greeting = getGreetingForTimezone(timezone);
   const recent = interactionRows.slice(0, 6);
   const milestoneData = (milestoneRows.data || []).map((m: any) => ({
@@ -421,6 +425,7 @@ export default async function Dashboard({
             </div><Link href={ph("/fit-profile")} className="btn shrink-0">Complete College Fit Survey <ArrowRight size={15} /></Link></div>
           </section>
         )}
+        {(upcomingEventCards.length>0||eventFollowups.length>0)&&<section className="card mb-6 p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><div className="rr-eyebrow">RECRUITING EVENTS</div><h2 className="font-black text-lg">Your upcoming events</h2></div><Link href={ph("/events")} className="text-xs font-bold text-red-700 hover:underline">View Events <ArrowRight size={12} className="inline"/></Link></div><div className="mt-3 divide-y">{upcomingEventCards.map((e:any)=><Link key={e.id} href={ph("/events/"+e.id+"/prep")} className="flex items-center justify-between gap-3 py-3 hover:text-red-700"><div><b className="text-sm">{e.name}</b><p className="muted text-xs">{new Date(e.date+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})} · {e.location||e.type}</p></div><span className="shrink-0 text-xs font-bold text-orange-700">Event Prep →</span></Link>)}</div>{eventFollowups.length>0&&<Link href={ph("/events?tab=mine")} className="mt-2 block rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm font-bold text-orange-800">{eventFollowups.length} past {eventFollowups.length===1?"event needs":"events need"} a debrief →</Link>}</section>}
         <HomeWhereWeStand athleteId={uid} preview={preview.active} summaries={schoolSummaries}/>
         </div><div className="hidden xl:block sticky top-5"><ReminderStickyBoard initial={reminders.data || []} athleteId={uid} editable={!preview.active}/></div></div>
         <div className="xl:hidden card p-4 sm:p-5 mb-6"><ReminderStickyBoard initial={reminders.data || []} athleteId={uid} editable={!preview.active}/></div>

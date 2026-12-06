@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import {
   ArrowLeft,
@@ -29,6 +29,7 @@ export default function EventPrep() {
   const { id } = useParams<{ id: string }>(),
     c = createClient();
   // Deployment sync marker: event prep relationship/outreach fix.
+  const debriefSaveLock=useRef(false);
   const [timezone,setTimezone]=useState("America/Chicago");
   const [event, setEvent] = useState<any>(null),
     [history, setHistory] = useState<any[]>([]),
@@ -238,6 +239,9 @@ export default function EventPrep() {
     if(complete)setTimeout(()=>{document.getElementById("event-plan")?.scrollIntoView({behavior:"smooth",block:"start"});},150);
   }
   async function save() {
+    if(debriefSaveLock.current)return;
+    debriefSaveLock.current=true;
+    try{
     const {
       data: { user },
     } = await c.auth.getUser();
@@ -287,7 +291,7 @@ export default function EventPrep() {
       });
       if (interactionResult.error) {
         setSaveMessage(
-          "The debrief was saved, but its Journey entry could not be created. Please try again.",
+          "The debrief was saved, but its Journey entry could not be created. Do not create another debrief; record the missing activity in Journey.",
         );
         setSaving(false);
         return;
@@ -351,6 +355,7 @@ export default function EventPrep() {
         : "Debrief saved to your Journey.",
     );
     setSaving(false);
+    }finally{debriefSaveLock.current=false;setSaving(false)}
   }
   if (loading)
     return (
