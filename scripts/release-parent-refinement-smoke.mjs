@@ -44,3 +44,6 @@ assert(offerComparison.includes('!readOnly&&renderStatus')&&offerComparison.incl
 assert(loader.includes("(parent?admin:c).from('athlete_school_offers')"));
 assert(player360.includes('/parent/offers?view=deadlines')&&parentGame.includes("m.kind==='offer_deadline'?'/parent/offers?view=deadlines'"));
 console.log('Parent offer destinations, scoped read-only projection, shared comparison and deadline checks passed.');
+
+assert.doesNotMatch(read('app/parent/events/page.tsx'),/Why events matter:/,'Parent Events should not repeat instructional banners');
+assert.match(read('app/parent/events/page.tsx'),/An RSVP is not proof of attendance/,'Retain the attendance data limitation');
