@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Mail,
@@ -31,7 +31,7 @@ import RichEmailEditor, {
 } from "@/components/RichEmailEditor";
 import EmailSubjectSettings from "@/components/EmailSubjectSettings";
 import EmailSignatureSettings from "@/components/EmailSignatureSettings";
-import {EmailPreview,PreviewButton,SaveTemplateDialog,SignatureSummary} from "@/components/EmailComposerPresentation";
+import {AttachmentButton,EmailPreview,PreviewButton,SaveTemplateDialog,SignatureSummary} from "@/components/EmailComposerPresentation";
 import {hasEmbeddedRecruitingSignature,withRecruitingEmailSignature} from "@/lib/recruiting-email-signature";
 import RecruitingEmailReader from "@/components/RecruitingEmailReader";
 import { buildRecruitingEmailSubject, formatDraftSignaturePhones, formatEmailPhone, hasUnresolvedRecruitingSubjectFields } from "@/lib/recruiting-email-format";
@@ -96,6 +96,7 @@ export default function CoachActionBar({
       ? [params.get("action") || "starter", params.get("replyEmail") || "", params.get("interaction") || "", params.get("sentInteraction") || "", params.get("emailStarter") || ""].join(":")
       : "";
   const sendGuard=useRef(false);
+  const attachmentInputId=useId();
   const [previewOpen,setPreviewOpen]=useState(false),[saveTemplateOpen,setSaveTemplateOpen]=useState(false),[templateBusy,setTemplateBusy]=useState(false);
   const [emailOpen, setEmailOpen] = useState(false),
     [recipientEmail, setRecipientEmail] = useState(email || emailOverride || ""),
@@ -1000,6 +1001,7 @@ export default function CoachActionBar({
                     )}
                       </div></details>
                     )}
+{!staffMode&&<details className="mt-2 rounded-xl border bg-white p-3"><summary className="cursor-pointer text-sm font-bold">My Templates</summary>{personalTemplates.length>0?<div className="mt-2 space-y-2"><select aria-label="Reuse a saved message" className="input w-full" value="" disabled={busy} onChange={event=>usePersonalTemplate(event.target.value)}><option value="">Choose a saved template…</option>{personalTemplates.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select><div className="flex flex-wrap gap-2">{personalTemplates.map(item=><button key={item.id} type="button" disabled={busy} className="btn text-xs" onClick={()=>void deletePersonalTemplate(item.id)}>Remove {item.name}</button>)}</div></div>:<p className="mt-2 text-xs text-slate-500">No saved templates yet.</p>}</details>}
                     <div className={contextualReply ? "grid gap-3 sm:grid-cols-2" : "space-y-4"}>
                     <div>
                       <label className="text-xs uppercase font-bold muted">
@@ -1105,6 +1107,7 @@ export default function CoachActionBar({
                         value={body}
                         html={bodyHtml}
                         personalizationValues={personalizationValues}
+                        attachmentInputId={attachmentInputId}
                         onChange={(plain, html) => {
                           setBody(plain);
                           setBodyHtml(html);
@@ -1127,7 +1130,6 @@ export default function CoachActionBar({
                        <EmailSignatureSettings profile={profile} disabled={busy} onSaved={next=>setProfile((p:any)=>({...p,signature:{...(p?.signature||{}),...next}}))}/>
                       </SignatureSummary>}
                       <p className="mt-2 text-xs text-slate-500">5 attachments max · 2.5 MB each · 3 MB total. Share larger videos via a link. Attachments are not saved in drafts.</p>
-                      {!staffMode&&<details className="mt-2 rounded-xl border bg-white p-3"><summary className="cursor-pointer text-sm font-bold">My Templates</summary>{personalTemplates.length>0?<div className="mt-2 space-y-2"><select aria-label="Reuse a saved message" className="input w-full" value="" disabled={busy} onChange={event=>usePersonalTemplate(event.target.value)}><option value="">Choose a saved template…</option>{personalTemplates.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select><div className="flex flex-wrap gap-2">{personalTemplates.map(item=><button key={item.id} type="button" disabled={busy} className="btn text-xs" onClick={()=>void deletePersonalTemplate(item.id)}>Remove {item.name}</button>)}</div></div>:<p className="mt-2 text-xs text-slate-500">No saved templates yet.</p>}</details>}
                       {templateNotice&&!saveTemplateOpen&&<p role="status" className="mt-2 text-xs text-slate-600">{templateNotice}</p>}
                     </div>
                     {contextualReply?.originalEmail && (
@@ -1218,6 +1220,7 @@ export default function CoachActionBar({
                     )}
                     <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                       <span className="mr-auto text-xs text-slate-500">Draft stored on this device when available.</span>
+                      <AttachmentButton inputId={attachmentInputId} disabled={busy}/>
                       <PreviewButton disabled={busy||!body.trim()} onClick={()=>{setPreviewOpen(true);if(changedReplySubject&&includePreviousConversation&&!quotedPreview)void previewPreviousConversation()}}/>
                       {!staffMode&&<button type="button" className="btn" disabled={busy||templateBusy||!subject.trim()||!body.trim()} onClick={()=>{setTemplateNotice("");setSaveTemplateOpen(true)}}>Save as Template</button>}
                       <button type="button" className="btn" disabled={busy} onClick={()=>{if(window.confirm("Discard this email draft?")){draftReady.current=false;try{localStorage.removeItem(draftKey)}catch{}setSubject("");setBody("");setBodyHtml("");setAttachments([]);closeEmail()}}}>Discard Draft</button>

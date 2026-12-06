@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useMemo,useState} from 'react';
+import {useEffect,useId,useMemo,useState} from 'react';
 import Link from 'next/link';
 import {CheckCircle2,ChevronDown,Mail,Search,Send,Sparkles,X} from 'lucide-react';
 import {createClient} from '@/lib/supabase-browser';
@@ -8,7 +8,7 @@ import {buildRecruitingEmailSubject,hasUnresolvedRecruitingSubjectFields} from '
 import RichEmailEditor,{type EmailAttachment} from '@/components/RichEmailEditor';
 import EmailSignatureSettings from '@/components/EmailSignatureSettings';
 import EmailSubjectSettings from '@/components/EmailSubjectSettings';
-import {EmailPreview,PreviewButton,SaveTemplateDialog,SignatureSummary} from '@/components/EmailComposerPresentation';
+import {AttachmentButton,EmailPreview,PreviewButton,SaveTemplateDialog,SignatureSummary} from '@/components/EmailComposerPresentation';
 import {resolveEmailPersonalization} from '@/lib/email-personalization';
 import {buildRecruitingEmailSignature,hasEmbeddedRecruitingSignature,withRecruitingEmailSignature} from '@/lib/recruiting-email-signature';
 
@@ -32,6 +32,7 @@ function writeMyOwnSubject(profile:any,college=''){
 type Props={readOnly?:boolean;initialSchool?:School;manualOnly?:boolean;onSent?:()=>void;onBusyChange?:(busy:boolean)=>void};
 export default function RecruitingQuickComposer({readOnly=false,initialSchool,manualOnly=false,onSent,onBusyChange}:Props){
  const draftSchoolId=manualOnly?initialSchool?.id:undefined;
+ const attachmentInputId=useId();
 
  const [userId,setUserId]=useState('');
  const [query,setQuery]=useState('');
@@ -323,7 +324,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
   <div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3">
    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700"><Mail size={20}/></div>
    <div className="min-w-0"><h2 className="text-lg font-black">Compose Email</h2>
-    <p className="mt-1 text-sm text-slate-600">Email any college coach, even without an existing Connection.</p></div></div><span role="status" className="text-xs text-slate-500">{draftSaved?"Draft saved on this device":"Draft storage not confirmed"}</span>
+    <p className="mt-1 text-sm text-slate-600">Email any college coach, even without an existing Connection.</p></div></div><span role="status" className="text-xs text-slate-500">{loading?'Loading draft…':draftSaved?"Draft saved on this device":"Draft storage not confirmed"}</span>
   </div>
   {loading?<p className="mt-5 text-sm text-slate-600">Preparing your email composer…</p>:
   <form onSubmit={send} className="mt-5 space-y-4">
@@ -430,7 +431,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
    </EmailSubjectSettings>
    <div>
     <label className="text-sm font-black">Message</label>
-    <RichEmailEditor compact value={body} html={bodyHtml} personalizationValues={personalizationValues}
+    <RichEmailEditor compact value={body} html={bodyHtml} personalizationValues={personalizationValues} attachmentInputId={attachmentInputId}
      onChange={(plain,html)=>{setBody(plain);setBodyHtml(html)}}
      attachments={attachments} onAttachmentsChange={setAttachments} disabled={busy||readOnly}/>
     <SignatureSummary signature={emailSignature} embedded={signatureAlreadyInDraft}>
@@ -446,6 +447,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
    {notice&&<p role="status" className="flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-semibold text-green-800"><CheckCircle2 size={17}/>{notice}</p>}
    <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t bg-white py-3 sm:justify-end">
     <span className="mr-auto text-xs text-slate-500">Sent emails are tracked in RLTNL.</span>
+    <AttachmentButton inputId={attachmentInputId} disabled={busy||readOnly}/>
     <PreviewButton disabled={busy||!body.trim()} onClick={()=>setPreviewOpen(true)}/>
     {!readOnly&&<button type="button" className="btn" disabled={busy||templateBusy||!body.trim()||!subject.trim()} onClick={()=>{setTemplateNotice('');setSaveTemplateOpen(true)}}>Save as Template</button>}
     {!readOnly&&<button type="button" className="btn" disabled={busy||(!body&&!subject&&!attachments.length)} onClick={()=>{if(window.confirm('Discard this email draft?')){setSubject('');setBody('');setBodyHtml('');setAttachments([]);setTemplateId('custom');setOpening(0);setError('');setNotice('');}}}>Discard Draft</button>}
