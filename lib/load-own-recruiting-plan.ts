@@ -3,7 +3,7 @@ import {createAdminClient} from '@/lib/supabase-admin';
 import {buildSmartNextMoves} from '@/components/SmartNextMoves';
 import {buildRecruitingIntelligence} from '@/lib/recruiting-intelligence';
 import {DEFAULT_MONTHLY_GOALS} from '@/lib/parent-recruiting';
-import {normalizeTargetRanks,planningOutcome,goalsForStage,localCalendarDay} from '@/lib/recruiting-planning';
+import {normalizeTargetRanks,planningOutcome,goalsForStage,localCalendarDay,monthlyGoalProgress} from '@/lib/recruiting-planning';
 // This loader only accepts an authenticated self session, never a supplied athlete ID.
 export async function loadOwnRecruitingPlan(){
  const c=await createClient();const {data:{user}}=await c.auth.getUser();if(!user)return null;
@@ -43,15 +43,29 @@ async function loadRecruitingPlanFor(c:Awaited<ReturnType<typeof createClient>>,
  const activeSchoolIds=new Set(active.map(r=>r.college_id));
  const moves=buildSmartNextMoves({colleges:active,coaches:(coaches.data||[]).filter(r=>activeSchoolIds.has(r.college_id)),interactions:activity,tasks:tasks.data||[],events:(events.data||[]).map((r:any)=>({... (Array.isArray(r.events)?r.events[0]:r.events),rsvp:r.status})).filter(r=>r.id),debriefEventIds:(debriefs.data||[]).map(r=>r.event_id),advisorRequests:(parent?[]:requests.data||[]).map(r=>({...r,advisorName:names.get(r.advisor_user_id)})),targetRelationshipRanks:normalizeTargetRanks(active,rankMap),offers:offerRows,timezone});
  const schoolRanks=normalizeTargetRanks(active,rankMap);
- if(!parent)return {moves,stage:outcome.stage,offerCount:outcome.offerCount,timezone,schoolRanks};
- const [healthProfile,athleteProfile,fitProfile,reminders,goalPlan]=await Promise.all([
+ // Read full scoped history for monthly progress, independently of the 200-row recommendation window.
+ const [fitForGoals,goalPlan]=await Promise.all([c.from('college_fit_profiles').select('completed_at').eq('user_id',uid).maybeSingle(),c.from('recruiting_game_plans').select('goals,period_start').eq('athlete_user_id',uid).order('period_start',{ascending:false}).limit(1).maybeSingle()]);
+ let goalProgress:ReturnType<typeof monthlyGoalProgress>|null=null;
+ if(!fitForGoals.error){
+  try{
+   const history:any[]=[];
+   let complete=false;
+   for(let offset=0;offset<10000;offset+=1000){
+    const page=await admin.from('interactions').select('id,coach_id,college_id,type,date,date_precision,initiated_by').eq('athlete_user_id',uid).order('id').range(offset,offset+999);
+    if(page.error)throw Error('Monthly activity unavailable');
+    history.push(...(page.data||[]));if((page.data||[]).length<1000){complete=true;break}
+   }
+   if(complete)goalProgress=monthlyGoalProgress({colleges:active,interactions:history,events:(events.data||[]).map((r:any)=>({... (Array.isArray(r.events)?r.events[0]:r.events),rsvp:r.status})),fitComplete:!!fitForGoals.data?.completed_at,today:localCalendarDay(timezone)});
+  }catch{goalProgress=null}
+ }
+ if(!parent)return {moves,stage:outcome.stage,offerCount:outcome.offerCount,timezone,schoolRanks,goalProgress};
+
+ const [healthProfile,athleteProfile,reminders]=await Promise.all([
  c.from('profiles').select('profile_completed_at').eq('id',uid).maybeSingle(),
  c.from('athlete_profiles').select('class_year').eq('user_id',uid).maybeSingle(),
- c.from('college_fit_profiles').select('completed_at').eq('user_id',uid).maybeSingle(),
- c.from('reminders').select('id,title,due_date,status').eq('athlete_user_id',uid).in('status',['open','snoozed']).order('sort_order',{ascending:true,nullsFirst:false}).order('due_date',{ascending:true,nullsFirst:false}).limit(50),
- c.from('recruiting_game_plans').select('goals,period_start').eq('athlete_user_id',uid).order('period_start',{ascending:false}).limit(1).maybeSingle()
+ c.from('reminders').select('id,title,due_date,status').eq('athlete_user_id',uid).in('status',['open','snoozed']).order('sort_order',{ascending:true,nullsFirst:false}).order('due_date',{ascending:true,nullsFirst:false}).limit(50)
  ]);
- if([healthProfile,athleteProfile,fitProfile,reminders,goalPlan].some(r=>r.error))throw Error('Parent recruiting information unavailable');
- const health=buildRecruitingIntelligence({colleges:active,coaches:coaches.data||[],interactions:activity,reminders:reminders.data||[],tasks:tasks.data||[],events:(events.data||[]).map((r:any)=>({... (Array.isArray(r.events)?r.events[0]:r.events),rsvp:r.status})).filter(r=>r.id),offers:offerRows,healthProfile:{classYear:athleteProfile.data?.class_year||null,profileComplete:!!healthProfile.data?.profile_completed_at,fitComplete:!!fitProfile.data?.completed_at}});
- return {moves:moves.filter(m=>m.kind!=='advisor_request'),stage:outcome.stage,offerCount:outcome.offerCount,timezone,schoolRanks,health:{score:health.score,label:health.health},goals:goalsForStage(outcome.stage,DEFAULT_MONTHLY_GOALS,Array.isArray(goalPlan.data?.goals)?goalPlan.data.goals:[]),goalPeriod:goalPlan.data?.period_start||null,plannedEvents:(events.data||[]).filter(r=>r.status==='going').map((r:any)=>Array.isArray(r.events)?r.events[0]:r.events).filter(r=>r?.id&&r.date>=localCalendarDay(timezone)).sort((a:any,b:any)=>String(a.date).localeCompare(String(b.date))).map((e:any)=>({id:e.id,name:e.name,date:e.date}))};
+ if([healthProfile,athleteProfile,fitForGoals,reminders,goalPlan].some(r=>r.error))throw Error('Parent recruiting information unavailable');
+ const health=buildRecruitingIntelligence({colleges:active,coaches:coaches.data||[],interactions:activity,reminders:reminders.data||[],tasks:tasks.data||[],events:(events.data||[]).map((r:any)=>({... (Array.isArray(r.events)?r.events[0]:r.events),rsvp:r.status})).filter(r=>r.id),offers:offerRows,healthProfile:{classYear:athleteProfile.data?.class_year||null,profileComplete:!!healthProfile.data?.profile_completed_at,fitComplete:!!fitForGoals.data?.completed_at}});
+ return {moves:moves.filter(m=>m.kind!=='advisor_request'),stage:outcome.stage,offerCount:outcome.offerCount,timezone,schoolRanks,health:{score:health.score,label:health.health},goals:goalsForStage(outcome.stage,DEFAULT_MONTHLY_GOALS,Array.isArray(goalPlan.data?.goals)?goalPlan.data.goals:[]),goalPeriod:goalPlan.data?.period_start||null,goalProgress,plannedEvents:(events.data||[]).filter(r=>r.status==='going').map((r:any)=>Array.isArray(r.events)?r.events[0]:r.events).filter(r=>r?.id&&r.date>=localCalendarDay(timezone)).sort((a:any,b:any)=>String(a.date).localeCompare(String(b.date))).map((e:any)=>({id:e.id,name:e.name,date:e.date}))};
 }

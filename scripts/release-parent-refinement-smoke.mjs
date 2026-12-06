@@ -9,3 +9,11 @@ assert(player360.includes('CollegeLogo')&&player360.includes('No upcoming events
 assert(player360.includes('activeCoachCount')&&player360.includes('["Planned Events", plannedEvents.length'));
 assert(player360.includes('advisor && !preview.active')&&player360.includes('athleteView && !preview.active'));
 console.log('Shared Player 360 column layout, planned events, compact activity and role controls checks passed.');
+
+const sharedFocus=read('components/MonthlyFocus.tsx'),parentGame=read('app/parent/goals/page.tsx'),athleteGame=read('app/game-plan/page.tsx');
+assert(parentGame.includes('title="Game Plan"')&&read('components/AppShell.tsx').includes("[parentHref('/parent/goals'),'Game Plan',Target]"));
+assert(parentGame.includes('<MonthlyFocus')&&athleteGame.includes('<MonthlyFocus')&&parentGame.includes('name={name} readOnly'));
+assert(sharedFocus.includes('return readOnly?<div')&&sharedFocus.includes('!readOnly&&<button')&&sharedFocus.includes('Previously selected'));
+assert(parentGame.includes("m.kind!=='task'")&&parentGame.includes('Current Next Steps')&&parentGame.includes("parentCan(ctx,'view_game_plan')"));
+assert(loader.includes('goalProgress,plannedEvents')&&athleteGame.includes('result.goalProgress'));
+console.log('Shared Game Plan naming, monthly goal progress and read-only rendering checks passed.');

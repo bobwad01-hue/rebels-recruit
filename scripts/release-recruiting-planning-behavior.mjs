@@ -27,3 +27,7 @@ assert.equal(buildSmartNextMoves({colleges:early,coaches:[coach]})[0].kind,'intr
 const due=localCalendarDay();
 assert.equal(buildSmartNextMoves({colleges:schools,offers:[{college_id:'s1',status:'considering',decision_deadline:due}]})[0].kind,'offer_deadline');
 console.log('Recruiting planning behavior tests passed.');
+
+const monthly=plan.monthlyGoalProgress({today:'2026-12-06',colleges:[{created_at:'2026-12-01'}],interactions:[{coach_id:'old',college_id:'s1',type:'Email Sent',date:'2026-11-20'},{coach_id:'old',college_id:'s1',type:'Email Sent',date:'2026-12-02'},{coach_id:'new',college_id:'s2',type:'Email Sent',date:'2026-12-03'},{coach_id:'future',college_id:'s3',type:'Email Sent',date:'2026-12-07'}],events:[{rsvp:'going',date:'2027-01-01'},{rsvp:'going',date:'2026-12-20'}]});
+assert.equal(monthly[plan.MONTHLY_GOAL_TITLES[0]].count,1);assert.equal(monthly[plan.MONTHLY_GOAL_TITLES[2]].count,1);assert.equal(monthly[plan.MONTHLY_GOAL_TITLES[3]].count,1);assert.equal(monthly[plan.MONTHLY_GOAL_TITLES[4]].count,1);assert(!monthly[plan.DECISION_GOALS[0]]);assert.equal(plan.isStageGoal('decide',plan.MONTHLY_GOAL_TITLES[2]),false);
+console.log('Monthly recorded progress, new coach vs follow-up, month boundaries and preserved stage selections checks passed.');
