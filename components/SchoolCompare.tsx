@@ -2,7 +2,8 @@
 
 import {useEffect,useMemo,useRef,useState,type Dispatch,type SetStateAction} from 'react';
 import Link from 'next/link';
-import {CheckCircle2,Info,Plus,Search,X,XCircle} from 'lucide-react';
+import {Info,Plus,Search,X} from 'lucide-react';
+import SchoolFitDetailsModal from '@/components/SchoolFitDetailsModal';
 import {createClient} from '@/lib/supabase-browser';
 import {factorFor,FitResult} from '@/lib/college-fit';
 
@@ -212,22 +213,7 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
       {!loading&&!hasCostData&&<p className="mt-3 text-xs text-slate-500" role="note">{costPreferenceSet?'Cost preferences aren’t included yet; verified cost data is unavailable for these schools.':'Verified cost data isn’t available for these schools yet.'}</p>}
       
     </>}
-    {fitInfoSchool&&fitInfo&&fitInfo.percent!=null&&!fitInfo.pending&&<div className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/55 p-4" onMouseDown={e=>{if(e.target===e.currentTarget)closeFitInfo()}}>
-      <div role="dialog" aria-modal="true" aria-labelledby="fit-info-title" onKeyDown={e=>{if(e.key==='Escape')closeFitInfo()}} className="w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-2xl bg-white p-5 sm:p-6 shadow-xl">
-        <div className="flex items-start justify-between gap-3">
-          <div><p className="text-xs font-black uppercase tracking-wide text-red-600">College Fit Match</p><h3 id="fit-info-title" className="mt-1 text-lg font-black">{fitInfoSchool.name}</h3></div>
-          <button type="button" autoFocus aria-label="Close match details" onClick={closeFitInfo} className="shrink-0 rounded-lg border p-2 text-slate-600 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600"><X size={18}/></button>
-        </div>
-        <p className="mt-4 text-xl font-black">{fitInfo.percent}% Match</p><p className="mt-1 text-sm text-slate-600">{fitInfo.evaluated} of {fitInfo.requested} preferences evaluated. This is not a prediction of recruiting interest or an offer.</p>
-        <h4 className="mt-5 text-sm font-black">Factors used in this match</h4>
-        <ul className="mt-3 space-y-3">
-          {fitInfo.factors.map(f=><li key={f.key} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3">
-            {f.matched?<CheckCircle2 size={19} className="mt-0.5 shrink-0 text-green-600" aria-label="Matches preference"/>:<XCircle size={19} className="mt-0.5 shrink-0 text-red-600" aria-label="Does not match preference"/>}
-            <div className="min-w-0"><div className="text-sm font-bold text-slate-900">{f.label}</div><div className="mt-0.5 text-sm leading-relaxed text-slate-600">{f.detail}</div></div>
-          </li>)}
-        </ul>{fitInfo.unavailable.length>0&&<p className="mt-4 text-sm text-slate-600"><b>Not evaluated:</b> {fitInfo.unavailable.join(", ")}.</p>}
-      </div>
-    </div>}
+    {fitInfoSchool&&fitInfo&&<SchoolFitDetailsModal schoolName={fitInfoSchool.name} fitInfo={fitInfo} onClose={closeFitInfo}/>}
     {pickerSlot!==null&&<div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-4" onMouseDown={e=>{if(e.target===e.currentTarget)setPickerSlot(null)}}>
       <div role="dialog" aria-modal="true" aria-labelledby="compare-picker-title" onKeyDown={e=>{if(e.key==='Escape')setPickerSlot(null)}} className="flex w-full max-w-xl flex-col rounded-2xl bg-white p-4 sm:p-6 shadow-xl max-h-[min(78dvh,640px)]">
         <div className="flex items-center justify-between gap-3"><div><h3 id="compare-picker-title" className="text-lg font-black">Choose a School</h3><p className="muted text-xs mt-1">Search any college in the RLTNL directory.</p></div><button type="button" aria-label="Close school selector" onClick={()=>setPickerSlot(null)} className="rounded-lg border p-2"><X size={18}/></button></div>
