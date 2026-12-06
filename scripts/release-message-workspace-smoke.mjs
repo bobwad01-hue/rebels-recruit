@@ -13,3 +13,17 @@ assert(page.includes("!loading&&!parentPreview&&!!me")&&page.includes("if(!me||p
 assert(page.includes('aria-labelledby="new-message-title"')&&page.includes('rr-unified-inbox')&&page.includes('rr-inbox-back'));assert(css.includes('.rr-unified-inbox .rr-mobile-hidden{display:none}'));
 assert(support.includes("if(!enabled||!current?.unread)return")&&support.includes("if(!enabled||!current||!draft.trim()"));assert(page.includes('requestId.current')&&page.includes('sendLock.current'));assert(page.includes("messageDraftKey(me.id,'private',id)"));assert(!page.includes('<PlatformMessages/>'));
 console.log('Unified messaging workspace behavior and permission-preservation checks passed.');
+
+const platformRoute=read('app/api/platform/messages/route.ts');
+const migration=read('supabase/migrations/20261206030644_platform_message_recipient_delete.sql');
+assert(platformRoute.includes("export async function DELETE(req:NextRequest)"));
+assert(platformRoute.includes("if(!owner)q=q.eq('recipient_user_id',user.id).is('recipient_deleted_at',null)"));
+assert(platformRoute.includes(".eq('id',b.thread_id).eq('recipient_user_id',user.id).select('id').maybeSingle()"));
+assert(platformRoute.includes("if(owner)return fail('Support staff must retain the support record.',403)"));
+assert(platformRoute.includes("can_delete:!owner&&t.recipient_user_id===user.id"));
+assert(!platformRoute.includes(".delete()"));
+assert(migration.includes("recipient_deleted_at = null")&&migration.includes("recipient_user_id <> new.sender_user_id"));
+assert(migration.includes("security invoker")&&migration.includes("revoke execute"));
+assert(page.includes("activeSupport?.can_delete&&!parentPreview")&&page.includes("window.confirm('Delete this RLTNL Support conversation"));
+assert(support.includes("method:'DELETE'")&&support.includes("old.filter(t=>t.id!==id)"));
+console.log('Support conversation deletion, inbox scoping and reply reopening checks passed.');

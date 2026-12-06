@@ -25,7 +25,7 @@ export async function GET(req:NextRequest){
   let q=admin.from('platform_message_threads')
    .select('id,source_type,source_id,recipient_user_id,subject,created_at,updated_at')
    .order('updated_at',{ascending:false}).limit(150);
-  if(!owner)q=q.eq('recipient_user_id',user.id);
+  if(!owner)q=q.eq('recipient_user_id',user.id).is('recipient_deleted_at',null);
   const {data:threads,error}=await q;
   if(error)throw error;
   const ids=(threads||[]).map(t=>t.id);
@@ -53,7 +53,7 @@ export async function GET(req:NextRequest){
    people=new Map((profiles||[]).map(p=>[p.id,p.full_name||p.email||'RLTNL user']));
   }
   return NextResponse.json({unread,threads:(threads||[]).map(t=>({
-   ...t,recipient_name:owner?people.get(t.recipient_user_id)||'RLTNL user':null,
+   ...t,can_delete:!owner&&t.recipient_user_id===user.id,recipient_name:owner?people.get(t.recipient_user_id)||'RLTNL user':null,
    unread:counts.get(t.id)||0,messages:byThread.get(t.id)||[]
   }))},{headers});
  }catch(e){return fail(e instanceof Error?e.message:'Messages could not be loaded.',500)}
@@ -74,7 +74,7 @@ export async function POST(req:NextRequest){
    if(!uuid.test(String(b.thread_id)))return fail('Invalid conversation.',400);
    const {data,error}=await admin.from('platform_message_threads').select('*').eq('id',b.thread_id).maybeSingle();
    if(error)throw error;
-   if(!data||(!owner&&data.recipient_user_id!==user.id))return fail('Conversation not found.',404);
+   if(!data||(!owner&&(data.recipient_user_id!==user.id||data.recipient_deleted_at)))return fail('Conversation not found.',404);
    thread=data;
   }else{
    if(!owner)return fail('Only RLTNL Support can begin a support conversation.',403);
@@ -140,4 +140,22 @@ export async function PATCH(req:NextRequest){
   if(updateError)throw updateError;
   return NextResponse.json({ok:true},{headers});
  }catch(e){return fail(e instanceof Error?e.message:'Could not mark messages as read.',500)}
+}
+
+/** Delete from the recipient's inbox only. The underlying support record is retained. */
+export async function DELETE(req:NextRequest){
+ try{
+  const auth=await actor();if(!auth)return fail('Sign in to delete messages.',401);
+  if(req.headers.get('origin')!==new URL(req.url).origin)return fail('Invalid request origin.',403);
+  const {admin,user,owner}=auth;
+  if(owner)return fail('Support staff must retain the support record.',403);
+  const b=await req.json().catch(()=>({}));
+  if(!uuid.test(String(b.thread_id||'')))return fail('Invalid conversation.',400);
+  const {data,error}=await admin.from('platform_message_threads')
+    .update({recipient_deleted_at:new Date().toISOString()})
+    .eq('id',b.thread_id).eq('recipient_user_id',user.id).select('id').maybeSingle();
+  if(error)throw error;
+  if(!data)return fail('Conversation not found.',404);
+  return NextResponse.json({ok:true},{headers});
+ }catch{return fail('Could not delete the support conversation. Please try again.',500)}
 }
