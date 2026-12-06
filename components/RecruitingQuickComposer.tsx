@@ -56,6 +56,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
  const [previewOpen,setPreviewOpen]=useState(false),[saveTemplateOpen,setSaveTemplateOpen]=useState(false),[savedTemplatesOpen,setSavedTemplatesOpen]=useState(false);
  const [draftStatus,setDraftStatus]=useState<''|'saving'|'saved'|'restored'|'failed'>('');
  const restoredDraft=useRef(false);
+ const sendGuard=useRef(false);
  const [opening,setOpening]=useState(0);
  const [profile,setProfile]=useState<any>(null);
  const [subject,setSubject]=useState('');
@@ -286,9 +287,9 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
   // Do not bake it into reusable templates or drafts.
   setBody([greeting,openingText,ask].filter(Boolean).join('\n\n'));
  }
- async function send(e:React.FormEvent){
-  e.preventDefault();
-  if(busy||readOnly)return;
+ async function send(e?:React.FormEvent){
+  e?.preventDefault();
+  if(sendGuard.current||busy||readOnly)return;
   setError('');setNotice('');
   const to=emailAddress.trim().toLowerCase();
   if(!validEmail(to)){setError('Select a coach or enter a valid recipient email address.');return}
@@ -307,7 +308,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
   if(ccLoading){setError('Wait for additional coach recipients to load.');return}
   if(selectedCoach?.contact_verification_needed){setError('This coach has contact details that require verification before outreach.');return}
   if(selectedCoach&&selectedCoach.lifecycle_status!=='active'){setError('This coach is not currently active.');return}
-  setBusy(true);onBusyChange?.(true);
+  sendGuard.current=true;setBusy(true);onBusyChange?.(true);
   try{
    const isCoach=!!selectedCoach&&!manualOnly;
    const allowedCc=ccCoachIds.filter(id=>ccOptions.some(co=>co.id===id));
@@ -324,6 +325,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
    });
    const result=await response.json().catch(()=>({}));
    if(!response.ok||!result.messageId)throw new Error(result.error||'Gmail could not confirm the send.');
+   setPreviewOpen(false);
    setNotice(result.logged===false?'Email sent through Gmail, but recruiting activity could not be recorded.':'Email sent through Gmail and recorded in Recruiting Activity.');
    setSubject('');setBody('');setBodyHtml('');setAttachments([]);setCcCoachIds([]);setTemplateId('custom');setOpening(0);
    try{window.localStorage.removeItem(draftKey(userId,draftSchoolId))}catch{}
@@ -331,8 +333,9 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
    window.dispatchEvent(new Event('rebels:data-changed'));
    onSent?.();
   }catch(err){setError(err instanceof Error?err.message:'Could not send email. Your draft is saved.')}
-  finally{setBusy(false);onBusyChange?.(false)}
+  finally{sendGuard.current=false;setBusy(false);onBusyChange?.(false)}
  }
+ const previewSendBlocked=!validEmail(emailAddress)?'Select a valid recipient before sending.':!subject.trim()||!body.trim()?'Enter a subject and message before sending.':hasUnresolvedRecruitingSubjectFields(subject)?'Complete the subject placeholders before sending.':templateId!=='custom'&&/\[[A-Z][A-Z0-9 ’'&/.,-]{2,}\]/.test(body)?'Replace the bracketed template prompts with your own details before sending.':selectedCoach?.contact_verification_needed?'This coach requires contact verification before outreach.':selectedCoach&&selectedCoach.lifecycle_status!=='active'?'This coach is not currently active.':connected!==true?'Connect Gmail before sending.':loading||ccLoading?'Wait for recipient details to load.':undefined;
  return <section className="card w-full min-w-0 p-4 sm:p-5" aria-label="Compose recruiting email">
   <div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3">
    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700"><Mail size={20}/></div>
@@ -460,14 +463,14 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
     {!readOnly&&<TemplateSaveButton disabled={busy||templateBusy||!body.trim()||!subject.trim()} onClick={()=>{setTemplateNotice('');setSaveTemplateOpen(true)}}/>}
     </div><div className="ml-auto flex flex-wrap items-center gap-2">
     {!readOnly&&<DiscardButton disabled={busy||(!body&&!subject&&!attachments.length)} onClick={()=>{if(window.confirm('Discard this email draft?')){setSubject('');setBody('');setBodyHtml('');setAttachments([]);setTemplateId('custom');setOpening(0);setError('');setNotice('');}}}/>}
-    <PreviewButton disabled={busy||!body.trim()} onClick={()=>setPreviewOpen(true)}/>
+    <PreviewButton disabled={busy||!body.trim()} onClick={()=>{setError('');setPreviewOpen(true)}}/>
     <button type="submit" className="btn btn-red" disabled={busy||loading||ccLoading||readOnly||connected!==true||!validEmail(emailAddress)||!subject.trim()||!body.trim()}>
      <Send size={16}/>{readOnly?'Read-only preview':busy?'Sending…':'Send Email'}
     </button></div>
     <p className="w-full text-xs text-slate-500">Sent emails are tracked in RLTNL.</p>
    </div>
   </form>}
- {previewOpen&&<EmailPreview to={emailAddress} cc={ccOptions.filter(co=>ccCoachIds.includes(co.id)).map(co=>co.email||'').filter(Boolean)} subject={previewSubject.text} body={previewBody.text} bodyHtml={previewHtml.text} attachments={attachments} missing={personalizationMissing} onClose={()=>setPreviewOpen(false)}/>}
+ {previewOpen&&<EmailPreview to={emailAddress} cc={ccOptions.filter(co=>ccCoachIds.includes(co.id)).map(co=>co.email||'').filter(Boolean)} subject={previewSubject.text} body={previewBody.text} bodyHtml={previewHtml.text} attachments={attachments} missing={personalizationMissing} onSend={readOnly?undefined:()=>void send()} busy={busy} sendBlockedReason={previewSendBlocked} sendError={error} onClose={()=>setPreviewOpen(false)}/>}
  {saveTemplateOpen&&<SaveTemplateDialog name={templateName} onName={setTemplateName} onSave={()=>void savePersonalTemplate()} notice={templateNotice} busy={templateBusy} onClose={()=>{if(!templateBusy)setSaveTemplateOpen(false)}}/>}
  </section>;
 }

@@ -14,6 +14,10 @@ assert(quick.includes('colleges!college_coaches_college_id_fkey(name)'),'Recipie
 assert(quick.includes('if(schools.error||coaches.error)')&&quick.includes('!searching&&!searchError&&!schoolResults.length'),'Failed recipient search must not appear as No matches');
 const presentation=read('components/EmailComposerPresentation.tsx');
 assert(quick.includes('<EmailPreview')&&coach.includes('<EmailPreview'),'Preview must exist in both composers');
+assert(quick.includes('onSend={readOnly?undefined:()=>void send()}')&&coach.includes('onSend={()=>void sendEmail()}'),'Preview uses existing send workflows, not a separate send endpoint');
+assert(presentation.includes('disabled={busy||!!sendBlockedReason||missing.length>0||quotePending||!!quoteError}')&&presentation.includes('sendError&&'),'Preview blocks incomplete messages and surfaces send failures');
+assert(quick.includes('if(sendGuard.current||busy||readOnly)return;')&&coach.includes('if(sendGuard.current || emailStatus==="success")return;'),'Both send paths prevent simultaneous requests');
+assert(quick.includes('setPreviewOpen(false);\n   setNotice')&&coach.includes('setPreviewOpen(false);\n      setEmailStatus("success")'),'Successful sends close the preview and preserve confirmation');
 assert(presentation.includes('renderEmailHtml(body,bodyHtml)')&&presentation.includes('sandbox=""'),'Preview must use Gmail renderer in sandbox');
 assert(quick.includes('<SignatureSummary')&&coach.includes('<SignatureSummary'),'Signature preview must be shared');
 assert(quick.includes('<SaveTemplateDialog')&&coach.includes('<SaveTemplateDialog'),'Template save must be consolidated');

@@ -571,9 +571,10 @@ export default function CoachActionBar({
   async function sendEmail() {
     if(sendGuard.current || emailStatus==="success")return;
     sendGuard.current=true;
+    setBusy(true);setMessage("");setEmailStatus("idle");
+    try {
     const ctx = await context();
     if (!ctx) {
-      sendGuard.current=false;
       sendGuard.current=false;
       setEmailStatus("error");
       setMessage("Your session could not be verified. Please sign in again.");
@@ -595,10 +596,10 @@ export default function CoachActionBar({
       );
       return;
     }
-    if (!subject.trim()) {
+    if (!subject.trim()||!body.trim()) {
       sendGuard.current=false;
       setEmailStatus("error");
-      setMessage("Enter a subject before sending.");
+      setMessage("Enter a subject and message before sending.");
       return;
     }
     if (!contextualReply && !staffMode && hasUnresolvedRecruitingSubjectFields(subject)) {
@@ -630,10 +631,6 @@ export default function CoachActionBar({
       );
       return;
     }
-    setBusy(true);
-    setMessage("");
-    setEmailStatus("idle");
-    try {
       const r = await fetch("/api/google/gmail/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -665,6 +662,7 @@ export default function CoachActionBar({
         return;
       }
       setStartedNewConversation(d.startedNewConversation===true);
+      setPreviewOpen(false);
       setEmailStatus("success");
       if(!staffMode){emitDataChanged('athlete_coaches','update',coachId);emitDataChanged('interaction','create',coachId)}
       window.dispatchEvent(new CustomEvent('rltnl:coach-emails-updated', { detail: { emailId: d.repliedToEmailId || null } }));
@@ -780,6 +778,7 @@ export default function CoachActionBar({
   const personalizedHtml = resolveEmailPersonalization(preparedEmail.bodyHtml, personalizationValues,true);
   const personalizedSubject = resolveEmailPersonalization(subject, personalizationValues);
   const personalizationMissing = [...new Set([...personalizedBody.missing, ...personalizedSubject.missing, ...personalizedHtml.missing])];
+  const previewSendBlocked=!email&&!validRecipient(recipientEmail)?"Select a valid recipient before sending.":!subject.trim()||!body.trim()?"Enter a subject and message before sending.":!contextualReply&&!staffMode&&hasUnresolvedRecruitingSubjectFields(subject)?"Complete the subject placeholders before sending.":starter!=="custom"&&/\[[A-Z][A-Z0-9 ’'&/.,-]{2,}\]/.test(body)?"Replace the bracketed template prompts with your own details before sending.":gmailConnected===false?"Connect Gmail before sending.":changedReplySubject&&includePreviousConversation&&!quotedPreview?"Wait for the quoted conversation to load or return to editing.":undefined;
   const hasPersonalization = hasEmailPersonalizationTokens(body) || hasEmailPersonalizationTokens(subject);
   return (
     <div className="w-full">
@@ -1225,7 +1224,7 @@ export default function CoachActionBar({
                       {!staffMode&&<TemplateSaveButton disabled={busy||templateBusy||!subject.trim()||!body.trim()} onClick={()=>{setTemplateNotice("");setSaveTemplateOpen(true)}}/>}
                       </div><div className="ml-auto flex flex-wrap items-center gap-2">
                       <DiscardButton disabled={busy} onClick={()=>{if(window.confirm("Discard this email draft?")){draftReady.current=false;try{localStorage.removeItem(draftKey)}catch{}setSubject("");setBody("");setBodyHtml("");setAttachments([]);closeEmail()}}}/>
-                      <PreviewButton disabled={busy||!body.trim()} onClick={()=>{setPreviewOpen(true);if(changedReplySubject&&includePreviousConversation&&!quotedPreview)void previewPreviousConversation()}}/>
+                      <PreviewButton disabled={busy||!body.trim()} onClick={()=>{setMessage("");setEmailStatus("idle");setPreviewOpen(true);if(changedReplySubject&&includePreviousConversation&&!quotedPreview)void previewPreviousConversation()}}/>
                       <button
                         className="btn btn-red"
                         disabled={
@@ -1249,7 +1248,7 @@ export default function CoachActionBar({
           </div>,
           document.body,
         )}
-      {emailOpen&&previewOpen&&<EmailPreview to={contextualReply?.sentInteractionId?(contextualReply.recipientEmail||email||recipientEmail):email||recipientEmail} cc={schoolCoaches.filter(co=>ccCoachIds.includes(co.id)).map(co=>co.email||"").filter(Boolean)} subject={personalizedSubject.text} body={personalizedBody.text} bodyHtml={personalizedHtml.text} attachments={attachments} missing={personalizationMissing} quote={changedReplySubject&&includePreviousConversation?quotedPreview?.text:undefined} quotePending={changedReplySubject&&includePreviousConversation&&quotedPreviewLoading} quoteError={changedReplySubject&&includePreviousConversation?quotedPreviewError:undefined} onClose={()=>setPreviewOpen(false)}/>}
+      {emailOpen&&previewOpen&&<EmailPreview to={contextualReply?.sentInteractionId?(contextualReply.recipientEmail||email||recipientEmail):email||recipientEmail} cc={schoolCoaches.filter(co=>ccCoachIds.includes(co.id)).map(co=>co.email||"").filter(Boolean)} subject={personalizedSubject.text} body={personalizedBody.text} bodyHtml={personalizedHtml.text} attachments={attachments} missing={personalizationMissing} quote={changedReplySubject&&includePreviousConversation?quotedPreview?.text:undefined} quotePending={changedReplySubject&&includePreviousConversation&&quotedPreviewLoading} quoteError={changedReplySubject&&includePreviousConversation?quotedPreviewError:undefined} onSend={()=>void sendEmail()} busy={busy} sendBlockedReason={previewSendBlocked} sendError={emailStatus==='error'?message:undefined} onClose={()=>setPreviewOpen(false)}/>}
       {emailOpen&&saveTemplateOpen&&<SaveTemplateDialog name={templateName} onName={setTemplateName} onSave={()=>void savePersonalTemplate()} notice={templateNotice} busy={templateBusy} onClose={()=>{if(!templateBusy)setSaveTemplateOpen(false)}}/>}
     </div>
   );
