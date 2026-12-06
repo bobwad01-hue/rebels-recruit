@@ -21,7 +21,7 @@ export default function SchoolFitDetailsModal({schoolName,fitInfo,onClose}:{scho
     <button ref={closeRef} type="button" aria-label="Close match details" onClick={onClose} className="shrink-0 rounded-lg border p-2 text-slate-600 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600"><X size={18}/></button>
    </div>
    <p className="mt-4 text-xl font-black">{fitInfo.pending?'Checking fit…':fitInfo.percent==null?'Fit not yet verified':fitInfo.percent+'% Match'}</p>
-   {fitInfo.requested>0&&<p className="mt-1 text-sm text-slate-600">{fitInfo.pending?"Checking available school information.":fitInfo.evaluated===0?"Not enough school information to calculate a match.":fitInfo.evaluated<fitInfo.requested?"Based on available school information. Some preferences are not yet included.":"Based on all your selected preferences."}</p>}
+   {fitInfo.requested>0&&<p className="mt-1 text-sm text-slate-600">{fitInfo.pending?"Checking available school information.":fitInfo.evaluated===0?"Not enough school information to calculate a match.":fitInfo.evaluated<fitInfo.requested?"Based on available school information.":"Based on all your selected preferences."}</p>}
    {fitInfo.factors.length>0&&<><h4 className="mt-5 text-sm font-black">Factors used in this match</h4>
    <ul className="mt-3 space-y-2">
     {fitInfo.factors.map(f=><li key={f.key} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3">

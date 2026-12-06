@@ -42,7 +42,7 @@ assert.match(compare,/<Info size=\{17\}/, 'Comparison provides a clickable circl
 assert.match(compare,/onShowFitInfo\(s.id,e.currentTarget\)/, 'Match icon opens details for its school');
 assert.match(fitModal,/fitInfo.factors.map/, 'Details show factors actually used in the match');
 assert.doesNotMatch(fitModal,/fitInfo.unavailable.join|Not evaluated:|This is not a prediction of recruiting interest or an offer/,'Modal omits verbose unevaluated list and recruiting disclaimer');
-assert.match(fitModal,/fitInfo.evaluated<fitInfo.requested\?"Based on available school information. Some preferences are not yet included."/,'Partial evidence is explained without a numeric ratio');
+assert.match(fitModal,/fitInfo.evaluated<fitInfo.requested\?"Based on available school information."/,'Partial evidence is explained without a numeric ratio');
 assert.doesNotMatch(fitModal,/\{fitInfo.evaluated\} of \{fitInfo.requested\}/,'Modal omits numeric coverage ratio');
 assert.match(athlete,/aria-haspopup="dialog"[\s\S]*?<Info size=\{14\}[\s\S]*?View Details/,'A visible info icon and View Details label open the modal');
 assert.doesNotMatch(athlete,/result.evaluated\}\/\{result.requested\}|title=\{fitTooltip\(result\)\}/,'Card trigger omits coverage count and long tooltip');
