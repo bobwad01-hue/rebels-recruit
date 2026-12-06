@@ -65,7 +65,7 @@ assert(signature.includes('Manage Signature') && !signature.includes('My Email S
 assert(quick.indexOf('<EmailSubjectSettings')<quick.indexOf('<RichEmailEditor compact'), 'Manage Subject must be beside the Subject field');
 assert(quick.indexOf('<RichEmailEditor compact')<quick.indexOf('<EmailSignatureSettings'), 'Manage Signature must be below the Message editor');
 assert(coach.indexOf('<RichEmailEditor\n')<coach.indexOf('<EmailSignatureSettings'), 'Coach Manage Signature must be below the Message editor');
-assert(quick.includes("if(id==='custom'){setSubject('');setBody('');return}"), 'Switching back to Write My Own must clear the template subject and message');
+assert(quick.includes("if(id==='custom'){setSubject('');setBody('');setAttachments([]);return}"), 'Switching back to Write My Own must clear the template subject, message and attachments');
 assert(quick.includes("if(restoreBlankCustom)setSubject('')"), 'A blank Write My Own subject must remain blank on reload');
 assert(coach.includes('buildRecruitingEmailSubject("[Subject]", v, p?.signature)'), 'Coach Write My Own must use the same subject prompt');
 assert(quick.includes('hasUnresolvedRecruitingSubjectFields(subject)') && coach.includes('hasUnresolvedRecruitingSubjectFields(subject)'), 'Unreplaced subject placeholders must block sending');
