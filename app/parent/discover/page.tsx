@@ -37,7 +37,7 @@ const hasLevelPreference=preferredLevels.length>0,hasAcademicPreference=academic
 const differentPool=useMemo(()=>ranked.filter(s=>(!hasLevelPreference||divMatches(s.division,preferredLevels))&&(!hasAcademicPreference||(!programData.pending&&(programData.matches[s.id]||[]).length>0))),[ranked,hasLevelPreference,preferredLevels,hasAcademicPreference,programData.pending,programData.matches]);
 const yearsAway=classYear?classYear-new Date().getFullYear():null;
 const exploring=yearsAway!==null&&yearsAway>=4;
-const groups=useMemo(()=>{
+const groups=useMemo<{key:string;title:string;sub:string;items:any[];emptyTitle?:string;emptyText?:string}[]>(()=>{
  const used=new Set<string>();const take=(arr:any[])=>arr.filter(s=>!used.has(s.id)).slice(0,12).map(s=>(used.add(s.id),s));
  const close=[...ranked].filter(s=>s.drive&&(exploring||!hasLevelPreference||divMatches(s.division,preferredLevels))).sort((a,b)=>a.drive.minutes-b.drive.minutes);
  const different=()=>({key:'different',title:exploring?'Try Something Different':'Explore Something Different',sub:hasAcademicPreference?'Related reported academic programs.':hasLevelPreference?'Variety within preferred levels.':'Broader options, not fit recommendations.',items:take(variedSchools(differentPool.filter(s=>!used.has(s.id)))),emptyTitle:hasAcademicPreference&&programData.pending?'Checking academic matches…':hasAcademicPreference?'No additional verified academic matches yet':'No additional schools to explore',emptyText:'Search the directory for more options.'});
