@@ -40,7 +40,8 @@ async function loadRecruitingPlanFor(c:Awaited<ReturnType<typeof createClient>>,
  const names=new Map((people.data||[]).map(r=>[r.id,r.full_name||r.email]));
  const active=colleges.data||[],activity=(interactions.data||[]).map(r=>({...r,gmailSender:senderMap.get(r.id)||null})),offerRows=offers.data||[],timezone=profile.data?.timezone||'America/Chicago';
  const outcome=planningOutcome(active,offerRows,activity);
- const moves=buildSmartNextMoves({colleges:active,coaches:coaches.data||[],interactions:activity,tasks:tasks.data||[],events:(events.data||[]).map((r:any)=>({... (Array.isArray(r.events)?r.events[0]:r.events),rsvp:r.status})).filter(r=>r.id),debriefEventIds:(debriefs.data||[]).map(r=>r.event_id),advisorRequests:(parent?[]:requests.data||[]).map(r=>({...r,advisorName:names.get(r.advisor_user_id)})),targetRelationshipRanks:normalizeTargetRanks(active,rankMap),offers:offerRows,timezone});
+ const activeSchoolIds=new Set(active.map(r=>r.college_id));
+ const moves=buildSmartNextMoves({colleges:active,coaches:(coaches.data||[]).filter(r=>activeSchoolIds.has(r.college_id)),interactions:activity,tasks:tasks.data||[],events:(events.data||[]).map((r:any)=>({... (Array.isArray(r.events)?r.events[0]:r.events),rsvp:r.status})).filter(r=>r.id),debriefEventIds:(debriefs.data||[]).map(r=>r.event_id),advisorRequests:(parent?[]:requests.data||[]).map(r=>({...r,advisorName:names.get(r.advisor_user_id)})),targetRelationshipRanks:normalizeTargetRanks(active,rankMap),offers:offerRows,timezone});
  const schoolRanks=normalizeTargetRanks(active,rankMap);
  if(!parent)return {moves,stage:outcome.stage,offerCount:outcome.offerCount,timezone,schoolRanks};
  const [healthProfile,athleteProfile,fitProfile,reminders,goalPlan]=await Promise.all([

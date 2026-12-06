@@ -17,7 +17,7 @@ console.log('Send-only Game Plan and manual coach reply logging smoke passed.');
 
 const plan=read('lib/recruiting-planning.ts'),home=read('app/dashboard/page.tsx'),loader=read('lib/load-own-recruiting-plan.ts'),route=read('app/api/recruiting-planning/route.ts');
 assert(home.includes('await loadOwnRecruitingPlan()')&&route.includes('await loadOwnRecruitingPlan()')&&game.includes("fetch('/api/recruiting-planning'"),'Home and Game Plan must use the same authenticated plan loader');
-assert(loader.includes('const uid=user.id')&&!route.includes('searchParams'),'Plan endpoint must not accept arbitrary athlete IDs');
+assert(loader.includes('return loadRecruitingPlanFor(c,user.id,false)')&&!route.includes('searchParams'),'Plan endpoint must not accept arbitrary athlete IDs');
 assert(smart.includes("kind:'offer_review'")&&smart.includes("kind:'offer_deadline'")&&smart.includes("last===null?'introduction':'stale'"));
 assert(read('components/HomeNextMove.tsx').includes('visibleRecruitingMoves(moves,hidden)')&&game.includes('visibleRecruitingMoves(nextMoves,hiddenMoves)'));
 assert(read('components/QuickAddMenu.tsx').includes('date:localCalendarDay(timezone)'));

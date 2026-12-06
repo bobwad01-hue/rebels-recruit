@@ -11,7 +11,7 @@ const legacy = read('app/compare/page.tsx');
 const fitEngine = read('lib/college-fit.ts');
 const programHook = read('lib/use-college-fit-programs.ts');
 
-for(const [role,page] of [['parent',parent],['advisor',advisor]]){
+for(const [role,page] of [['advisor',advisor]]){
   assert.match(page,/\[browse,setBrowse\]=useState\(true\)/,role+' directory must open by default');
   assert.match(page,/Explore All Schools \(Directory\)/,role+' directory must be clearly labeled');
   assert.match(page,/<SchoolCompare schools=\{schools\}/,role+' must offer school comparison');
@@ -23,7 +23,7 @@ assert.match(athlete,/selectedIds=\{compareIds\} onSelectedChange=\{setCompareId
 assert.match(athlete,/compareStorageKey\(userId\)/,'Selections must be stored by authenticated user');
 assert.match(athlete,/discoverView\(window.location.hash\)/,'Legacy comparison links open the correct view');
 assert.match(athlete,/quietEmpty/,'Empty review labels have reduced visual prominence');
-for(const [role,page] of [['parent',parent],['advisor',advisor]]){
+for(const [role,page] of [['advisor',advisor]]){
   assert.match(page,/\{browse&&<section className="mt-7">/,role+' directory must not replace recommendations');
   assert.match(page,/<\/section>}<SchoolCompare schools=\{schools\}/,role+' comparison follows directory');
   assert.match(page,/<div className="space-y-9 mt-7">\{groups.map/,role+' recommendation groups must always render');
@@ -92,3 +92,5 @@ assert.match(athlete,/<X size=\{13\}\/>Pass<\/button><\/>\}\{compareButton\(s,tr
 assert.doesNotMatch(athlete,/<div className="mt-2">\{compareButton\(s\)\}/,'No separate full-width comparison row');
 assert.match(read('app/polish.css'),/\.rr-school-card-compare\{min-height:32px/,'Compare matches compact desktop height');
 assert.match(read('app/polish.css'),/\.rr-school-card-compare\{min-height:44px/,'Compare retains mobile touch target');
+
+assert.match(parent,/\[tab,setTab\]=useState<'for-you'\|'search'\|'compare'>\('for-you'\)/,'Parent recommendations open by default');assert.match(parent,/tab==='search'&&<section/);assert.match(parent,/tab==='compare'&&<SchoolCompare selectedIds=\{selectedIds\} onSelectedChange=\{setSelectedIds\}/);assert.match(parent,/tab==='for-you'&&<div className="space-y-9 mt-7">/);assert.match(parent,/Add to Compare/);assert.match(parent,/Explore All Schools \(Directory\)/);
