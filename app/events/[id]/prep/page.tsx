@@ -13,6 +13,7 @@ import AppShell from "@/components/AppShell";
 import PageHeader from "@/components/PageHeader";
 import CoachActionBar from "@/components/CoachActionBar";
 import EventWorkflowPanel from "@/components/EventWorkflowPanel";
+import {EVENT_REMINDER_FIELDS} from "@/components/EventHistoricalSummary";
 import {localCalendarDay,addCalendarDays} from "@/lib/recruiting-planning";
 import { createClient } from "@/lib/supabase-browser";
 
@@ -180,7 +181,7 @@ export default function EventPrep() {
           .maybeSingle(),
         c
           .from("reminders")
-          .select("id,title,due_date,status,reminder_kind,event_id")
+          .select(EVENT_REMINDER_FIELDS)
           .eq("athlete_user_id", user.id)
           .eq("event_id", id),
         c.from("event_preparations").select("*").eq("athlete_user_id",user.id).eq("event_id",id).maybeSingle(),
@@ -315,7 +316,7 @@ export default function EventPrep() {
             status: "open",
             reminder_kind: "event_followup",
           })
-          .select("id,title,due_date,status,reminder_kind,event_id")
+          .select(EVENT_REMINDER_FIELDS)
           .single();
         if (reminderError) {
           setSaveMessage(
@@ -438,6 +439,7 @@ export default function EventPrep() {
           debrief={debrief}
           preparation={prep}
           followupReminder={followupReminder}
+          eventReminders={eventReminders}
           timezone={timezone}
           trackedCoachCount={coaches.length}
           contactedCoachCount={contactedCoachCount}
