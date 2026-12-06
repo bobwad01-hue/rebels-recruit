@@ -117,16 +117,3 @@ body{background:var(--rr-canvas)}
 body:has(> div > main#main) .btn-red{background-color:#D01C29;border-color:#D01C29}
 body:has(> div > main#main) .btn-red:not(:disabled):hover{background-color:#AE1823;border-color:#AE1823}
 
-
-/* Email send actions: blocked and in-flight sends must never look actionable.
-   Match the branded shell selector as well, without changing unrelated CTAs. */
-.btn.rr-email-send:disabled,
-body:has(> div > main#main) .btn.rr-email-send:disabled {
-  background: #e2e8f0;
-  border-color: #cbd5e1;
-  color: #475569;
-  opacity: 1;
-  box-shadow: none;
-  cursor: not-allowed;
-  transform: none;
-}

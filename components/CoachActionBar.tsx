@@ -31,7 +31,7 @@ import RichEmailEditor, {
 } from "@/components/RichEmailEditor";
 import EmailSubjectSettings from "@/components/EmailSubjectSettings";
 import EmailSignatureSettings from "@/components/EmailSignatureSettings";
-import {AttachmentButton,DiscardButton,DraftStatus,EmailPreview,PreviewButton,SaveTemplateDialog,SignatureSummary,StartingPoint,TemplateSaveButton} from "@/components/EmailComposerPresentation";
+import {AttachmentButton,DiscardButton,DraftStatus,EmailPreview,PreviewButton,SaveTemplateDialog,SignatureSummary,StartingPoint,TemplateSaveButton,emailSendClass} from "@/components/EmailComposerPresentation";
 import {hasEmbeddedRecruitingSignature,withRecruitingEmailSignature} from "@/lib/recruiting-email-signature";
 import RecruitingEmailReader from "@/components/RecruitingEmailReader";
 import { buildRecruitingEmailSubject, formatDraftSignaturePhones, formatEmailPhone, hasUnresolvedRecruitingSubjectFields } from "@/lib/recruiting-email-format";
@@ -779,6 +779,7 @@ export default function CoachActionBar({
   const personalizedSubject = resolveEmailPersonalization(subject, personalizationValues);
   const personalizationMissing = [...new Set([...personalizedBody.missing, ...personalizedSubject.missing, ...personalizedHtml.missing])];
   const previewSendBlocked=!email&&!validRecipient(recipientEmail)?"Select a valid recipient before sending.":!subject.trim()||!body.trim()?"Enter a subject and message before sending.":!contextualReply&&!staffMode&&hasUnresolvedRecruitingSubjectFields(subject)?"Complete the subject placeholders before sending.":starter!=="custom"&&/\[[A-Z][A-Z0-9 ’'&/.,-]{2,}\]/.test(body)?"Replace the bracketed template prompts with your own details before sending.":gmailConnected===false?"Connect Gmail before sending.":changedReplySubject&&includePreviousConversation&&!quotedPreview?"Wait for the quoted conversation to load or return to editing.":undefined;
+  const sendDisabled=busy||gmailConnected===false||!subject.trim()||!body.trim()||(!email&&!validRecipient(recipientEmail));
   const hasPersonalization = hasEmailPersonalizationTokens(body) || hasEmailPersonalizationTokens(subject);
   return (
     <div className="w-full">
@@ -1226,14 +1227,8 @@ export default function CoachActionBar({
                       <DiscardButton disabled={busy} onClick={()=>{if(window.confirm("Discard this email draft?")){draftReady.current=false;try{localStorage.removeItem(draftKey)}catch{}setSubject("");setBody("");setBodyHtml("");setAttachments([]);closeEmail()}}}/>
                       <PreviewButton disabled={busy||!body.trim()} onClick={()=>{setMessage("");setEmailStatus("idle");setPreviewOpen(true);if(changedReplySubject&&includePreviousConversation&&!quotedPreview)void previewPreviousConversation()}}/>
                       <button
-                        className="btn btn-red rr-email-send"
-                        disabled={
-                          busy ||
-                          gmailConnected === false ||
-                          !subject.trim() ||
-                          !body.trim() ||
-                          (!email && !validRecipient(recipientEmail))
-                        }
+                        className={emailSendClass(sendDisabled)}
+                        disabled={sendDisabled}
                         onClick={sendEmail}
                       >
                         <Send size={15} />

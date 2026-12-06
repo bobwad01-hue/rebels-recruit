@@ -15,10 +15,11 @@ assert(quick.includes('if(schools.error||coaches.error)')&&quick.includes('!sear
 const presentation=read('components/EmailComposerPresentation.tsx');
 assert(quick.includes('<EmailPreview')&&coach.includes('<EmailPreview'),'Preview must exist in both composers');
 assert(quick.includes('onSend={readOnly?undefined:()=>void send()}')&&coach.includes('onSend={()=>void sendEmail()}'),'Preview uses existing send workflows, not a separate send endpoint');
-assert(presentation.includes('disabled={busy||!!sendBlockedReason||missing.length>0||quotePending||!!quoteError}')&&presentation.includes('sendError&&'),'Preview blocks incomplete messages and surfaces send failures');
-for(const source of [quick,coach,presentation]) assert(source.includes('btn btn-red rr-email-send'),'Email send buttons must share disabled styling');
-const sendCss=read('app/globals.css');
-assert(sendCss.includes('body:has(> div > main#main) .btn.rr-email-send:disabled')&&/\.btn\.rr-email-send:disabled\s*\{[^}]*background:\s*#e2e8f0;[^}]*cursor:\s*not-allowed;/.test(sendCss),'Blocked sends must override branded red with a muted, non-actionable appearance');
+assert(presentation.includes('const sendDisabled=busy||!!sendBlockedReason||missing.length>0||!!quotePending||!!quoteError;')&&presentation.includes('sendError&&'),'Preview blocks incomplete messages and surfaces send failures');
+for(const source of [quick,coach,presentation]) assert(source.includes('className={emailSendClass(sendDisabled)}')&&source.includes('disabled={sendDisabled}'),'Visual and native disabled states must use the same boolean');
+assert(presentation.includes("return disabled?'btn rr-email-send':'btn btn-red rr-email-send'"),'Disabled buttons must not retain the red class');
+const sendCss=read('app/polish.css');
+assert(/\.btn\.rr-email-send:disabled\s*\{[^}]*background-color:\s*#e2e8f0 !important;[^}]*cursor:\s*not-allowed;/.test(sendCss)&&sendCss.includes('.btn.rr-email-send:disabled svg { color: #475569 !important; }'),'Disabled CSS must beat the legacy !important red CTA and icon styling');
 assert(quick.includes('if(sendGuard.current||busy||readOnly)return;')&&coach.includes('if(sendGuard.current || emailStatus==="success")return;'),'Both send paths prevent simultaneous requests');
 assert(quick.includes('setPreviewOpen(false);\n   setNotice')&&coach.includes('setPreviewOpen(false);\n      setEmailStatus("success")'),'Successful sends close the preview and preserve confirmation');
 assert(presentation.includes('renderEmailHtml(body,bodyHtml)')&&presentation.includes('sandbox=""'),'Preview must use Gmail renderer in sandbox');

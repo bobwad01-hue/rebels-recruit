@@ -8,7 +8,7 @@ import {buildRecruitingEmailSubject,hasUnresolvedRecruitingSubjectFields} from '
 import RichEmailEditor,{type EmailAttachment} from '@/components/RichEmailEditor';
 import EmailSignatureSettings from '@/components/EmailSignatureSettings';
 import EmailSubjectSettings from '@/components/EmailSubjectSettings';
-import {AttachmentButton,DiscardButton,DraftStatus,EmailPreview,PreviewButton,SaveTemplateDialog,SignatureSummary,StartingPoint,TemplateSaveButton} from '@/components/EmailComposerPresentation';
+import {AttachmentButton,DiscardButton,DraftStatus,EmailPreview,PreviewButton,SaveTemplateDialog,SignatureSummary,StartingPoint,TemplateSaveButton,emailSendClass} from '@/components/EmailComposerPresentation';
 import {resolveEmailPersonalization} from '@/lib/email-personalization';
 import {buildRecruitingEmailSignature,hasEmbeddedRecruitingSignature,withRecruitingEmailSignature} from '@/lib/recruiting-email-signature';
 
@@ -336,6 +336,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
   finally{sendGuard.current=false;setBusy(false);onBusyChange?.(false)}
  }
  const previewSendBlocked=!validEmail(emailAddress)?'Select a valid recipient before sending.':!subject.trim()||!body.trim()?'Enter a subject and message before sending.':hasUnresolvedRecruitingSubjectFields(subject)?'Complete the subject placeholders before sending.':templateId!=='custom'&&/\[[A-Z][A-Z0-9 ’'&/.,-]{2,}\]/.test(body)?'Replace the bracketed template prompts with your own details before sending.':selectedCoach?.contact_verification_needed?'This coach requires contact verification before outreach.':selectedCoach&&selectedCoach.lifecycle_status!=='active'?'This coach is not currently active.':connected!==true?'Connect Gmail before sending.':loading||ccLoading?'Wait for recipient details to load.':undefined;
+ const sendDisabled=busy||loading||ccLoading||readOnly||connected!==true||!validEmail(emailAddress)||!subject.trim()||!body.trim();
  return <section className="card w-full min-w-0 p-4 sm:p-5" aria-label="Compose recruiting email">
   <div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3">
    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700"><Mail size={20}/></div>
@@ -464,7 +465,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
     </div><div className="ml-auto flex flex-wrap items-center gap-2">
     {!readOnly&&<DiscardButton disabled={busy||(!body&&!subject&&!attachments.length)} onClick={()=>{if(window.confirm('Discard this email draft?')){setSubject('');setBody('');setBodyHtml('');setAttachments([]);setTemplateId('custom');setOpening(0);setError('');setNotice('');}}}/>}
     <PreviewButton disabled={busy||!body.trim()} onClick={()=>{setError('');setPreviewOpen(true)}}/>
-    <button type="submit" className="btn btn-red rr-email-send" disabled={busy||loading||ccLoading||readOnly||connected!==true||!validEmail(emailAddress)||!subject.trim()||!body.trim()}>
+    <button type="submit" className={emailSendClass(sendDisabled)} disabled={sendDisabled}>
      <Send size={16}/>{readOnly?'Read-only preview':busy?'Sending…':'Send Email'}
     </button></div>
     <p className="w-full text-xs text-slate-500">Sent emails are tracked in RLTNL.</p>

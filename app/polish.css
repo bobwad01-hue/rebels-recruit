@@ -9,3 +9,15 @@ body:has(a[href="/events"][aria-current="page"]) main,body:has(a[href="/game-pla
 @keyframes rr-shimmer{100%{transform:translateX(100%)}}
 @media(max-width:640px){body{padding-bottom:env(safe-area-inset-bottom)}.rr-page-skeleton{padding:18px 16px 28px}.rr-skeleton-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.rr-skeleton-card{height:78px}.rr-skeleton-panel{height:150px}.rr-skeleton-row{height:58px}.rr-success-toast{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));max-width:none}.rr-network-status{top:8px;width:calc(100vw - 24px);text-align:center}.rr-mobile-sticky-actions{position:sticky;display:flex;bottom:0;z-index:35;margin:20px -16px -20px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid #eaecf0;background:rgba(255,255,255,.96);backdrop-filter:blur(10px);box-shadow:0 -8px 20px rgba(16,24,40,.06)}.rr-mobile-sticky-actions>.btn,.rr-mobile-sticky-actions>a,.rr-mobile-sticky-actions>button{width:100%;min-height:48px}.rr-page-stack>*+*{margin-top:20px}.rr-section-gap{margin-top:20px}.card{scroll-margin-top:84px}.card p,.muted{line-height:1.45}.card .btn+ .btn{margin-left:0}.rr-action-cluster{display:grid;grid-template-columns:1fr}.rr-action-cluster>*{width:100%}.rr-toolbar{align-items:stretch}.rr-toolbar>.btn,.rr-toolbar>a{min-height:46px}button[aria-label],a[aria-label]{min-width:44px;min-height:44px}.rr-event-list{min-height:240px}.rr-game-plan-primary{min-height:260px}}
 @media(prefers-reduced-motion:reduce){.rr-skeleton:after{animation:none}.card,.btn,a,button,.input{transition:none}.rr-primary-action:after{display:none}}
+
+/* Email send state overrides the legacy !important red CTA styling, including icons. */
+.btn.rr-email-send:disabled {
+  background-color: #e2e8f0 !important;
+  border-color: #cbd5e1 !important;
+  color: #475569 !important;
+  opacity: 1;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+.btn.rr-email-send:disabled svg { color: #475569 !important; }
