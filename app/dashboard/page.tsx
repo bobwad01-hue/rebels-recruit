@@ -411,7 +411,7 @@ export default async function Dashboard({
               href={ph("/game-plan#next-moves")}
             />
           </div>
-          <HomeNextMove moves={smartMoves.map(m=>({...m,href:ph(m.href)}))} athleteId={uid} preview={preview.active} unavailable={!preview.active&&!ownPlan}/>
+          <HomeNextMove moves={smartMoves.map(m=>({...m,href:ph(m.href)}))} athleteId={uid||''} preview={preview.active} unavailable={!preview.active&&!ownPlan} composeHref={ph("/compose-email")}/>
         </section>
         {!fitProfile.data?.completed_at && intelligence.activeSchools > 0 && (
           <section className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 sm:px-5">
