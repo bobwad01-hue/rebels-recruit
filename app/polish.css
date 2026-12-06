@@ -64,3 +64,17 @@ body:has(a[href="/events"][aria-current="page"]) main,body:has(a[href="/game-pla
 .input.rr-connection-stage-select{width:136px;min-height:36px;height:36px;border-radius:8px;padding:5px 30px 5px 10px;font-size:12px;font-weight:700;appearance:none}
 .rr-connection-stage-chevron{color:var(--stage-fg)}
 @media(max-width:640px){.input.rr-connection-stage-select,.rr-stage-filter{min-height:44px}}
+
+/* Shared messages workspace: independent scroll areas and mobile thread navigation. */
+.rr-unified-inbox{display:grid;grid-template-columns:minmax(220px,32%) minmax(0,1fr);height:clamp(460px,72dvh,850px)}
+.rr-unified-list,.rr-unified-thread{display:flex;flex-direction:column;min-height:0;min-width:0}
+.rr-unified-list{border-right:1px solid #e2e8f0;background:#fff}
+.rr-unified-list-scroll,.rr-unified-history{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.rr-unified-composer{flex-shrink:0}
+.rr-inbox-row{display:flex;align-items:flex-start;gap:10px;padding:10px 8px;border:1px solid transparent;border-radius:9px;margin-bottom:4px}
+.rr-inbox-row:hover{background:#f8fafc}.rr-inbox-row.rr-inbox-selected{background:#fef2f2;border-color:#fecaca}
+.rr-inbox-avatar{display:flex;align-items:center;justify-content:center;width:34px;height:34px;flex:0 0 34px;background:#e2e8f0;color:#334155;border-radius:999px;font-size:12px;font-weight:800}
+.rr-inbox-support{background:#fee2e2;color:#b91c1c}.rr-inbox-unread{background:#dc2626;color:white;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;white-space:nowrap}
+.btn.btn-red.rr-inbox-send:disabled{background:#e2e8f0!important;color:#64748b!important;border-color:#cbd5e1!important;box-shadow:none!important;cursor:not-allowed}
+.rr-inbox-back{display:none}
+@media(max-width:767px){.rr-unified-inbox{display:flex;flex-direction:column;height:clamp(420px,72dvh,760px)}.rr-unified-inbox .rr-mobile-hidden{display:none}.rr-unified-list,.rr-unified-thread{flex:1;border:0}.rr-inbox-back{display:inline-flex}.rr-unified-composer textarea{font-size:16px}.rr-unified-composer .btn{min-height:44px}}

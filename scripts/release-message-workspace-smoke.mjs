@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {createRequire} from 'node:module';import vm from 'node:vm';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');const ts=createRequire(import.meta.url)('typescript'),module={exports:{}};
+vm.runInNewContext(ts.transpileModule(read('lib/message-workspace.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module,exports:module.exports});
+const {latestConversationSummaries,visibleMessageConversations,messageDraftKey,conversationSearch}=module.exports;
+const rows=[{id:'a',display_title:'Advisor',created_at:'2026-01-01'},{id:'b',display_title:'Family',created_at:'2026-01-02',archived_at:'2026-01-03'}];
+const info=latestConversationSummaries([{conversation_id:'a',sender_user_id:'other',created_at:'2026-02-01',body:'Hello there',read_at:null},{conversation_id:'a',sender_user_id:'me',created_at:'2026-01-01',body:'Older',read_at:null}], 'me');
+assert.equal(info.a.unread,1);assert.equal(info.a.preview,'Hello there');
+assert.equal(visibleMessageConversations(rows,info,'inbox','hello')[0].id,'a');assert.equal(visibleMessageConversations(rows,info,'archived','')[0].id,'b');assert.equal(visibleMessageConversations(rows,info,'inbox','family').length,0);
+assert(conversationSearch(['RLTNL Support'],'support'));assert.notEqual(messageDraftKey('a','private','1'),messageDraftKey('b','private','1'));assert.notEqual(messageDraftKey('a','private','1'),messageDraftKey('a','support','1'));
+const page=read('app/messages/page.tsx'),support=read('components/usePlatformInbox.ts'),css=read('app/polish.css');
+assert(page.includes("rpc('start_parent_conversation'")&&page.includes("rpc('start_advisor_conversation'"));assert(page.includes("resolveStaffOrganizationContext")&&page.includes("resolveAthleteDataUserId"));
+assert(page.includes("!loading&&!parentPreview&&!!me")&&page.includes("if(!me||parentPreview||!online||archiveLock.current"));assert(page.includes('<StaffTaskCenter/>'));
+assert(page.includes('aria-labelledby="new-message-title"')&&page.includes('rr-unified-inbox')&&page.includes('rr-inbox-back'));assert(css.includes('.rr-unified-inbox .rr-mobile-hidden{display:none}'));
+assert(support.includes("if(!enabled||!current?.unread)return")&&support.includes("if(!enabled||!current||!draft.trim()"));assert(page.includes('requestId.current')&&page.includes('sendLock.current'));assert(page.includes("messageDraftKey(me.id,'private',id)"));assert(!page.includes('<PlatformMessages/>'));
+console.log('Unified messaging workspace behavior and permission-preservation checks passed.');
