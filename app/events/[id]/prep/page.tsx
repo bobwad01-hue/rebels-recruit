@@ -299,8 +299,6 @@ export default function EventPrep() {
           r.reminder_kind === "event_followup",
       );
       if (!existing) {
-        const due = new Date();
-        due.setDate(due.getDate() + 1);
         const { data: r, error: reminderError } = await c
           .from("reminders")
           .insert({
