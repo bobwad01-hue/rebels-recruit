@@ -27,19 +27,23 @@ export async function GET(request: Request) {
       admin.from("platform_roles").select("role").eq("user_id", user.id).eq("role", "super_owner").maybeSingle(),
       admin.from("user_roles").select("user_id").eq("user_id", previewAthlete).eq("role", "athlete").maybeSingle(),
     ]);
-    if (platform && athleteRole) athleteUserId = previewAthlete;
+    if (!platform || !athleteRole) return NextResponse.json({error:"Preview access unavailable."},{status:403});
+    athleteUserId = previewAthlete;
+  }
+  const selection="id,type,date,date_precision,date_year,date_month,created_at,note,initiated_by,actor_user_id,source,email_subject,email_type,email_content,gmail_message_id,gmail_thread_id,gmail_sender_email,follow_up_due_date,follow_up_completed_at,college_id,coach_id";
+  async function loadActivities(){
+    const all:any[]=[];let truncated=false;
+    for(let offset=0;offset<=5000;offset+=500){
+      const result=await admin.from("interactions").select(selection).eq("athlete_user_id",athleteUserId).order("date",{ascending:false,nullsFirst:false}).order("created_at",{ascending:false}).order("id").range(offset,offset+499);
+      if(result.error)return {data:[],error:result.error,truncated:false};
+      if(offset===5000){truncated=!!result.data?.length;break}
+      all.push(...(result.data||[]));if((result.data||[]).length<500)break;
+    }
+    return {data:all,error:null,truncated};
   }
   const [activityResult, profileResult, relationshipResult, gmailResult] = await Promise.all(
     [
-      admin
-        .from("interactions")
-        .select(
-          "id,type,date,date_precision,date_year,date_month,created_at,note,initiated_by,actor_user_id,source,email_subject,email_type,email_content,gmail_message_id,gmail_thread_id,gmail_sender_email,follow_up_due_date,follow_up_completed_at,college_id,coach_id",
-        )
-        .eq("athlete_user_id", athleteUserId)
-        .order("date", { ascending: false, nullsFirst: false })
-        .order("created_at", { ascending: false })
-        .limit(500),
+      loadActivities(),
       admin.from("profiles").select("timezone").eq("id", athleteUserId).maybeSingle(),
       admin
         .from("athlete_colleges")
@@ -82,16 +86,10 @@ export async function GET(request: Request) {
   const coachIds = [
     ...new Set(activity.map((row) => row.coach_id).filter(Boolean)),
   ] as string[];
+  async function lookup(table:string,fields:string,ids:string[]){const data:any[]=[];for(let i=0;i<ids.length;i+=200){const result=await admin.from(table).select(fields).in("id",ids.slice(i,i+200));if(result.error)return {data:[],error:result.error};data.push(...(result.data||[]))}return {data,error:null}}
   const [collegeResult, coachResult] = await Promise.all([
-    collegeIds.length
-      ? admin.from("colleges").select("id,name").in("id", collegeIds)
-      : Promise.resolve({ data: [], error: null }),
-    coachIds.length
-      ? admin
-          .from("college_coaches")
-          .select("id,first_name,last_name")
-          .in("id", coachIds)
-      : Promise.resolve({ data: [], error: null }),
+    lookup("colleges","id,name",collegeIds),
+    lookup("college_coaches","id,first_name,last_name",coachIds),
   ]);
   const relatedError = collegeResult.error || coachResult.error;
   if (relatedError) {
@@ -137,6 +135,7 @@ export async function GET(request: Request) {
         colleges: collegeMap.get(row.college_id) || null,
       })),
       timezone: profileResult.data?.timezone || null,
+      truncated: activityResult.truncated,
     },
     { headers: { "Cache-Control": "private, no-store" } },
   );
