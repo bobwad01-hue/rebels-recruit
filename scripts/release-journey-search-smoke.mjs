@@ -9,3 +9,13 @@ const filter={query:'singleton',school:'s',coach:'c',kind:'communication',type:'
 for(const p of ['app/journey/page.tsx','app/parent/journey/page.tsx']){const s=read(p);assert(s.includes('<JourneySearchControls')&&s.includes('filterJourney(normalized')&&s.includes('clearFilters'))}
 assert(read('app/api/journey/route.ts').includes('.range(offset,offset+499)'));assert(read('app/journey/page.tsx').includes('!previewReadOnly&&!(i.type'));
 console.log('Journey search, combined filters, date precision and preview checks passed.');
+
+const direct={...row,id:'direct',colleges:{id:'m',name:'Morningside University'},date:'2026-10-01',email_content:'Thank you'};
+const mention={...row,id:'mention',colleges:{id:'b',name:'Briar Cliff University'},date:'2026-11-01',email_content:'We will also visit Morningside on Thursday.'};
+assert(h.journeySearch(mention,'morningside','all'));assert(!h.journeySearch(mention,'morningside','relationships'));assert(h.journeySearch(direct,'morningside','relationships'));assert(h.journeySearch(mention,'morningside','content'));assert(!h.journeySearch(mention,'morningside','subjects'));
+assert.equal(h.journeyMatch(mention,'morningside').evidence[0].label,'Message content');assert.equal(h.journeyMatch(direct,'morningside').rank,3);
+const scoped={...filter,query:'morningside',school:'',coach:'',type:'',source:'',direction:'',scope:'all'};
+assert.equal(h.filterJourney([direct,mention],{...scoped,sort:'newest'})[0].id,'mention');assert.equal(h.filterJourney([direct,mention],{...scoped,sort:'relevance'})[0].id,'direct');assert.equal(h.filterJourney([direct,mention],{...scoped,scope:'relationships'}).length,1);
+assert(h.journeyHighlight('I met at Morningside yesterday','morningside',true).some(p=>p.match&&p.text==='Morningside'));assert(h.journeyHighlight('Coach José','jose').some(p=>p.match&&p.text==='José'));assert(h.journeyHighlight('A very long intro '.repeat(40)+'Morningside'+' More text'.repeat(40),'morningside',true).some(p=>p.match&&p.text==='Morningside'));
+for(const p of ['app/journey/page.tsx','app/parent/journey/page.tsx']){const s=read(p);assert(s.includes('scope={scope} onScope={setScope}')&&s.includes('<JourneyMatchEvidence')&&s.includes('Best matches first'))}
+console.log('Scoped Journey search, direct match relevance and highlighted evidence checks passed.');
