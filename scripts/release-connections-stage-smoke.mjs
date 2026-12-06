@@ -21,7 +21,7 @@ assert(connections.includes('aria-expanded={open}')&&connections.includes('hidde
 assert(connections.includes('Expand All')&&connections.includes('Collapse All'));
 assert(connections.includes('<TargetRanking modal fallbackColleges={rankingColleges} onRanksChange={handleRanksChange}'));
 assert(ranking.includes('dialogRef.current?.showModal()')&&ranking.includes('onDragStart=')&&ranking.includes('onDrop=')&&ranking.includes('Changes save automatically'));
-for(const path of ['components/ConnectionsBoard.tsx','components/TargetRanking.tsx','components/HomeWhereWeStand.tsx','components/HomeTopTargets.tsx','components/AdvisorTargetRankings.tsx','components/StaffConnectionsBoard.tsx','app/parent/connections/page.tsx','components/CollegesCoachesBoard.tsx','app/colleges/[id]/page.tsx','app/game-plan/page.tsx','app/organization/OrganizationCommandCenter.tsx'])assert(read(path).includes('<RecruitingStagePill'),path+' must use shared stage colors');
+for(const path of ['components/ConnectionsBoard.tsx','components/TargetRanking.tsx','components/HomeWhereWeStand.tsx','components/HomeTopTargets.tsx','components/AdvisorTargetRankings.tsx','components/StaffConnectionsBoard.tsx','components/CollegesCoachesBoard.tsx','app/colleges/[id]/page.tsx','app/game-plan/page.tsx','app/organization/OrganizationCommandCenter.tsx'])assert(read(path).includes('<RecruitingStagePill'),path+' must use shared stage colors');
 assert(read('components/RebelsRecruitUI.tsx').includes('pipelineTone(stage)'));
 assert(read('app/organization/recruiting-board/page.tsx').includes('pipelineTone(key)'));
 console.log('Connections, ranking modal and shared recruiting stage palette checks passed.');
@@ -35,3 +35,12 @@ assert(ranking.includes('Rank Your Schools')&&ranking.includes('modal||rankView'
 assert(ranking.includes('Drag your schools into your preferred order, or use the arrows.'));
 assert(connections.includes('View School<ArrowUpRight'));
 console.log('Connections final layout polish checks passed.');
+
+const parentConnections=read('app/parent/connections/page.tsx'),staffConnections=read('components/StaffConnectionsBoard.tsx');
+assert(parentConnections.includes('<ConnectionsBoard')&&parentConnections.includes('readOnly allowHistory={false}'));
+assert(staffConnections.includes('<ConnectionsBoard')&&staffConnections.includes('readOnly embedded')&&staffConnections.includes('connectionCardClass'));
+assert(connections.includes('if(readOnly)return;const previous')&&connections.includes('if(readOnly||!pending)return;')&&connections.includes('if(readOnly||busy)return;')&&connections.includes('if(readOnly||!lastConnected||busy)return;'));
+assert(connections.includes('{!readOnly&&<div className={mode')&&connections.includes('{readOnly||row.archived_at||guided?<RecruitingStagePill'));
+assert(connections.includes('{!readOnly&&<details')&&connections.includes('{!readOnly&&schoolId&&<ConnectionsReviewAction'));
+assert(parentConnections.includes("parentCan(ctx,'view_connections')")&&staffConnections.includes("This athlete is not available in your current Advisor or Admin view."));
+console.log('Shared Connections board, read-only controls, scoped staff selection and aggregate card styling checks passed.');
