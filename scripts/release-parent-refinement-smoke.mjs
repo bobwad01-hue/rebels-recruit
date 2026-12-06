@@ -47,3 +47,5 @@ console.log('Parent offer destinations, scoped read-only projection, shared comp
 
 assert.doesNotMatch(read('app/parent/events/page.tsx'),/Why events matter:/,'Parent Events should not repeat instructional banners');
 assert.match(read('app/parent/events/page.tsx'),/An RSVP is not proof of attendance/,'Retain the attendance data limitation');
+
+const parentDiscoverCopy=read('app/parent/discover/page.tsx');assert(!parentDiscoverCopy.includes('<b>Keep in mind:</b>')&&!parentDiscoverCopy.includes('Same full school directory tools available to the athlete.')&&parentDiscoverCopy.includes('School matches reflect preferences, not coach interest.')&&parentDiscoverCopy.includes('<ContextInfo label="How school recommendations work">')&&parentDiscoverCopy.includes('Major matches use IPEDS program data. Unverified schools are listed separately.'));console.log('Parent Find Schools concise copy and visible data caveats checks passed.');
