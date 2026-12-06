@@ -27,3 +27,5 @@ assert(migration.includes("security invoker")&&migration.includes("revoke execut
 assert(page.includes("activeSupport?.can_delete&&!parentPreview")&&page.includes("window.confirm('Delete this RLTNL Support conversation"));
 assert(support.includes("method:'DELETE'")&&support.includes("old.filter(t=>t.id!==id)"));
 console.log('Support conversation deletion, inbox scoping and reply reopening checks passed.');
+
+assert(page.includes('title="Messages"')&&!page.includes('Family Message Center')&&!page.includes('Conversations and support messages')&&!page.includes('Select a message from your inbox, or start a new conversation.'));assert(page.includes('Private conversations with your athlete.')&&page.includes('No conversations yet.')&&page.includes('Choose your athlete.'));assert(page.includes('This conversation will include all')&&page.includes('Preview mode is read-only.')&&page.includes('You’re offline. Your draft will stay on this device.'));console.log('Shared Messages copy and retained recipient, offline and preview warnings checks passed.');
