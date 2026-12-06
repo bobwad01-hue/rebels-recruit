@@ -1,13 +1,14 @@
+import {localCalendarDay} from '@/lib/recruiting-planning';
 export type WorkflowRole='athlete'|'parent'|'staff';
 export type EventWorkflowStep={id:string;title:string;detail:string;why?:string;status:'done'|'now'|'upcoming';href?:string;action?:string};
 
 const dayMs=86400000;
 const dateOnly=(value?:string|null)=>value?new Date(`${String(value).slice(0,10)}T12:00:00`):null;
-export const daysUntilEvent=(date?:string|null)=>{const d=dateOnly(date);if(!d)return null;const today=new Date();today.setHours(12,0,0,0);return Math.ceil((d.getTime()-today.getTime())/dayMs)};
+export const daysUntilEvent=(date?:string|null,timezone?:string)=>{if(!date)return null;const d=Date.parse(String(date).slice(0,10)+'T12:00:00Z'),today=Date.parse(localCalendarDay(timezone)+'T12:00:00Z');return Number.isFinite(d)?Math.round((d-today)/dayMs):null};
 export const recruitingEvent=(event:any)=>/camp|visit|showcase|prospect|recruit/i.test(`${event?.type||''} ${event?.name||''}`);
 
-export function eventWorkflow({event,role='athlete',emailReminder,debrief,athleteId,preparation,followupReminder,trackedCoachCount,contactedCoachCount,relationshipInteractionCount=0}:{event:any;role?:WorkflowRole;emailReminder?:any;debrief?:any;athleteId?:string;preparation?:any;followupReminder?:any;trackedCoachCount?:number;contactedCoachCount?:number;relationshipInteractionCount?:number}){
- const days=daysUntilEvent(event?.date),past=days!==null&&days<0,today=days===0;
+export function eventWorkflow({event,role='athlete',emailReminder,debrief,athleteId,preparation,followupReminder,trackedCoachCount,contactedCoachCount,relationshipInteractionCount=0,timezone}:{event:any;role?:WorkflowRole;emailReminder?:any;debrief?:any;athleteId?:string;preparation?:any;followupReminder?:any;trackedCoachCount?:number;contactedCoachCount?:number;relationshipInteractionCount?:number;timezone?:string}){
+ const days=daysUntilEvent(event?.date,timezone),past=days!==null&&days<0,today=days===0;
  const contextual=(athletePath:string,parentPath:string,staffPath:string)=>role==='parent'?parentPath:role==='staff'?staffPath:athletePath;
  const prepHref=contextual(`/events/${event.id}/prep`,'/parent/events',athleteId?`/players/${athleteId}`:'/events');
  const relationshipHref=event?.college_id?contextual(`/colleges/${event.college_id}`,`/colleges/${event.college_id}${athleteId?`?athlete=${athleteId}`:''}`,athleteId?`/colleges/${event.college_id}?athlete=${athleteId}`:`/colleges/${event.college_id}`):contextual('/connections','/parent/connections',athleteId?`/players/${athleteId}`:'/advisors/connections');

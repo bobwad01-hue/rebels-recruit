@@ -13,6 +13,7 @@ import AppShell from "@/components/AppShell";
 import PageHeader from "@/components/PageHeader";
 import CoachActionBar from "@/components/CoachActionBar";
 import EventWorkflowPanel from "@/components/EventWorkflowPanel";
+import {localCalendarDay,addCalendarDays} from "@/lib/recruiting-planning";
 import { createClient } from "@/lib/supabase-browser";
 
 const one = (v: any) => (Array.isArray(v) ? v[0] : v);
@@ -28,6 +29,7 @@ export default function EventPrep() {
   const { id } = useParams<{ id: string }>(),
     c = createClient();
   // Deployment sync marker: event prep relationship/outreach fix.
+  const [timezone,setTimezone]=useState("America/Chicago");
   const [event, setEvent] = useState<any>(null),
     [history, setHistory] = useState<any[]>([]),
     [relationshipInteractionCount,setRelationshipInteractionCount]=useState(0),
@@ -102,6 +104,7 @@ export default function EventPrep() {
         setLoading(false);
         return;
       }
+      const {data:profile}=await c.from("profiles").select("timezone").eq("id",user.id).maybeSingle();setTimezone(profile?.timezone||"America/Chicago");
       setEvent(e);
       if (e?.college_id) {
         const [historyResult, interactionCountResult, coachResult, directoryResult] = await Promise.all([
@@ -243,7 +246,7 @@ export default function EventPrep() {
     setSaved(false);
     setSaveMessage("");
     const now = new Date(),
-      today = now.toISOString().slice(0, 10);
+      today = localCalendarDay(timezone,now);
     const { data: d, error } = await c
       .from("event_debriefs")
       .upsert(
@@ -278,8 +281,8 @@ export default function EventPrep() {
         initiated_by: "Athlete",
         date: today,
         date_precision: "exact",
-        date_year: now.getFullYear(),
-        date_month: now.getMonth() + 1,
+        date_year: Number(today.slice(0,4)),
+        date_month: Number(today.slice(5,7)),
         note: `${event.name}: ${form.what_happened}${form.coaches_spoken_to ? ` Coaches spoken with: ${form.coaches_spoken_to}.` : ""}${form.follow_up_notes ? ` Follow-up: ${form.follow_up_notes}` : ""}`,
       });
       if (interactionResult.error) {
@@ -293,7 +296,7 @@ export default function EventPrep() {
     if (form.follow_up_needed) {
       const existing = eventReminders.find(
         (r: any) =>
-          r.reminder_kind === "event_followup" && r.status !== "completed",
+          r.reminder_kind === "event_followup",
       );
       if (!existing) {
         const due = new Date();
@@ -306,7 +309,7 @@ export default function EventPrep() {
             event_id: id,
             college_id: event?.college_id || null,
             title: `Follow up after ${event?.name || "recruiting event"}`,
-            due_date: due.toISOString().slice(0, 10),
+            due_date: addCalendarDays(today,1),
             status: "open",
             reminder_kind: "event_followup",
           })
@@ -376,7 +379,7 @@ export default function EventPrep() {
       </AppShell>
     );
   const school = one(event.colleges),
-    today = new Date().toISOString().slice(0, 10),
+    today = localCalendarDay(timezone),
     past = event.date < today,
     eventDayOrLater = event.date <= today,
     emailReminder = eventReminders.find(
@@ -432,6 +435,7 @@ export default function EventPrep() {
           debrief={debrief}
           preparation={prep}
           followupReminder={followupReminder}
+          timezone={timezone}
           trackedCoachCount={coaches.length}
           contactedCoachCount={contactedCoachCount}
           relationshipInteractionCount={relationshipInteractionCount}
