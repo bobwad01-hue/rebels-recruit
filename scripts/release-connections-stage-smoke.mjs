@@ -25,3 +25,13 @@ for(const path of ['components/ConnectionsBoard.tsx','components/TargetRanking.t
 assert(read('components/RebelsRecruitUI.tsx').includes('pipelineTone(stage)'));
 assert(read('app/organization/recruiting-board/page.tsx').includes('pipelineTone(key)'));
 console.log('Connections, ranking modal and shared recruiting stage palette checks passed.');
+
+assert(connections.includes('View Coaches (')&&connections.includes('Hide Coaches'));
+assert(connections.includes('Recruiting stage for ')&&connections.includes('row.archived_at||guided?<RecruitingStagePill'));
+assert(!connections.includes('>Update Progress</span>'));
+assert(connections.includes('aria-label="Division filters"')&&connections.includes('aria-label="Recruiting stage filters"')&&connections.includes('rr-stage-filter'));
+assert.match(connections,/<h2 className="text-xl font-black">[^\n]+<TargetRanking modal[^\n]+<span className="whitespace-nowrap">Sort by<\/span>[^\n]+My Ranking/);
+assert(ranking.includes('Rank Your Schools')&&ranking.includes('modal||rankView')&&ranking.includes('!modal&&ordered.length>3'));
+assert(ranking.includes('Drag your schools into your preferred order, or use the arrows.'));
+assert(connections.includes('View School<ArrowUpRight'));
+console.log('Connections final layout polish checks passed.');

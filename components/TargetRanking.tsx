@@ -120,7 +120,7 @@ export default function TargetRanking({
       [...rows].sort((a, b) => a.rank - b.rank || a.name.localeCompare(b.name)),
     [rows],
   );
-  const visibleRows = rankView==='all' ? ordered : ordered.slice(0,rankView==='top5'?5:3);
+  const visibleRows = modal||rankView==='all' ? ordered : ordered.slice(0,rankView==='top5'?5:3);
   async function save(next: TargetRow[]) {
     const previous=ordered;
     const updated=next.map((r,i)=>({...r,rank:i+1}));
@@ -218,20 +218,16 @@ export default function TargetRanking({
             </button>
           </div>
         )}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-2">
-          <div>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
             <h2 id={dialogTitle} className="font-black text-base flex items-center gap-2">
               <Target size={17} />
-              Target Rankings
+              {modal?"Rank Your Schools":"Target Rankings"}
             </h2>
-            <p className="muted text-xs mt-0.5">
-              Drag to rank the schools you want most. Your #1 target stays #1
-              even when you filter the page.
-            </p>
+            <p className="muted text-xs mt-1">{modal?"Drag your schools into your preferred order, or use the arrows.":"Drag to rank the schools you want most. Your #1 target stays #1 even when you filter the page."}</p>
+            <p role="status" className="mt-1 text-xs font-semibold text-slate-600">{busy ? "Saving..." : msg || "Changes save automatically."}</p>
           </div>
-          <div className="text-xs font-semibold text-slate-600">
-            {busy ? "Saving..." : msg || "Changes save automatically"}
-          </div>
+          {modal&&<button type="button" aria-label="Close rankings" disabled={busy} className="btn shrink-0 !p-2" onClick={()=>dialogRef.current?.close()}><X size={16}/></button>}
         </div>
         <div className="mt-2.5 space-y-1">
           {visibleRows.map((r) => {
@@ -270,7 +266,7 @@ export default function TargetRanking({
                 </div>
                 <div className="flex gap-1">
                   <button
-                    aria-label="Move up"
+                    aria-label={`Move ${r.name} up`}
                     disabled={busy || i === 0}
                     onClick={() => move(r.relationshipId, -1)}
                     className="h-8 w-8 rounded-lg border flex items-center justify-center disabled:opacity-30"
@@ -278,7 +274,7 @@ export default function TargetRanking({
                     <ChevronUp size={16} />
                   </button>
                   <button
-                    aria-label="Move down"
+                    aria-label={`Move ${r.name} down`}
                     disabled={busy || i === ordered.length - 1}
                     onClick={() => move(r.relationshipId, 1)}
                     className="h-8 w-8 rounded-lg border flex items-center justify-center disabled:opacity-30"
@@ -295,7 +291,7 @@ export default function TargetRanking({
             </div>
           )}
         </div>
-        {ordered.length>3&&(
+        {!modal&&ordered.length>3&&(
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5">
             <span className="text-xs font-medium text-slate-500">Showing {visibleRows.length} of {ordered.length} ranked schools</span>
             <div className="flex flex-wrap items-center gap-2">
@@ -322,6 +318,6 @@ export default function TargetRanking({
         )}
       </section>
   );
-  if(modal)return <><button id="rankings" type="button" className="btn" aria-haspopup="dialog" onClick={openRankings}><Target size={16}/>Manage Rankings</button><dialog ref={dialogRef} aria-labelledby={dialogTitle} className="m-auto max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-2xl overflow-y-auto rounded-2xl border bg-white p-0 shadow-xl backdrop:bg-slate-950/55" onClick={e=>{if(e.target===e.currentTarget&&!busy)dialogRef.current?.close()}} onCancel={e=>{if(busy)e.preventDefault()}}><div className="flex justify-end px-4 pt-3"><button type="button" aria-label="Close rankings" disabled={busy} className="btn !p-2" onClick={()=>dialogRef.current?.close()}><X size={16}/></button></div>{content}</dialog></>;
+  if(modal)return <><button id="rankings" type="button" className="btn" aria-haspopup="dialog" onClick={openRankings}><Target size={16}/>Rank Your Schools</button><dialog ref={dialogRef} aria-labelledby={dialogTitle} className="m-auto max-h-[85dvh] w-[calc(100%_-_2rem)] max-w-2xl overflow-y-auto rounded-2xl border bg-white p-0 shadow-xl backdrop:bg-slate-950/55" onClick={e=>{if(e.target===e.currentTarget&&!busy)dialogRef.current?.close()}} onCancel={e=>{if(busy)e.preventDefault()}}>{content}</dialog></>;
   return content;
 }

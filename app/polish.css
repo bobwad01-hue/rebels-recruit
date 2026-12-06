@@ -55,3 +55,12 @@ body:has(a[href="/events"][aria-current="page"]) main,body:has(a[href="/game-pla
 .rr-stage-select{background:var(--stage-bg)!important;color:var(--stage-fg)!important;border-color:var(--stage-border)!important}
 .rr-stage-select option{background:white;color:#0f172a}
 .rr-stage-column{border-top-color:var(--stage-border)!important}
+
+/* Connections: shared stage colors, explicit filter selection and stable progress control. */
+.rr-stage-filter{cursor:pointer;min-height:30px}
+.rr-stage-filter:hover{filter:brightness(.96)}
+.rr-stage-filter[aria-pressed="true"]{outline:2px solid var(--stage-fg);outline-offset:1px}
+.rr-stage-filter:focus-visible{outline:2px solid #b91c1c;outline-offset:2px}
+.input.rr-connection-stage-select{width:136px;min-height:36px;height:36px;border-radius:8px;padding:5px 30px 5px 10px;font-size:12px;font-weight:700;appearance:none}
+.rr-connection-stage-chevron{color:var(--stage-fg)}
+@media(max-width:640px){.input.rr-connection-stage-select,.rr-stage-filter{min-height:44px}}
