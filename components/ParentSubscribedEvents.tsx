@@ -4,6 +4,10 @@ import {useEffect,useMemo,useState} from 'react';
 import {CalendarDays,ExternalLink,Search,Users} from 'lucide-react';
 import {localCalendarDay} from '@/lib/recruiting-planning';
 import CalendarAttendanceModal from '@/components/CalendarAttendanceModal';
+import {EventIdentity,EVENT_CARD_CLASS} from '@/components/EventCardUI';
+import EventFilters,{EMPTY_EVENT_FILTERS} from '@/components/EventFilters';
+import {eventCategory,eventDivision,matchesEventFilters,matchEventSchool} from '@/lib/event-workspace';
+import {createClient} from '@/lib/supabase-browser';
 
 type EventRow={
  id:string;name:string;date:string;location?:string|null;description?:string|null;
@@ -18,11 +22,13 @@ function calendarLink(event:EventRow){
  const params=new URLSearchParams({action:'TEMPLATE',text:event.name,dates:`${date}/${next.toISOString().slice(0,10).replace(/-/g,'')}`,location:event.location||'',details:event.registration_url||''});
  return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
-export default function ParentSubscribedEvents({athleteId,preview,timezone='America/Chicago'}:{athleteId:string;preview:boolean;timezone?:string}){
+export default function ParentSubscribedEvents({athleteId,preview,timezone='America/Chicago',statuses={}}:{athleteId:string;preview:boolean;timezone?:string;statuses?:Record<string,string>}){
  const [events,setEvents]=useState<EventRow[]>([]);
  const [loading,setLoading]=useState(true);
  const [error,setError]=useState('');
- const [query,setQuery]=useState('');
+ const [filters,setFilters]=useState(EMPTY_EVENT_FILTERS);
+ const [schools,setSchools]=useState<any[]>([]);
+ useEffect(()=>{let active=true;void(async()=>{const c=createClient(),rows:any[]=[];for(let offset=0;offset<5000;offset+=1000){const r=await c.from('colleges').select('id,name,division,logo_url,website').order('id').range(offset,offset+999);if(r.error)break;rows.push(...(r.data||[]));if((r.data||[]).length<1000)break}if(active)setSchools(rows)})();return()=>{active=false}},[]);
  const [visibleCount,setVisibleCount]=useState(5);
  const [attendance,setAttendance]=useState<Record<string,Attendance>>({});
  const [selected,setSelected]=useState<EventRow|null>(null);
@@ -44,9 +50,9 @@ export default function ParentSubscribedEvents({athleteId,preview,timezone='Amer
   return()=>{alive=false};
  },[params]);
  const upcoming=useMemo(()=>{
-  const today=localCalendarDay(timezone),needle=query.trim().toLowerCase();
-  return events.filter(e=>e.date>=today&&(!needle||[e.name,e.location,e.calendarName,e.description].some(v=>String(v||'').toLowerCase().includes(needle)))).sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name));
- },[events,query,timezone]);
+  const today=localCalendarDay(timezone);
+  return events.map(e=>({...e,_college:matchEventSchool(e,schools),type:'College Camp'})).filter(e=>e.date>=today&&matchesEventFilters(e,filters,today)).sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name));
+ },[events,filters,timezone,schools]);
  const visible=useMemo(()=>upcoming.slice(0,visibleCount),[upcoming,visibleCount]);
  useEffect(()=>{
   if(!visible.length)return;
@@ -80,22 +86,19 @@ export default function ParentSubscribedEvents({athleteId,preview,timezone='Amer
   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
    <h2 className="flex items-center gap-2 text-lg font-black text-slate-900"><CalendarDays size={19}/>Upcoming Recruiting Events <span className="rounded-full bg-slate-200 px-2.5 py-1 text-xs font-bold text-slate-700">{loading?'…':upcoming.length}</span></h2>
   </div>
-  <p className="mb-4 text-sm text-slate-600">Camps and recruiting opportunities shared by your athlete's organization and team. Attendance is managed by the athlete.</p>
-  <div className="mb-4 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
-   <Search size={17} className="shrink-0 text-slate-400"/>
-   <input aria-label="Search recruiting events" value={query} onChange={e=>{setQuery(e.target.value);setVisibleCount(5)}} placeholder="Search events, schools, locations…" className="w-full min-w-0 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400"/>
-  </div>
+  <p className="mb-4 text-sm text-slate-600">Events shared by your athlete's organization and team.</p>
+  <div className="card p-4 mb-5"><EventFilters values={filters} onChange={(key,value)=>{setFilters(v=>({...v,[key]:value}));setVisibleCount(5)}} onClear={()=>{setFilters(EMPTY_EVENT_FILTERS);setVisibleCount(5)}}/></div>
   {error&&<div role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{error}</div>}
   {loading?<div className="rounded-xl border bg-white p-6 text-center text-sm text-slate-500">Loading shared recruiting events…</div>:
    visible.length?<div className="space-y-3">{visible.map(event=>{
     const count=attendance[event.id]?.going.length;
-    return <article key={event.id} className="rounded-xl border border-slate-200 bg-white px-4 py-4 sm:px-5">
+    return <article key={event.id} className={EVENT_CARD_CLASS}>
      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-      <div className="min-w-0">
+      <div className="min-w-0 flex-1"><EventIdentity date={event.date} school={event._college}>
        <button type="button" onClick={()=>void openEvent(event)} className="block text-left text-sm font-black leading-5 text-slate-900 hover:text-red-700 hover:underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600">{event.name}</button>
-       <p className="mt-1 text-xs leading-5 text-slate-600">{fmt(event.date)}{event.location?' · '+event.location:''}</p>
+       <p className="mt-1 text-xs leading-5 text-slate-600">{fmt(event.date)}{event.location?' · '+event.location:''}</p><div className="mt-2 flex flex-wrap gap-1.5"><span className="pill">{eventCategory(event)==='Other'?event.type:eventCategory(event)}</span>{eventDivision(event)&&<span className="pill">{eventDivision(event)}</span>}{statuses[event.id]==='going'&&<span className="pill bg-green-50 text-green-700">Going</span>}{statuses[event.id]==='not_going'&&<span className="pill bg-red-50 text-red-700">Not Going</span>}</div>
        <p className="mt-0.5 text-xs text-slate-500">From {event.calendarName||'Shared Calendar'} · {event.allTeams?'All organization teams':event.teamNames?.join(', ')||'Team event'}</p>
-       <button type="button" onClick={()=>void openEvent(event)} className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-red-700 hover:underline"><Users size={13}/>{count===undefined?'View Team Attendance':`${count} ${count===1?'Player':'Players'} Attending`} · See Teams</button>
+       <button type="button" onClick={()=>void openEvent(event)} className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-red-700 hover:underline"><Users size={13}/>{count===undefined?'View Team Attendance':`${count} ${count===1?'Player':'Players'} Going`} · See Teams</button></EventIdentity>
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
        <button type="button" onClick={()=>void openEvent(event)} className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">View Details <ExternalLink size={13}/></button>
@@ -105,7 +108,7 @@ export default function ParentSubscribedEvents({athleteId,preview,timezone='Amer
     </article>;
    })}
    {upcoming.length>visibleCount&&<div className="flex justify-center pt-2"><button type="button" onClick={()=>setVisibleCount(v=>v+5)} className="rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-800 hover:bg-slate-50">Load More ({upcoming.length-visibleCount} More)</button></div>}
-   </div>:!error&&<div className="rounded-xl border border-dashed border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-600">{query?'No shared events match your search.':'No upcoming shared recruiting events are available for this athlete.'}</div>}
+   </div>:!error&&<div className="rounded-xl border border-dashed border-slate-200 bg-white px-5 py-8 text-center text-sm text-slate-600">{filters.search||filters.date!=='all'||filters.division!=='all'||filters.type!=='All Event Types'?'No shared events match your filters.':'No upcoming shared recruiting events are available for this athlete.'}</div>}
   {selected&&<CalendarAttendanceModal event={{...selected,going:attendance[selected.id]?.going||[],teams:attendance[selected.id]?.teams||[]}} onClose={()=>{setSelected(null);setSelectedLoading(false)}}/>}
   {selected&&selectedLoading&&<span className="sr-only" role="status">Loading event attendance…</span>}
  </section>;
