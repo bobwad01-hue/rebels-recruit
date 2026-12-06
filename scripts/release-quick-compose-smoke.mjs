@@ -10,6 +10,8 @@ const subjectFormat=read('lib/recruiting-email-format.ts');
 const preferencesApi=read('app/api/profile/email-signature/route.ts');
 const quick=read('components/RecruitingQuickComposer.tsx'),editor=read('components/RichEmailEditor.tsx'),coach=read('components/CoachActionBar.tsx'),manual=read('app/api/google/gmail/manual-send/route.ts'),home=read('app/dashboard/page.tsx'),page=read('app/compose-email/page.tsx');
 assert(quick.includes('<RichEmailEditor compact'));
+assert(quick.includes('colleges!college_coaches_college_id_fkey(name)'),'Recipient search must use the current college FK, not the previous college relationship');
+assert(quick.includes('if(schools.error||coaches.error)')&&quick.includes('!searching&&!searchError&&!schoolResults.length'),'Failed recipient search must not appear as No matches');
 const presentation=read('components/EmailComposerPresentation.tsx');
 assert(quick.includes('<EmailPreview')&&coach.includes('<EmailPreview'),'Preview must exist in both composers');
 assert(presentation.includes('renderEmailHtml(body,bodyHtml)')&&presentation.includes('sandbox=""'),'Preview must use Gmail renderer in sandbox');

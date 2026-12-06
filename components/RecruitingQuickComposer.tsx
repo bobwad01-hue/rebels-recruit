@@ -44,6 +44,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
  const [ccCoachIds,setCcCoachIds]=useState<string[]>([]);
  const [ccLoading,setCcLoading]=useState(false);
  const [searching,setSearching]=useState(false);
+ const [searchError,setSearchError]=useState('');
  const [emailAddress,setEmailAddress]=useState('');
  const [recipientName,setRecipientName]=useState('');
  const [templates,setTemplates]=useState<EmailStarter[]>(()=>mergeEmailStarters([]));
@@ -161,13 +162,14 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
  },[draftReady,userId,choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds]);
 
  useEffect(()=>{
-  if(choice||!showResults||safeSearch(query).length<2){setSchoolResults([]);setCoachResults([]);setSearching(false);return}
+  if(choice||!showResults||safeSearch(query).length<2){setSchoolResults([]);setCoachResults([]);setSearching(false);setSearchError('');return}
   let active=true;
+  setSearching(true);setSearchError('');setSchoolResults([]);setCoachResults([]);
   const timer=window.setTimeout(async()=>{
-   setSearching(true);
+   try{
    const c=createClient(),term=safeSearch(query);
    const tokens=term.split(/\s+/).filter(Boolean);
-   const coachQuery=c.from('college_coaches').select('id,first_name,last_name,email,college_id,contact_verification_needed,lifecycle_status,colleges(name)');
+   const coachQuery=c.from('college_coaches').select('id,first_name,last_name,email,college_id,contact_verification_needed,lifecycle_status,colleges!college_coaches_college_id_fkey(name)');
    const coachSearch=tokens.length>1
     ? coachQuery.ilike('first_name','%'+tokens[0]+'%').ilike('last_name','%'+tokens.slice(1).join(' ')+'%').limit(12)
     : coachQuery.or('first_name.ilike.%'+term+'%,last_name.ilike.%'+term+'%,email.ilike.%'+term+'%').limit(12);
@@ -178,7 +180,12 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
    if(!active)return;
    setSchoolResults((schools.data||[]) as School[]);
    setCoachResults((coaches.data||[]).map((co:any)=>({...co,colleges:Array.isArray(co.colleges)?co.colleges[0]:co.colleges})) as Coach[]);
-   setSearching(false);
+   if(schools.error||coaches.error){
+    console.error('[compose-email] Recipient search failed',{schoolCode:schools.error?.code,coachCode:coaches.error?.code});
+    setSearchError(coaches.error&&schools.error?'Recipient search is temporarily unavailable. Try searching again or enter an email address.':coaches.error?'Coach search is temporarily unavailable. Try searching again or enter an email address.':'School search is temporarily unavailable. Try searching again.');
+   }
+   }catch{if(active)setSearchError('Recipient search is temporarily unavailable. Try searching again or enter an email address.');}
+   finally{if(active)setSearching(false)}
   },250);
   return()=>{active=false;window.clearTimeout(timer)};
  },[query,choice,showResults]);
@@ -365,7 +372,8 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
        <span className="text-xs text-slate-500">School · {[sc.city,sc.state].filter(Boolean).join(', ')}</span>
       </button>)}
       {searching&&<p className="p-3 text-xs text-slate-500">Searching directory…</p>}
-      {!searching&&!schoolResults.length&&!coachResults.length&&!validEmail(query)&&<p className="p-3 text-xs text-slate-500">No matches. You can enter a complete email address directly.</p>}
+      {!searching&&searchError&&<p role="alert" className="p-3 text-xs font-medium text-amber-800">{searchError}</p>}
+       {!searching&&!searchError&&!schoolResults.length&&!coachResults.length&&!validEmail(query)&&<p className="p-3 text-xs text-slate-500">No matches. You can enter a complete email address directly.</p>}
      </div>}
     {choice?.kind==='school'&&!manualOnly&&
      <div className="mt-3 rounded-xl border bg-slate-50 p-3">
