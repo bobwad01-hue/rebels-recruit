@@ -1,7 +1,7 @@
 'use client';
-import {useEffect,useRef,type ReactNode} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
-import {Eye,FilePlus,Paperclip,X} from 'lucide-react';
+import {CheckCircle2,ChevronRight,Eye,FilePlus,Paperclip,Trash2,X} from 'lucide-react';
 import {renderEmailHtml} from '@/lib/email-html';
 import type {EmailAttachment} from '@/components/RichEmailEditor';
 
@@ -36,8 +36,21 @@ export function SaveTemplateDialog({name,onName,onSave,notice,busy,onClose}:{nam
  return <ComposerDialog title="Save as Template" onClose={onClose}><p className="text-sm text-slate-600">Save this subject and message for reuse. Your templates are private and sync across devices.</p><label className="mt-4 block text-sm font-bold">Template name<input className="input mt-1 w-full" value={name} maxLength={80} onChange={e=>onName(e.target.value)} placeholder="e.g. Tournament introduction" disabled={busy}/></label>{notice&&<p role="status" className="mt-3 text-sm text-slate-700">{notice}</p>}<div className="mt-4 flex justify-end gap-2"><button type="button" className="btn" onClick={onClose}>Close</button><button type="button" className="btn btn-red" disabled={busy||!name.trim()} onClick={onSave}><FilePlus size={16}/>Save Template</button></div></ComposerDialog>;
 }
 export function SignatureSummary({signature,embedded,children}:{signature:string;embedded:boolean;children:ReactNode}){
- return <div className="mt-2 rounded-xl border bg-slate-50 px-3 py-2" aria-label="Email signature preview"><details className="group"><summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 text-sm font-bold [&::-webkit-details-marker]:hidden"><span>My Email Signature <span className="text-slate-500 group-open:hidden">▾</span></span><span className="text-xs font-medium text-slate-600">{embedded?'Already included in your message':signature?'Automatically included when sent':'No automatic signature'}</span></summary>{embedded?<p className="mt-2 text-xs text-slate-600">This draft already contains a signature. No second copy will be added.</p>:signature?<pre className="mt-2 whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-slate-700">{signature}</pre>:<p className="mt-2 text-xs text-slate-600">No signature will be appended.</p>}</details>{children}</div>;
+ const [expanded,setExpanded]=useState(false);
+ return <div className="mt-2 rounded-xl border bg-slate-50 px-3 py-2" aria-label="Email signature preview">
+  <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+   <button type="button" aria-expanded={expanded} onClick={()=>setExpanded(v=>!v)} className="flex items-center gap-1 text-sm font-bold"><ChevronRight size={16} className={expanded?'rotate-90':''}/>My Email Signature</button>
+   <span className={'ml-auto flex items-center gap-1 text-xs font-medium '+(signature||embedded?'text-emerald-700':'text-slate-500')}>{(signature||embedded)&&<CheckCircle2 size={14}/>} {embedded?'Already included in your message':signature?'Automatically included when sent':'No automatic signature'}</span>
+   {children}
+  </div>
+  {expanded&&(embedded?<p className="mt-2 text-xs text-slate-600">This draft already contains a signature. No second copy will be added.</p>:signature?<pre className="mt-2 whitespace-pre-wrap break-words font-sans text-sm leading-relaxed text-slate-700">{signature}</pre>:<p className="mt-2 text-xs text-slate-600">No signature will be appended.</p>)}
+ </div>;
 }
 export function PreviewButton({onClick,disabled}:{onClick:()=>void;disabled?:boolean}){return <button type="button" className="btn" onClick={onClick} disabled={disabled}><Eye size={16}/>Preview Email</button>}
 
-export function AttachmentButton({inputId,disabled}:{inputId:string;disabled?:boolean}){return <button type="button" className="btn" disabled={disabled} onClick={()=>document.getElementById(inputId)?.click()}><Paperclip size={16}/>Attach</button>}
+export function AttachmentButton({inputId,disabled}:{inputId:string;disabled?:boolean}){return <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40" disabled={disabled} onClick={()=>document.getElementById(inputId)?.click()}><Paperclip size={16}/>Attach</button>}
+
+export function TemplateSaveButton({onClick,disabled}:{onClick:()=>void;disabled?:boolean}){return <button type="button" className="inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-40" disabled={disabled} onClick={onClick}><FilePlus size={16}/>Save as Template</button>}
+export function DiscardButton({onClick,disabled}:{onClick:()=>void;disabled?:boolean}){return <button type="button" aria-label="Discard draft" title="Discard draft" className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-700 disabled:opacity-40" disabled={disabled} onClick={onClick}><Trash2 size={19}/></button>}
+export function StartingPoint({active,onSelect,disabled,allowSaved=true}:{active:'custom'|'rltnl'|'saved';onSelect:(mode:'custom'|'rltnl'|'saved')=>void;disabled?:boolean;allowSaved?:boolean}){return <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-bold">Starting point</span><div role="group" aria-label="Email writing approach" className="inline-flex max-w-full flex-wrap gap-0.5 rounded-xl border border-slate-200 bg-slate-100 p-1">{([{id:'custom',label:'Write My Own'},{id:'rltnl',label:'RLTNL Templates'},...(allowSaved?[{id:'saved',label:'My Templates'}]:[])] as {id:'custom'|'rltnl'|'saved';label:string}[]).map(item=><button type="button" key={item.id} aria-pressed={active===item.id} disabled={disabled} onClick={()=>onSelect(item.id)} className={'min-h-9 rounded-lg border px-3 py-1.5 text-xs font-bold transition disabled:opacity-40 '+(active===item.id?'border-red-300 bg-red-50 text-red-800 shadow-sm':'border-transparent text-slate-600 hover:bg-white')}>{item.label}</button>)}</div></div>}
+export function DraftStatus({status}:{status:''|'saving'|'saved'|'restored'|'failed'}){if(!status)return null;return <span role="status" className={'inline-flex items-center gap-1 text-xs font-medium '+(status==='failed'?'text-amber-800':status==='saving'?'text-slate-500':'text-emerald-700')}>{(status==='saved'||status==='restored')&&<CheckCircle2 size={14}/>} {status==='saving'?'Saving draft…':status==='saved'?'Draft saved':status==='restored'?'Draft restored':'Draft not saved'}</span>}

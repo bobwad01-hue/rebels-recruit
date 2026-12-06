@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useId,useMemo,useState} from 'react';
+import {useEffect,useId,useMemo,useRef,useState} from 'react';
 import Link from 'next/link';
 import {CheckCircle2,ChevronDown,Mail,Search,Send,Sparkles,X} from 'lucide-react';
 import {createClient} from '@/lib/supabase-browser';
@@ -8,7 +8,7 @@ import {buildRecruitingEmailSubject,hasUnresolvedRecruitingSubjectFields} from '
 import RichEmailEditor,{type EmailAttachment} from '@/components/RichEmailEditor';
 import EmailSignatureSettings from '@/components/EmailSignatureSettings';
 import EmailSubjectSettings from '@/components/EmailSubjectSettings';
-import {AttachmentButton,EmailPreview,PreviewButton,SaveTemplateDialog,SignatureSummary} from '@/components/EmailComposerPresentation';
+import {AttachmentButton,DiscardButton,DraftStatus,EmailPreview,PreviewButton,SaveTemplateDialog,SignatureSummary,StartingPoint,TemplateSaveButton} from '@/components/EmailComposerPresentation';
 import {resolveEmailPersonalization} from '@/lib/email-personalization';
 import {buildRecruitingEmailSignature,hasEmbeddedRecruitingSignature,withRecruitingEmailSignature} from '@/lib/recruiting-email-signature';
 
@@ -53,7 +53,8 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
  const [templateNotice,setTemplateNotice]=useState('');
  const [templateBusy,setTemplateBusy]=useState(false);
  const [previewOpen,setPreviewOpen]=useState(false),[saveTemplateOpen,setSaveTemplateOpen]=useState(false),[savedTemplatesOpen,setSavedTemplatesOpen]=useState(false);
- const [draftSaved,setDraftSaved]=useState(false);
+ const [draftStatus,setDraftStatus]=useState<''|'saving'|'saved'|'restored'|'failed'>('');
+ const restoredDraft=useRef(false);
  const [opening,setOpening]=useState(0);
  const [profile,setProfile]=useState<any>(null);
  const [subject,setSubject]=useState('');
@@ -123,6 +124,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
     if(saved){
      const d=JSON.parse(saved);
      restoreBlankCustom=String(d.templateId||'custom')==='custom'&&!String(d.subject||'').trim()&&!String(d.body||'').trim()&&!String(d.bodyHtml||'').trim();
+     restoredDraft.current=Boolean(String(d.subject||'').trim()||String(d.body||'').trim());
      setSubject(String(d.subject||'').slice(0,200));
      setBody(String(d.body||'').slice(0,20000));
      setBodyHtml(String(d.bodyHtml||'').slice(0,100000));
@@ -149,9 +151,13 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
 
  useEffect(()=>{
   if(!draftReady||!userId)return;
-  try{window.localStorage.setItem(draftKey(userId,draftSchoolId),JSON.stringify({
+  const meaningful=Boolean(subject.trim()||body.trim());
+  try{
+   if(!meaningful){window.localStorage.removeItem(draftKey(userId,draftSchoolId));setDraftStatus('');restoredDraft.current=false;return}
+   window.localStorage.setItem(draftKey(userId,draftSchoolId),JSON.stringify({
    choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds
-  }));setDraftSaved(true)}catch{setDraftSaved(false)}
+   }));setDraftStatus(restoredDraft.current?'restored':'saved');restoredDraft.current=false;
+  }catch{setDraftStatus(meaningful?'failed':'')}
  },[draftReady,userId,choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds]);
 
  useEffect(()=>{
@@ -324,7 +330,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
   <div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3">
    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700"><Mail size={20}/></div>
    <div className="min-w-0"><h2 className="text-lg font-black">Compose Email</h2>
-    <p className="mt-1 text-sm text-slate-600">Email any college coach, even without an existing Connection.</p></div></div><span role="status" className="text-xs text-slate-500">{loading?'Loading draft…':draftSaved?"Draft saved on this device":"Draft storage not confirmed"}</span>
+    <p className="mt-1 text-sm text-slate-600">Email any college coach, even without an existing Connection.</p></div></div><DraftStatus status={draftStatus}/>
   </div>
   {loading?<p className="mt-5 text-sm text-slate-600">Preparing your email composer…</p>:
   <form onSubmit={send} className="mt-5 space-y-4">
@@ -394,12 +400,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
     </div>
    </details>}
    <div>
-    <div className="flex flex-wrap items-center gap-2">
-     <span className="mr-1 text-sm font-bold">Starting point</span>
-     <button type="button" disabled={busy||readOnly} aria-pressed={templateId==='custom'&&!savedTemplatesOpen} onClick={()=>{setSavedTemplatesOpen(false);if(templateId!=='custom'&&(!body.trim()||window.confirm('Replace your current draft?')))applyTemplate('custom')}} className={'btn text-xs '+(templateId==='custom'&&!savedTemplatesOpen?'border-red-500 bg-red-50 text-red-700':'')}>Write My Own</button>
-     <button type="button" disabled={busy||readOnly} aria-pressed={templateId!=='custom'&&!savedTemplatesOpen} onClick={()=>{setSavedTemplatesOpen(false);if(templateId==='custom'&&(!body.trim()||window.confirm('Replace your current draft with a template?')))applyTemplate(templates.find(t=>t.id!=='custom')?.id||'custom')}} className={'btn text-xs '+(templateId!=='custom'&&!savedTemplatesOpen?'border-red-500 bg-red-50 text-red-700':'')}>RLTNL Templates</button>
-     {!readOnly&&<button type="button" className={'btn text-xs '+(savedTemplatesOpen?'border-red-500 bg-red-50 text-red-700':'')} aria-expanded={savedTemplatesOpen} onClick={()=>setSavedTemplatesOpen(v=>!v)} disabled={busy}>My Templates</button>}
-    </div>
+    <StartingPoint active={savedTemplatesOpen?'saved':templateId==='custom'?'custom':'rltnl'} allowSaved={!readOnly} disabled={busy||readOnly} onSelect={mode=>{if(mode==='saved'){setSavedTemplatesOpen(true);return}if(mode==='custom'&&templateId!=='custom'){if(body.trim()&&!window.confirm('Replace your current draft?'))return;applyTemplate('custom')}if(mode==='rltnl'&&templateId==='custom'){if(body.trim()&&!window.confirm('Replace your current draft with a template?'))return;applyTemplate(templates.find(t=>t.id!=='custom')?.id||'custom')}setSavedTemplatesOpen(false)}}/>
     {!savedTemplatesOpen&&templateId!=='custom'&&<div className="relative mt-3">
      <label htmlFor="quick-email-template" className="block text-xs font-bold text-slate-700">Choose a starting point</label>
      <select id="quick-email-template" className="input mt-1 w-full appearance-none !pr-12" value={templateId} disabled={busy||readOnly} onChange={e=>applyTemplate(e.target.value)}>
@@ -435,7 +436,7 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
      onChange={(plain,html)=>{setBody(plain);setBodyHtml(html)}}
      attachments={attachments} onAttachmentsChange={setAttachments} disabled={busy||readOnly}/>
     <SignatureSummary signature={emailSignature} embedded={signatureAlreadyInDraft}>
-     <EmailSignatureSettings profile={profile} disabled={busy||readOnly} onSaved={next=>setProfile((current:any)=>({...current,signature:{...(current?.signature||{}),...next}}))}/>
+     <EmailSignatureSettings compact profile={profile} disabled={busy||readOnly} onSaved={next=>setProfile((current:any)=>({...current,signature:{...(current?.signature||{}),...next}}))}/>
     </SignatureSummary>
     <p className="mt-2 text-xs text-slate-500">5 attachments max · 2.5 MB each · 3 MB total. Share larger videos via a link. Attachments are not saved in drafts.</p>
    </div>
@@ -446,14 +447,16 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
    {error&&<p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
    {notice&&<p role="status" className="flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-semibold text-green-800"><CheckCircle2 size={17}/>{notice}</p>}
    <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t bg-white py-3 sm:justify-end">
-    <span className="mr-auto text-xs text-slate-500">Sent emails are tracked in RLTNL.</span>
+    <div className="flex flex-wrap items-center gap-1 sm:mr-auto">
     <AttachmentButton inputId={attachmentInputId} disabled={busy||readOnly}/>
+    {!readOnly&&<TemplateSaveButton disabled={busy||templateBusy||!body.trim()||!subject.trim()} onClick={()=>{setTemplateNotice('');setSaveTemplateOpen(true)}}/>}
+    </div><div className="ml-auto flex flex-wrap items-center gap-2">
+    {!readOnly&&<DiscardButton disabled={busy||(!body&&!subject&&!attachments.length)} onClick={()=>{if(window.confirm('Discard this email draft?')){setSubject('');setBody('');setBodyHtml('');setAttachments([]);setTemplateId('custom');setOpening(0);setError('');setNotice('');}}}/>}
     <PreviewButton disabled={busy||!body.trim()} onClick={()=>setPreviewOpen(true)}/>
-    {!readOnly&&<button type="button" className="btn" disabled={busy||templateBusy||!body.trim()||!subject.trim()} onClick={()=>{setTemplateNotice('');setSaveTemplateOpen(true)}}>Save as Template</button>}
-    {!readOnly&&<button type="button" className="btn" disabled={busy||(!body&&!subject&&!attachments.length)} onClick={()=>{if(window.confirm('Discard this email draft?')){setSubject('');setBody('');setBodyHtml('');setAttachments([]);setTemplateId('custom');setOpening(0);setError('');setNotice('');}}}>Discard Draft</button>}
     <button type="submit" className="btn btn-red" disabled={busy||loading||ccLoading||readOnly||connected!==true||!validEmail(emailAddress)||!subject.trim()||!body.trim()}>
      <Send size={16}/>{readOnly?'Read-only preview':busy?'Sending…':'Send Email'}
-    </button>
+    </button></div>
+    <p className="w-full text-xs text-slate-500">Sent emails are tracked in RLTNL.</p>
    </div>
   </form>}
  {previewOpen&&<EmailPreview to={emailAddress} cc={ccOptions.filter(co=>ccCoachIds.includes(co.id)).map(co=>co.email||'').filter(Boolean)} subject={previewSubject.text} body={previewBody.text} bodyHtml={previewHtml.text} attachments={attachments} missing={personalizationMissing} onClose={()=>setPreviewOpen(false)}/>}

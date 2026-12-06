@@ -15,6 +15,9 @@ assert(quick.includes('<EmailPreview')&&coach.includes('<EmailPreview'),'Preview
 assert(presentation.includes('renderEmailHtml(body,bodyHtml)')&&presentation.includes('sandbox=""'),'Preview must use Gmail renderer in sandbox');
 assert(quick.includes('<SignatureSummary')&&coach.includes('<SignatureSummary'),'Signature preview must be shared');
 assert(quick.includes('<SaveTemplateDialog')&&coach.includes('<SaveTemplateDialog'),'Template save must be consolidated');
+for(const source of [quick,coach]){assert(source.includes('<StartingPoint')&&source.includes('<DiscardButton')&&source.includes('<DraftStatus'),'Consistent composer polish');}
+assert(editor.includes('aria-expanded={personalizationOpen}')&&!editor.includes('<select aria-label="Insert Personalization"'),'Personalization must use custom menu');
+assert(editor.includes('empty:before:content-[attr(data-placeholder)]'),'Empty editor must show writing placeholder');
 assert(quick.includes('onChange={(plain,html)=>{setBody(plain);setBodyHtml(html)}'));
 assert(quick.includes('choice,subject,body,bodyHtml,templateId'));
 assert(quick.includes('body:prepared.body,bodyHtml:prepared.bodyHtml,attachments,emailPurpose:templateId'), 'Quick composer must send the body and formatted HTML with the automatic signature');
