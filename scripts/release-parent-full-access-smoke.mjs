@@ -95,3 +95,10 @@ assert.ok(accessRequestPage.includes('href={`/players/${id}?athlete=${id}`}')&&a
 assert.ok(accessRequestPage.includes('Only the athlete can restore access.')&&accessRequestPage.includes('Your athlete must approve your access.')&&accessRequestPage.includes('loadFailed ?'));
 assert.ok(accessRequestApi.includes('.eq("parent_user_id", user.id)')&&accessRequestApi.includes('status: p.status === "active" ? "approved" : p.status')&&accessRequestApi.includes('visibleRequests.filter(isActiveParent)')&&accessRequestApi.includes('...(isActiveParent(r)?{athlete_class_year:'));
 console.log('Parent Athlete Access active connections, scoped metadata and navigation checks passed.');
+
+const schoolAdvicePolicy=read('supabase/migrations/20261206215811_parent_school_advice_active_relationship.sql');
+assert.doesNotMatch(schoolAdvicePolicy,/pga\.permissions|view_discovery'\s*\)::boolean/);
+for(const operation of ['write','update','delete','select'])assert.match(schoolAdvicePolicy,new RegExp('ALTER POLICY parent_school_advice_'+operation+' ON public.parent_school_advice'));
+assert.match(schoolAdvicePolicy,/parent_user_id = \(SELECT auth\.uid\(\)\) AND public\.parent_can_view_athlete\(athlete_user_id, 'view_discovery'\)/);
+assert.doesNotMatch(schoolAdvicePolicy,/ALTER POLICY parent_school_advice_athlete_response/);
+console.log('Parent school advice active relationship policy regression checks passed.');

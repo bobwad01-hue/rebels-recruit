@@ -86,4 +86,4 @@ assert.match(parentHome, /setPending\(false\);setPendingAthletes\(\[\]\)/, "Appr
 assert.match(parentHome, /Active Schools/, 'Parent Home school summary');
 assert.match(parentHome, /Open Next Steps/, 'Parent Home action summary');
 assert.match(parentHome, /Upcoming Events/, 'Parent Home event summary');
-assert.match(parentHome, /Recent Activity/, 'Parent Home activity summary');
+assert.match(parentHome, /Recent Recruiting Activity/, 'Parent Home activity summary');
