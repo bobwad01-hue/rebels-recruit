@@ -20,3 +20,10 @@ export function contactedCoachIdsFromInteractions(rows:ContactInteraction[]):str
   }
   return [...result];
 }
+
+/** Recorded contact dates, not import timestamps or research events. */
+export function latestRecordedCoachContacts(rows:(ContactInteraction&{date?:string|null;date_precision?:string|null})[]){
+ const dates:Record<string,string>={};
+ for(const row of rows){if(!row.date||row.date_precision&&row.date_precision!=='exact')continue;for(const id of contactedCoachIdsFromInteractions([row])){const day=row.date.slice(0,10);if(!dates[id]||dates[id]<day)dates[id]=day}}
+ return dates;
+}

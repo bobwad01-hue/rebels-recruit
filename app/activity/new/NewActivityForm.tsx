@@ -1,35 +1,19 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
+import {localCalendarDay} from "@/lib/recruiting-planning";
+import {INTERACTION_TYPES as types, initiationForType,followUpDate} from "@/lib/interaction-workspace";
+import {InteractionKindFields,InteractionFollowUp} from "@/components/InteractionFields";
+import {saveManualInteraction} from "@/lib/save-manual-interaction";
+import {announceDataChanged,announceSuccessAfterReload} from "@/lib/feedback";
 import AppShell from "@/components/AppShell";
 import { createClient } from "@/lib/supabase-browser";
 import {
   interactionDatePayload,
   type InteractionDatePrecision,
 } from "@/lib/interaction-dates";
-const types = [
-  "Email Sent",
-  "Email Received",
-  "Text",
-  "Phone Call",
-  "Video Call",
-  "X/Twitter DM",
-  "Instagram DM",
-  "Coach Followed Me",
-  "Coach Liked Post",
-  "Coach Commented",
-  "Questionnaire",
-  "Recruit Me Form Submitted",
-  "College Camp",
-  "Campus Visit",
-  "Tournament Interaction",
-  "Coach Watched Game",
-  "Coach Contacted Me",
-  "Thank You Message",
-  "Other",
-];
-const followDays = [1, 3, 5, 7, 10, 14, 30];
+
 export default function NewActivityForm() {
   const sp = useSearchParams();
   const requestedAthlete = sp.get("athlete") || "";
@@ -49,25 +33,27 @@ export default function NewActivityForm() {
   const [initiated, setInitiated] = useState(
     ["Athlete", "Coach", "Advisor", "Other"].includes(requestedInitiated)
       ? requestedInitiated
-      : initialType === "Recruit Me Form Submitted"
-        ? "Athlete"
-        : "Coach",
+      : initiationForType(initialType,"Coach"),
   );
   const [note, setNote] = useState("");
   const [followDaysValue, setFollowDaysValue] = useState("");
   const [datePrecision, setDatePrecision] =
     useState<InteractionDatePrecision>("exact");
-  const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
+  const [timezone,setTimezone]=useState("America/Chicago");
+  const [customFollow,setCustomFollow]=useState("");
+  const saveLock=useRef(false);
+  const [date, setDate] = useState(localCalendarDay());
   const [monthValue, setMonthValue] = useState(
-    new Date().toISOString().slice(0, 7),
+    localCalendarDay().slice(0,7),
   );
-  const [yearValue, setYearValue] = useState(String(new Date().getFullYear()));
+  const [yearValue, setYearValue] = useState(localCalendarDay().slice(0,4));
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [draftStatus, setDraftStatus] = useState("");
   const [draftReady, setDraftReady] = useState(false);
-  const draftKey = `rr-activity-draft:${requestedAthlete || "self"}`;const loggingCoachReply=type==="Email Received"&&initiated==="Coach";
+  const draftKey = actorId ? `rr-activity-draft:v2:${actorId}:${requestedAthlete || actorId}:${sp.get("college")||"all"}:${sp.get("coach")||"all"}:${requestedType||"any"}` : "";const loggingCoachReply=type==="Email Received"&&initiated==="Coach";
   useEffect(() => {
+    if(!draftKey)return;
     try {
       const saved = localStorage.getItem(draftKey);
       if (saved) {
@@ -82,6 +68,7 @@ export default function NewActivityForm() {
           setFollowDaysValue(draft.followDaysValue);
         if (["exact", "month", "year", "unknown"].includes(draft.datePrecision))
           setDatePrecision(draft.datePrecision);
+        if(typeof draft.customFollow==="string")setCustomFollow(draft.customFollow);
         if (draft.date) setDate(draft.date);
         if (draft.monthValue) setMonthValue(draft.monthValue);
         if (draft.yearValue) setYearValue(draft.yearValue);
@@ -93,7 +80,7 @@ export default function NewActivityForm() {
     setDraftReady(true);
   }, [draftKey, requestedInitiated, requestedType, sp]);
   useEffect(() => {
-    if (!draftReady) return;
+    if (!draftReady||!draftKey) return;
     try {
       localStorage.setItem(
         draftKey,
@@ -104,6 +91,7 @@ export default function NewActivityForm() {
           initiated,
           note,
           followDaysValue,
+          customFollow,
           datePrecision,
           date,
           monthValue,
@@ -123,6 +111,7 @@ export default function NewActivityForm() {
     initiated,
     note,
     followDaysValue,
+    customFollow,
     datePrecision,
     date,
     monthValue,
@@ -133,6 +122,8 @@ export default function NewActivityForm() {
     c.auth.getUser().then(async ({ data: { user } }) => {
       if (!user) return;
       const athlete = requestedAthlete || user.id;
+      const {data:profile}=await c.from("profiles").select("timezone").eq("id",athlete).maybeSingle();
+      const zone=profile?.timezone||"America/Chicago",today=localCalendarDay(zone);setTimezone(zone);setDate(today);setMonthValue(today.slice(0,7));setYearValue(today.slice(0,4));
       setActorId(user.id);
       setTargetAthlete(athlete);
       if (athlete !== user.id && !requestedInitiated) setInitiated("Advisor");
@@ -140,7 +131,7 @@ export default function NewActivityForm() {
         .from("athlete_colleges")
         .select("college_id,colleges(id,name)")
         .eq("athlete_user_id", athlete);
-      setColleges((data || []).map((x: any) => x.colleges));
+      setColleges((data || []).map((x: any) => Array.isArray(x.colleges)?x.colleges[0]:x.colleges).filter(Boolean));
     });
   }, [requestedAthlete, requestedInitiated]);
   useEffect(() => {
@@ -148,96 +139,35 @@ export default function NewActivityForm() {
       setCoaches([]);
       return;
     }
+    let active=true;setCoaches([]);
     createClient()
       .from("college_coaches")
       .select("*")
       .eq("college_id", college)
       .order("last_name")
-      .then(({ data }) => setCoaches(data || []));
+      .then(({ data }) => {if(active)setCoaches(data || [])});return()=>{active=false};
   }, [college]);
   useEffect(() => {
     if (datePrecision !== "exact") setFollowDaysValue("");
   }, [datePrecision]);
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    setMessage("");
-    setSaving(true);
-    const c = createClient();
-    const {
-      data: { user },
-    } = await c.auth.getUser();
-    const athlete = targetAthlete || user?.id;
-    if (!user || !athlete) {
-      setMessage("Unable to identify the player.");
-      setSaving(false);
-      return;
-    }
-    const dateFields = interactionDatePayload(
-      datePrecision,
-      date,
-      monthValue,
-      yearValue,
-    );
-    if (datePrecision === "exact" && !dateFields.date) {
-      setMessage("Choose the exact interaction date.");
-      setSaving(false);
-      return;
-    }
-    if (
-      datePrecision === "month" &&
-      (!dateFields.date_year || !dateFields.date_month)
-    ) {
-      setMessage("Choose the known month and year.");
-      setSaving(false);
-      return;
-    }
-    if (datePrecision === "year" && !dateFields.date_year) {
-      setMessage("Enter the known year.");
-      setSaving(false);
-      return;
-    }
-    const { data: interaction, error } = await c
-      .from("interactions")
-      .insert({
-        athlete_user_id: athlete,
-        actor_user_id: user.id,
-        college_id: college,
-        coach_id: coach || null,
-        type,
-        initiated_by: initiated,
-        ...dateFields,
-        note,
-      })
-      .select("id")
-      .single();
-    if (error || !interaction) {
-      setMessage(error?.message || "Unable to save interaction.");
-      setSaving(false);
-      return;
-    }
-    if (followDaysValue && dateFields.date) {
-      const due = new Date(`${dateFields.date}T12:00:00`);
-      due.setDate(due.getDate() + Number(followDaysValue));
-      const { error: reminderError } = await c.from("reminders").insert({
-        owner_user_id: user.id,
-        athlete_user_id: athlete,
-        college_id: college,
-        coach_id: coach || null,
-        interaction_id: interaction.id,
-        title: `Follow up after ${type.toLowerCase()}`,
-        due_date: due.toISOString().slice(0, 10),
-      });
-      if (reminderError) {
-        setMessage(reminderError.message);
-        setSaving(false);
-        return;
-      }
-    }
-    localStorage.removeItem(draftKey);
-    location.href = requestedAthlete
-      ? `/advisors/player/${athlete}`
-      : "/activity";
+  async function save(e:React.FormEvent){
+   e.preventDefault();if(saveLock.current||saving)return;setMessage("");const today=localCalendarDay(timezone);
+   const dateFields=interactionDatePayload(datePrecision,date,monthValue,yearValue);
+   if(!college||!colleges.some(c=>c.id===college)){setMessage("Choose a school from your recruiting list.");return}
+   if(coach&&!coaches.some(c=>c.id===coach)){setMessage("Choose a coach from this school.");return}
+   if(datePrecision==="exact"&&(!dateFields.date||dateFields.date>today)||datePrecision==="month"&&(!dateFields.date_year||!dateFields.date_month)||datePrecision==="year"&&!dateFields.date_year){setMessage("Choose valid date information.");return}
+   const due=followUpDate(date,followDaysValue,customFollow,today);if(followDaysValue&&!due){setMessage("Choose a valid follow-up date.");return}
+   saveLock.current=true;setSaving(true);
+   try{const c=createClient(),{data:{user}}=await c.auth.getUser();if(!user||!targetAthlete||user.id!==actorId)throw Error("Unable to verify your account.");
+    const result=await saveManualInteraction(c,{athlete_user_id:targetAthlete,actor_user_id:user.id,college_id:college,coach_id:coach||null,type,initiated_by:initiated,...dateFields,note:note.trim()},due,()=>window.confirm("RLTNL already logged an email to this school on this date. Only continue if this is a different email."));
+    if(!result)return;
+    try{localStorage.removeItem(draftKey)}catch{}
+    setDraftReady(false);announceDataChanged({entity:"interaction",action:"created",id:result.interaction.id,payload:result.interaction});
+    if(result.reminder)announceDataChanged({entity:"reminder",action:"created",id:result.reminder.id,payload:result.reminder});
+    announceSuccessAfterReload(result.message);location.href=requestedAthlete?"/advisors/player/"+targetAthlete:"/journey";
+   }catch(e:any){setMessage(e?.message||"Could not save interaction.")}finally{setSaving(false);saveLock.current=false}
   }
+
   return (
     <AppShell>
       <div className="max-w-2xl mx-auto px-5 md:px-8 py-8">
@@ -263,7 +193,7 @@ export default function NewActivityForm() {
             <span className="font-bold">Before you start:</span> the school must
             already be in Active Schools. A coach and follow-up reminder are
             optional.{" "}
-            <Link className="font-bold underline" href="/find-schools">
+            <Link className="font-bold underline" href="/discover#all-schools">
               Add a school
             </Link>
           </div>
@@ -308,42 +238,7 @@ export default function NewActivityForm() {
                 Add coaches from the school page if the list is empty.
               </p>
             </label>
-            <label className="block">
-              <span className="text-sm font-bold">What happened?</span>
-              <select
-                className="input mt-1"
-                value={type}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setType(next);
-                  if (next === "Recruit Me Form Submitted")
-                    setInitiated("Athlete");
-                }}
-              >
-                {types.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-              {type === "Recruit Me Form Submitted" && (
-                <p className="muted text-xs mt-1">
-                  Use this when you fill out and submit a school's athlete
-                  recruiting or Recruit Me form.
-                </p>
-              )}
-            </label>
-            <label className="block">
-              <span className="text-sm font-bold">Who initiated it?</span>
-              <select
-                className="input mt-1"
-                value={initiated}
-                onChange={(e) => setInitiated(e.target.value)}
-              >
-                <option>Athlete</option>
-                <option>Coach</option>
-                <option>Advisor</option>
-                <option>Other</option>
-              </select>
-            </label>
+            <InteractionKindFields type={type} initiated={initiated} onChange={(t,i)=>{setType(t);setInitiated(i)}} disabled={saving}/>
             <label className="block">
               <span className="text-sm font-bold">Date information</span>
               <select
@@ -365,6 +260,7 @@ export default function NewActivityForm() {
                 <input
                   className="input mt-1"
                   type="date"
+                  max={localCalendarDay(timezone)}
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
                   required
@@ -420,27 +316,7 @@ export default function NewActivityForm() {
                 onChange={(e) => setNote(e.target.value)}
               />
             </label>
-            <label className="block">
-              <span className="text-sm font-bold">Follow-up reminder</span>
-              <select
-                className="input mt-1"
-                value={followDaysValue}
-                onChange={(e) => setFollowDaysValue(e.target.value)}
-                disabled={datePrecision !== "exact"}
-              >
-                <option value="">No follow-up</option>
-                {followDays.map((d) => (
-                  <option value={d} key={d}>
-                    {d}-day follow-up
-                  </option>
-                ))}
-              </select>
-              {datePrecision !== "exact" && (
-                <div className="muted text-xs mt-1">
-                  Follow-up timing requires an exact interaction date.
-                </div>
-              )}
-            </label>
+            <InteractionFollowUp choice={followDaysValue} custom={customFollow} today={localCalendarDay(timezone)} onChange={setFollowDaysValue} onCustom={setCustomFollow} disabled={datePrecision!=="exact"||saving}/>
             {message && (
               <div
                 role="alert"
@@ -450,7 +326,7 @@ export default function NewActivityForm() {
                 again.
               </div>
             )}
-            <button className="btn btn-red w-full" disabled={saving}>
+            <button className="btn btn-red w-full" disabled={saving||!actorId||!draftReady||!college}>
               {saving ? "Saving Interaction..." : "Save Interaction"}
             </button>
           </form>

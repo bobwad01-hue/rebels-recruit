@@ -1,0 +1,18 @@
+'use client';
+import {Mail,Phone,MessageSquare,Users,AtSign,MoreHorizontal} from 'lucide-react';
+import {INTERACTION_GROUPS,initiationForType,FOLLOW_DAYS} from '@/lib/interaction-workspace';
+const icons=[Mail,Phone,MessageSquare,Users,AtSign,MoreHorizontal];
+export function InteractionKindFields({type,initiated,onChange,disabled=false}:{type:string;initiated:string;onChange:(type:string,initiated:string)=>void;disabled?:boolean}){
+ const group=INTERACTION_GROUPS.find(g=>g.types.includes(type))||INTERACTION_GROUPS[5];
+ return <div className="space-y-4"><fieldset disabled={disabled}><legend className="mb-2 text-sm font-bold">How did you connect?</legend><div className="grid grid-cols-3 gap-2">{INTERACTION_GROUPS.map((g,i)=>{const Icon=icons[i];return <button key={g.label} type="button" aria-pressed={group===g} className={'flex min-h-14 flex-col items-center justify-center gap-1 rounded-lg border px-2 py-2 text-xs font-bold '+(group===g?'border-red-300 bg-red-50 text-red-700':'border-slate-200 text-slate-700 hover:bg-slate-50')} onClick={()=>{const next=g===group?type:g.types[0];onChange(next,initiationForType(next,initiated))}}><Icon size={17}/>{g.label}</button>})}</div>
+ {group.types.length>1&&<label className="mt-3 block text-sm font-bold">What happened?<select className="input mt-1 w-full" value={type} onChange={e=>onChange(e.target.value,initiationForType(e.target.value,initiated))}>{group.types.map(t=><option key={t}>{t}</option>)}</select></label>}</fieldset>
+ <fieldset disabled={disabled}><legend className="mb-2 text-sm font-bold">Who initiated it?</legend><div className="flex flex-wrap gap-2">{[['Athlete','Athlete contacted coach'],['Coach','Coach contacted athlete'],['Advisor','Advisor'],['Other','Other']].map(([value,label])=><button type="button" aria-pressed={initiated===value} key={value} onClick={()=>onChange(type,value)} className={'rounded-lg border px-3 py-2 text-xs font-semibold '+(initiated===value?'border-red-300 bg-red-50 text-red-700':'border-slate-200 hover:bg-slate-50')}>{label}</button>)}</div></fieldset>
+ {type==='Email Sent'&&<p className="rounded-lg border bg-slate-50 p-3 text-xs text-slate-600">Emails sent through RLTNL are logged automatically. Only log emails sent outside RLTNL here.</p>}
+ {type==='Email Received'&&<p className="text-xs text-slate-600">Coach replies arrive in Gmail. Record a short summary here to keep your recruiting history current.</p>}
+ {type==='Recruit Me Form Submitted'&&<p className="text-xs text-slate-600">Record a recruiting questionnaire submitted to the school.</p>}
+ </div>
+}
+export function InteractionFollowUp({choice,custom,today,onChange,onCustom,disabled=false}:{choice:string;custom:string;today:string;onChange:(v:string)=>void;onCustom:(v:string)=>void;disabled?:boolean}){
+ return <div className="space-y-2 border-t pt-4"><h3 className="font-black text-sm">What's next?</h3><label className="block text-sm font-bold">Set a follow-up reminder<select className="input mt-1 w-full" disabled={disabled} value={choice} onChange={e=>onChange(e.target.value)}><option value="">No reminder</option>{FOLLOW_DAYS.map(d=><option key={d} value={d}>{d===1?'Tomorrow':d===7?'In 1 week':d===14?'In 2 weeks':'In '+d+' days'}</option>)}<option value="custom">Choose a date</option></select></label>{!disabled&&choice==='custom'&&<input aria-label="Follow-up date" type="date" className="input w-full" required min={today} value={custom} onChange={e=>onCustom(e.target.value)}/>}
+ {disabled&&<p className="text-xs text-slate-500">Follow-up timing requires an exact interaction date.</p>}{!disabled&&choice&&choice!=='custom'&&<p className="text-xs text-slate-500">Reminder timing starts today, even when logging an earlier interaction.</p>}</div>
+}
