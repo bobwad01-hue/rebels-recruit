@@ -1,0 +1,15 @@
+'use client';
+import {useEffect,useState} from 'react';
+import Link from 'next/link';
+import {Target,ArrowRight} from 'lucide-react';
+import type {Move} from '@/components/SmartNextMoves';
+import {visibleRecruitingMoves,type HiddenMoves} from '@/lib/recruiting-planning';
+export default function HomeNextMove({moves,athleteId,preview,unavailable}:{moves:Move[];athleteId:string;preview:boolean;unavailable?:boolean}){
+ const [hidden,setHidden]=useState<HiddenMoves>({}),[ready,setReady]=useState(false);
+ useEffect(()=>{function read(){try{setHidden(preview?{}:JSON.parse(localStorage.getItem('rltnl-next-moves:'+athleteId)||'{}')||{})}catch{setHidden({})}setReady(true)}read();window.addEventListener('storage',read);window.addEventListener('focus',read);return()=>{window.removeEventListener('storage',read);window.removeEventListener('focus',read)}},[athleteId,preview]);
+ if(unavailable)return <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">Recommendations are temporarily unavailable. Your saved recruiting records are unchanged.</div>;
+ if(!ready)return <div className="mt-5 rounded-xl border p-4 text-sm muted">Loading next step…</div>;
+ const m=visibleRecruitingMoves(moves,hidden)[0];
+ if(!m)return <div className="mt-5 rounded-2xl border p-4"><div className="font-bold">You're caught up.</div><p className="muted text-sm mt-1">No active recommendations right now. Review your Game Plan whenever your priorities change.</p></div>;
+ return <Link href={m.href} className="mt-5 rr-priority-card p-4 sm:p-5 block rr-interactive-card min-w-0"><div className="flex items-start gap-3 min-w-0"><div className="h-9 w-9 rounded-xl bg-white border border-red-200 flex items-center justify-center shrink-0"><Target size={18}/></div><div className="flex-1 min-w-0"><div className="rr-eyebrow !mb-1">DO THIS NEXT</div><div className="font-black text-lg mt-1">{m.title}</div><p className="text-sm mt-1">{m.detail}</p><div className="btn btn-red mt-4">{m.action}<ArrowRight size={15}/></div></div></div></Link>
+}

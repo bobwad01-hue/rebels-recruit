@@ -19,6 +19,9 @@ import SmartNextMoves, {
   buildSmartNextMoves,
 } from "@/components/SmartNextMoves";
 import HomeTopTargets from "@/components/HomeTopTargets";
+import HomeNextMove from "@/components/HomeNextMove";
+import {planningOutcome,PLANNING_COPY} from "@/lib/recruiting-planning";
+import {loadOwnRecruitingPlan} from "@/lib/load-own-recruiting-plan";
 import QuickAddMenu from "@/components/QuickAddMenu";
 import HomeWhereWeStand from "@/components/HomeWhereWeStand";
 import AthleteFirstRun from "@/components/AthleteFirstRun";
@@ -273,7 +276,8 @@ export default async function Dashboard({
     const offer=(offerRows||[]).find((o:any)=>o.college_id===id);
     return {collegeId:id,lastContact:last,coachReplies,contactCount:activity.length,upcoming:upcoming?.name||null,offerStatus:offer?.status||null,deadline:offer?.decision_deadline||null};
   });
-  const smartMoves = buildSmartNextMoves({
+  const ownPlan=preview.active?null:await loadOwnRecruitingPlan().catch(()=>null);
+  const smartMoves = ownPlan?.moves || (preview.active?buildSmartNextMoves({
     tasks: tasks.data || [],
     coaches: activeCoaches,
     colleges: activeColleges,
@@ -282,7 +286,8 @@ export default async function Dashboard({
     debriefEventIds: (eventDebriefs.data || []).map((x: any) => x.event_id),
     advisorRequests,
     targetRelationshipRanks,
-  });
+    offers:offerRows||[],timezone:profile.data?.timezone||DEFAULT_TIMEZONE,
+  }):[]);
   const intelligence = buildRecruitingIntelligence({
     colleges: activeColleges,
     coaches: activeCoaches,
@@ -302,7 +307,7 @@ export default async function Dashboard({
   activeColleges.forEach((r: any) => {
     stageCounts[normalizeJourneyStage(r.status)]++;
   });
-  const classYear=Number(athleteProfile.data?.class_year||0);const yearsAway=classYear?classYear-new Date().getFullYear():null;const recruitingStage=yearsAway===null?'build':yearsAway>=4?'explore':yearsAway===3?'build':yearsAway===2?'recruit':'decide';const stageCopy={explore:{label:'Explore',title:'Build your foundation',detail:'Focus on learning what you want in a college, exploring schools, and building your first relationships.'},build:{label:'Build',title:'Build your recruiting list',detail:'Keep refining your school list, learning programs, attending events, and starting coach relationships.'},recruit:{label:'Recruit',title:'Work your relationships',detail:'Consistent communication, follow-up, events, and clear next steps matter most right now.'},decide:{label:'Decide',title:'Know where you stand',detail:'Focus on active relationships, visits, offers, deadlines, and the decisions ahead.'}}[recruitingStage];const name = profile.data?.full_name?.split(" ")[0];
+  const outcome=planningOutcome(activeColleges,offerRows||[],interactionRows);const recruitingStage=ownPlan?.stage||outcome.stage;const stageCopy=PLANNING_COPY[recruitingStage];const name = profile.data?.full_name?.split(" ")[0];
   const timezone = profile.data?.timezone || DEFAULT_TIMEZONE;
   const greeting = getGreetingForTimezone(timezone);
   const recent = interactionRows.slice(0, 6);
@@ -364,7 +369,7 @@ export default async function Dashboard({
           title={`${greeting}${name ? `, ${name}` : ""}.`}
           subtitle="Here’s what matters today."
           eyebrow={null}
-          action={preview.active ? undefined : <QuickAddMenu />}
+          action={preview.active ? undefined : <QuickAddMenu timezone={timezone}/>}
         />
         {!preview.active && <CoachEmailAlerts variant="home" />}
         {parentRequestError && !preview.active && <div role="alert" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">Parent / Guardian requests could not be loaded. <Link href="/manage-access" className="underline">Review them in Manage Access</Link>.</div>}
@@ -378,7 +383,7 @@ export default async function Dashboard({
               <h2 className="text-xl sm:text-2xl font-black mt-1">{stageCopy.title}</h2>
               <p className="muted text-sm mt-1">{stageCopy.detail}</p>
             </div>
-            {(recruitingStage==="recruit"||recruitingStage==="decide")&&(<Link
+            {(recruitingStage==="momentum"||recruitingStage==="decide"||recruitingStage==="committed")&&(<Link
               href={ph("/health")}
               className="rounded-xl border bg-slate-50 px-4 py-3 w-full min-w-0 lg:w-auto lg:min-w-[160px] block hover:bg-slate-100 transition-colors"
             >
@@ -396,9 +401,9 @@ export default async function Dashboard({
               href={ph("/connections")}
             />
             <SnapshotMetric
-              label="Needs Follow-Up"
-              value={needsFollowUp}
-              href={ph("/connections")}
+              label={recruitingStage==="decide"?"Schools at Offer Stage":"Needs Follow-Up"}
+              value={recruitingStage==="decide"?(ownPlan?.offerCount??outcome.offerCount):needsFollowUp}
+              href={ph(recruitingStage==="decide"?"/offers":"/connections")}
             />
             <SnapshotMetric
               label="Open Tasks"
@@ -406,42 +411,7 @@ export default async function Dashboard({
               href={ph("/game-plan#next-moves")}
             />
           </div>
-          {smartMoves[0] ? (
-            <Link
-              href={ph(
-                smartMoves[0].href || "/game-plan#next-moves",
-              )}
-              className="mt-5 rr-priority-card p-4 sm:p-5 block rr-interactive-card min-w-0"
-            >
-              <div className="flex items-start gap-3 min-w-0">
-                <div className="h-9 w-9 rounded-xl bg-white border border-red-200 flex items-center justify-center shrink-0">
-                  <Target size={18} />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="rr-eyebrow !mb-1">DO THIS NEXT</div>
-                  <div className="font-black text-lg mt-1">
-                    {smartMoves[0].title}
-                  </div>
-                  <p className="text-sm mt-1">
-                    {smartMoves[0].detail}
-                  </p>
-                  <div className="btn btn-red mt-4">
-                    Do This Next <ArrowRight size={15} />
-                  </div>
-                </div>
-              </div>
-            </Link>
-          ) : (
-            <div className="mt-5 rounded-2xl border p-4">
-              <div className="font-bold">
-                Start a recruiting conversation.
-              </div>
-              <div className="muted text-sm mt-1">
-                Explore schools, reach out to a coach, or continue a relationship.
-                <a href={ph("/compose-email")} className="ml-1 font-bold text-red-700 underline">Compose an email</a>.
-              </div>
-            </div>
-          )}
+          <HomeNextMove moves={smartMoves.map(m=>({...m,href:ph(m.href)}))} athleteId={uid} preview={preview.active} unavailable={!preview.active&&!ownPlan}/>
         </section>
         {!fitProfile.data?.completed_at && intelligence.activeSchools > 0 && (
           <section className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 sm:px-5">

@@ -14,3 +14,14 @@ assert(strength.includes('Gmail replies are not imported automatically'),'Streng
 assert(game.includes('const checks=useMemo'),'Readiness calculation should remain intact');
 assert(game.includes('const goalProgress=useMemo'),'Monthly goal calculation should remain intact');
 console.log('Send-only Game Plan and manual coach reply logging smoke passed.');
+
+const plan=read('lib/recruiting-planning.ts'),home=read('app/dashboard/page.tsx'),loader=read('lib/load-own-recruiting-plan.ts'),route=read('app/api/recruiting-planning/route.ts');
+assert(home.includes('await loadOwnRecruitingPlan()')&&route.includes('await loadOwnRecruitingPlan()')&&game.includes("fetch('/api/recruiting-planning'"),'Home and Game Plan must use the same authenticated plan loader');
+assert(loader.includes('const uid=user.id')&&!route.includes('searchParams'),'Plan endpoint must not accept arbitrary athlete IDs');
+assert(smart.includes("kind:'offer_review'")&&smart.includes("kind:'offer_deadline'")&&smart.includes("last===null?'introduction':'stale'"));
+assert(read('components/HomeNextMove.tsx').includes('visibleRecruitingMoves(moves,hidden)')&&game.includes('visibleRecruitingMoves(nextMoves,hiddenMoves)'));
+assert(read('components/QuickAddMenu.tsx').includes('date:localCalendarDay(timezone)'));
+assert(read('app/recruiting-quickfill/page.tsx').includes('["Throws / Bats",sig.throwBat]'));
+assert(read('app/discover/page.tsx').includes('fitById[s.id]?.requested'));
+
+await import('./release-recruiting-planning-behavior.mjs');
