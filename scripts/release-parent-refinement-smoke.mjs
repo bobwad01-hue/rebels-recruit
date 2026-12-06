@@ -39,7 +39,7 @@ const parentOffers=read('app/parent/offers/page.tsx'),offerComparison=read('comp
 for(const page of [parentGame,read('app/parent/page.tsx')]){assert(page.includes("href:'/parent/offers?view=compare'")&&page.includes("href:'/parent/offers?view=deadlines'")&&page.includes("title:'Discuss your athlete’s top schools'"))}
 assert(parentOffers.includes(".eq('parent_user_id',user.id).eq('athlete_user_id',athleteId).eq('status','active')")&&parentOffers.includes("if(error||!access)return <Unavailable/>"));
 assert(parentOffers.indexOf("if(error||!access)return <Unavailable/>")<parentOffers.indexOf('const admin=createAdminClient()')&&parentOffers.includes(".eq('role','super_owner')"));
-assert(parentOffers.includes('view={view} readOnly')&&!/\.upsert\(|\.update\(|\.delete\(|action=/.test(parentOffers));
+assert(parentOffers.includes('view={view} readOnly')&&!/\.upsert\(|\.insert\(|\.update\(|\.delete\(|<form\b|['"]use server['"]/.test(parentOffers));
 assert(offerComparison.includes('!readOnly&&renderStatus')&&offerComparison.includes('!readOnly&&renderManage')&&offerComparison.includes('!readOnly&&<p')&&ownOffers.includes('renderStatus={o=>')&&ownOffers.includes('renderManage={o=>'));
 assert(loader.includes("(parent?admin:c).from('athlete_school_offers')"));
 assert(player360.includes('/parent/offers?view=deadlines')&&parentGame.includes("m.kind==='offer_deadline'?'/parent/offers?view=deadlines'"));
