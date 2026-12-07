@@ -14,6 +14,26 @@ async function session() {
   const { data: { user } } = await client.auth.getUser();
   return user;
 }
+// Current grants only, scoped to the authenticated user's identity. Request history is not a grant.
+async function ownMemberships(admin: any, userId: string) {
+  const [legacy, canonical, teamRoles] = await Promise.all([
+    admin.from("organization_members").select("organization_id,role,status").eq("user_id", userId),
+    admin.from("organization_user_roles").select("organization_id,role,status").eq("user_id", userId),
+    admin.from("team_user_roles").select("team_id,role,status").eq("user_id", userId),
+  ]);
+  if (legacy.error || canonical.error || teamRoles.error) throw legacy.error || canonical.error || teamRoles.error;
+  const roles = new Map<string, {organization_id:string;role:string;status:string}>();
+  for (const row of legacy.data || []) {
+    const role = row.role === "owner" ? "admin" : row.role;
+    roles.set(row.organization_id + ":" + role, {...row, role});
+  }
+  // Canonical status wins over the legacy fallback for the same grant.
+  for (const row of canonical.data || []) roles.set(row.organization_id + ":" + row.role, row);
+  return {
+    organizationRoles: [...roles.values()].filter(r => r.status === "active").map(({organization_id,role})=>({organization_id,role})),
+    teamRoles: (teamRoles.data || []).filter((r:any)=>r.status === "active").map((r:any)=>({team_id:r.team_id,role:r.role})),
+  };
+}
 async function permissions(admin: any, userId: string, orgId: string) {
   const [{ data: owner }, { data: orgAdmin }, { data: teams }] = await Promise.all([
     admin.from("platform_roles").select("role").eq("user_id", userId).eq("role", "super_owner").maybeSingle(),
@@ -136,10 +156,12 @@ export async function GET(req: NextRequest) {
         { data: organizations, error: orgError },
         { data: accessRequests, error: requestError },
         { data: parentConnections, error: parentError },
+        memberships,
       ] = await Promise.all([
         admin.from("organizations").select("id,name,branch_name,city,state,teams(id,name,age_group,archived_at)").order("name"),
         admin.from("access_requests").select("id,organization_id,team_ids,athlete_user_id,role,status,requested_at,reviewed_at").eq("user_id", user.id).order("requested_at", { ascending: false }).limit(50),
         admin.from("parent_guardian_access").select("id,athlete_user_id,status,created_at,updated_at").eq("parent_user_id", user.id),
+        ownMemberships(admin, user.id),
       ]);
       if (orgError || requestError || parentError) throw orgError || requestError || parentError;
       // Parent requests live in parent_guardian_access, not access_requests.
@@ -175,6 +197,7 @@ export async function GET(req: NextRequest) {
       if(activeProfileError) throw activeProfileError;
       const activeProfileById = new Map((activeProfiles||[]).map((p:any)=>[p.user_id,p]));
       return NextResponse.json({
+        ...memberships,
         organizations: (organizations || []).map((o: any) => ({ ...o, teams: (o.teams || []).filter((t: any) => !t.archived_at) })),
         requests: visibleRequests.map((r: any) => ({ ...r, athlete_name: athleteNames.get(r.athlete_user_id) || null, athlete_jersey_number: jerseyById.get(r.athlete_user_id) ?? null, ...(isActiveParent(r)?{athlete_class_year:activeProfileById.get(r.athlete_user_id)?.class_year??null,athlete_positions:activeProfileById.get(r.athlete_user_id)?.positions??null}:{}) })),
       });
@@ -256,12 +279,30 @@ export async function POST(req: NextRequest) {
           if ((current || []).length === teamIds.length) return fail("You already belong to the selected team(s).");
         }
       }
-      let existingQuery = admin.from("access_requests").select("id").eq("user_id", user.id).eq("role", role).eq("status", "pending");
-      existingQuery = existingQuery.eq("organization_id", orgId!);
-      const { data: existing } = await existingQuery.maybeSingle();
+      const isStaffRequest = role === "advisor" || role === "team_admin" || role === "org_admin";
+      if (isStaffRequest) {
+        const grants = await ownMemberships(admin, user.id);
+        const alreadyOrgAdmin = grants.organizationRoles.some(r=>r.organization_id===orgId && r.role==="admin");
+        if (role==="org_admin" && alreadyOrgAdmin) return fail("You already have Organization Admin access.");
+        const teamRole = role==="team_admin" ? "admin" : "advisor";
+        if (role!=="org_admin") {
+          const granted = new Set(grants.teamRoles.filter((r:any)=>r.role===teamRole).map((r:any)=>r.team_id));
+          teamIds = teamIds.filter(id=>!granted.has(id));
+          if (!teamIds.length) return fail("You already have the selected team access.");
+        }
+      }
+      const { data: existing, error: existingError } = await admin.from("access_requests").select("id,team_ids").eq("user_id", user.id).eq("role", role).eq("status", "pending").eq("organization_id", orgId!).maybeSingle();
+      if (existingError) throw existingError;
       if (existing) {
-        const { error } = await admin.from("access_requests").update({ team_ids: teamIds, requested_at: new Date().toISOString() }).eq("id", existing.id);
+        if (isStaffRequest) {
+          const previous = existing.team_ids || [];
+          if (role==="org_admin" || teamIds.every(id=>previous.includes(id))) return fail("This access request is already pending.");
+          teamIds = unique([...previous, ...teamIds]);
+          if (teamIds.length > 20) return fail("A request can include up to 20 teams. Review your pending request first.");
+        }
+        const { data: updated, error } = await admin.from("access_requests").update({ team_ids: teamIds, requested_at: new Date().toISOString() }).eq("id", existing.id).eq("user_id",user.id).eq("status","pending").select("id").maybeSingle();
         if (error) throw error;
+        if (!updated) return fail("The previous request has changed. Refresh and try again.",409);
       } else {
         const { error } = await admin.from("access_requests").insert({ user_id: user.id, organization_id: orgId, athlete_user_id: null, team_ids: teamIds, role });
         if (error) throw error;
