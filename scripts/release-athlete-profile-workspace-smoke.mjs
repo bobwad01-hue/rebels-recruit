@@ -28,7 +28,13 @@ assert.ok(quick.includes('Open QuickFill Companion')&&quick.includes('Show unans
 assert.ok(header.includes('sticky top-0')&&header.includes('beforeunload'));
 console.log('Profile grouped fields, explicit identity reuse, private questionnaire storage, preference modes and QuickFill polish contracts passed.');
 
-assert.ok(profile.includes('My profile GPA is weighted')&&profile.includes('My profile GPA is unweighted'));
+assert.ok(profile.includes('My GPA is weighted')&&profile.includes('My GPA is unweighted'));
 assert.ok(read('app/discover/page.tsx').includes('/fit-profile?edit=1')&&read('app/colleges/[id]/page.tsx').includes('/fit-profile?edit=1'));
 
 assert.ok(profile.includes('full_name: name.trim()')&&profile.includes('profileDisplayName(firstName,lastName')&&profile.includes('originalName.current')&&profile.includes('setDetails(nextDetails)'));
+
+const academic=profile.slice(profile.indexOf('<section id="academic-information"'),profile.indexOf('<section id="athletic-information"'));
+assert.ok(academic.includes('>GPA *</b>')&&!academic.includes('>Profile GPA *</b>'));
+const gpaFields=academic.indexOf('keys={["weighted_gpa","unweighted_gpa"]}'),majorField=academic.indexOf('Academic interests / possible majors'),testFields=academic.indexOf('keys={["act_score","sat_score"]}');
+assert.ok(gpaFields>=0&&gpaFields<majorField&&majorField<testFields,'GPA fields, academic interests and optional tests must appear in that order');
+assert.ok(detailFields.includes('keys.includes(f.key)'));
