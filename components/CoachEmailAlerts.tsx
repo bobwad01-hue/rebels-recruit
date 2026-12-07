@@ -81,6 +81,20 @@ export default function CoachEmailAlerts({ variant = 'bell', compact = false, me
   const autoSyncAttempted = useRef(false);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<'pending' | 'reviewed'>('pending');
+  const [reviewBusy,setReviewBusy]=useState(false);
+  const [reviewError,setReviewError]=useState('');
+  const reviewLock=useRef(false);
+  async function markCoachEmailsReviewed(id?:string){
+    if(reviewLock.current)return;
+    reviewLock.current=true;setReviewBusy(true);setReviewError('');
+    try{
+      const client=createClient();const {data:{user}}=await client.auth.getUser();if(!user)throw Error('Sign in again.');
+      let ids=id?[id]:[] as string[];
+      if(!id){const cutoff=new Date().toISOString();for(let start=0;;start+=100){const result=await client.from('gmail_recruiting_messages').select('id').eq('athlete_user_id',user.id).is('reviewed_at',null).lte('received_at',cutoff).order('received_at',{ascending:false}).order('id').range(start,start+99);if(result.error)throw result.error;const rows=result.data||[];ids.push(...rows.map(row=>row.id));if(rows.length<100)break;}}
+      for(const emailId of ids){const response=await fetch('/api/coach-emails/review',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({emailId})});if(!response.ok)throw Error('Some emails could not be marked reviewed.');}
+    }catch{setReviewError('Could not mark all selected coach emails reviewed. Please try again.');}
+    finally{reviewLock.current=false;setReviewBusy(false);window.dispatchEvent(new Event('rltnl:coach-emails-updated'));router.refresh();}
+  }
   const popoverRef = useRef<HTMLDivElement>(null);
   const senderBackfillAttempted = useRef(false);
 
@@ -435,17 +449,19 @@ export default function CoachEmailAlerts({ variant = 'bell', compact = false, me
               )}
             </div>
           )}
+          {reviewError&&<p role="alert" className="p-2 text-xs text-red-700">{reviewError}</p>}
+          {loaded&&!error&&count>0&&<button type="button" disabled={reviewBusy} onClick={()=>void markCoachEmailsReviewed()} className="mb-2 flex w-full justify-end text-xs font-bold text-red-700 disabled:opacity-50">Mark all coach emails reviewed</button>}
           {error ? <p className="p-2 text-sm text-red-700">Could not load alerts.</p>
             : !loaded ? <p className="p-2 text-sm text-slate-600">Loading…</p>
-            : count === 0 ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">No coach emails currently need review.</p>
+            : count === 0 ? <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">You're all caught up on coach emails.</p>
             : <div className="space-y-2">{items.slice(0, 5).map((email) =>
-                <Link key={email.id} href={detailsUrl(email)} onClick={() => setOpen(false)}
+                <div key={email.id} className="relative"><Link href={detailsUrl(email)} onClick={() => setOpen(false)}
                   className="block rounded-xl border p-3 transition-colors hover:border-red-200 hover:bg-red-50">
-                  <div className="font-black text-sm">{sender(email)}</div>
+                  <div className="font-black text-sm pr-7">{sender(email)}</div>
                   <div className="mt-0.5 text-xs text-slate-500">{school(email)} · {received(email)}</div>
                   <div className="mt-2 line-clamp-2 break-words text-xs text-slate-700">{email.subject || 'New recruiting email'}</div>
                   <div className="mt-2 flex items-center gap-1 text-xs font-bold text-red-700">Review email <ChevronRight size={14} /></div>
-                </Link>)}</div>}
+                </Link><button type="button" disabled={reviewBusy} title="Mark coach email reviewed" aria-label={"Mark coach email reviewed: "+sender(email)} onClick={()=>void markCoachEmailsReviewed(email.id)} className="absolute right-2 top-2 rounded-md p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-50"><CheckCircle2 size={17}/></button></div>)}</div>}
           {(messageUnread+directUnread)>0&&<Link href="/messages" onClick={()=>setOpen(false)} className="mt-3 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-bold text-red-800">
             <span>Unread RLTNL messages</span><span className="rounded-full bg-red-600 px-2 py-0.5 text-xs text-white">{messageUnread+directUnread}</span>
           </Link>}

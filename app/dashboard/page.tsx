@@ -28,6 +28,7 @@ import HomeWhereWeStand from "@/components/HomeWhereWeStand";
 import AthleteFirstRun from "@/components/AthleteFirstRun";
 import PendingParentApprovals, { type PendingParentRequest } from "@/components/PendingParentApprovals";
 import ReminderStickyBoard from "@/components/ReminderStickyBoard";
+import AthleteHomeRefresh from "@/components/AthleteHomeRefresh";
 import { createClient } from "@/lib/supabase-server";
 import { createAdminClient } from "@/lib/supabase-admin";
 import {
@@ -114,11 +115,13 @@ export default async function Dashboard({
     milestoneRows,
     fitProfile,
     athleteProfile,
+    openTaskCount,
+    openReminderCount,
   ] = await Promise.all([
     supabase
       .from("athlete_colleges")
       .select(
-        "id,status,college_id,created_at,archived_at,colleges(id,name,division,state)",
+        "id,status,college_id,created_at,archived_at,colleges(id,name,division,state,website,logo_url)",
       )
       .eq("athlete_user_id", uid),
     admin
@@ -136,7 +139,7 @@ export default async function Dashboard({
         "id,title,note,due_date,status,coach_id,college_id,color,sort_order,reminder_kind,interaction_id,colleges(id,name),college_coaches(id,first_name,last_name)",
       )
       .eq("athlete_user_id", uid)
-      .in("status", ["open", "snoozed"])
+      .in("status", ["open", "snoozed", "overdue"])
       .order("sort_order", { ascending: true, nullsFirst: false })
       .order("due_date", { ascending: true, nullsFirst: false })
       .limit(50),
@@ -183,11 +186,14 @@ export default async function Dashboard({
       : (Promise.resolve({ data: [] }) as any),
     supabase.from("college_fit_profiles").select("completed_at").eq("user_id", uid).maybeSingle(),
     supabase.from("athlete_profiles").select("class_year").eq("user_id", uid).maybeSingle(),
+    supabase.from("advisor_tasks").select("id",{count:"exact",head:true}).eq("athlete_user_id",uid).neq("status","completed"),
+    supabase.from("reminders").select("id",{count:"exact",head:true}).eq("athlete_user_id",uid).in("status",["open","snoozed","overdue"]),
   ]);
   const sourceIssues = [
     colleges.error && "school relationships",
     interactions.error && "recruiting activity",
     reminders.error && "reminders",
+    (openTaskCount.error||openReminderCount.error)&&"open Next Step totals",
     profile.error && "profile details",
     coachRelationships.error && "coach relationships",
     tasks.error && "advisor-assigned Next Steps",
@@ -215,10 +221,10 @@ export default async function Dashboard({
       "older recruiting activity beyond the 200 most recent records used for this snapshot",
     );
   const activeColleges = (colleges.data || []).filter(
-      (x: any) => !x.archived_at,
+      (x: any) => !x.archived_at&&!String(x.status||"").toLowerCase().includes("stop"),
     ),
     activeCoaches = (coachRelationships.data || []).filter(
-      (x: any) => !x.archived_at,
+      (x: any) => !x.archived_at&&activeColleges.some((school:any)=>school.college_id===x.college_id),
     );
   const interactionCollegeMap = new Map(
     (colleges.data || []).map((row: any) => [
@@ -275,7 +281,7 @@ export default async function Dashboard({
     const coachReplies=activity.filter((x:any)=>String(x.initiated_by||'').toLowerCase().includes('coach')||String(x.type||'').toLowerCase().includes('received')).length;
     const upcoming=eventRows.filter((e:any)=>e.college_id===id&&e.date>=new Date().toISOString().slice(0,10)).sort((a:any,b:any)=>String(a.date).localeCompare(String(b.date)))[0];
     const offer=(offerRows||[]).find((o:any)=>o.college_id===id);
-    return {collegeId:id,lastContact:last,coachReplies,contactCount:activity.length,upcoming:upcoming?.name||null,offerStatus:offer?.status||null,deadline:offer?.decision_deadline||null};
+    return {collegeId:id,logoUrl:one(rel.colleges)?.logo_url||null,website:one(rel.colleges)?.website||null,lastContact:last,coachReplies,contactCount:activity.length,upcoming:upcoming?.name||null,offerStatus:offer?.status||null,deadline:offer?.decision_deadline||null};
   });
   const ownPlan=preview.active?null:await loadOwnRecruitingPlan().catch(()=>null);
   const smartMoves = ownPlan?.moves || (preview.active?buildSmartNextMoves({
@@ -379,13 +385,14 @@ export default async function Dashboard({
         {parentRequestError && !preview.active && <div role="alert" className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-semibold text-amber-900">Parent / Guardian requests could not be loaded. <Link href="/manage-access" className="underline">Review them in Manage Access</Link>.</div>}
         {pendingParentRequests.length > 0 && <PendingParentApprovals requests={pendingParentRequests} />}
         {!preview.active && <AthleteFirstRun athleteId={uid} fitComplete={!!fitProfile.data?.completed_at} hasSchools={intelligence.activeSchools > 0} />}
-        <div className="grid xl:grid-cols-[minmax(0,1fr)_250px] gap-6 items-start"><div className="min-w-0">
+        {!preview.active&&<AthleteHomeRefresh/>}
+        <div className="grid xl:grid-cols-[minmax(0,1fr)_290px] gap-6 items-start"><div className="min-w-0">
         <section className="card w-full min-w-0 p-4 sm:p-5 mb-6">
           <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 min-w-0">
             <div className="min-w-0">
               <div className="rr-eyebrow">RECRUITING OVERVIEW</div>
               <h2 className="text-xl sm:text-2xl font-black mt-1">{stageCopy.title}</h2>
-              <p className="muted text-sm mt-1">{stageCopy.detail}</p>
+              <p className="muted text-sm mt-1">{recruitingStage==="decide"?"You have reached the offer stage. Compare your options and decide what fits you best.":stageCopy.detail}</p>
             </div>
             {(recruitingStage==="momentum"||recruitingStage==="decide"||recruitingStage==="committed")&&(<Link
               href={ph("/health")}
@@ -394,7 +401,7 @@ export default async function Dashboard({
               <div className="rr-metric-label">Recruiting Health</div>
               <div className="mt-2"><RecruitingHealthScore score={intelligence.score} health={intelligence.health} size="sm"/></div>
               <div className="text-xs font-black mt-2 inline-flex items-center gap-1">
-                See what affects it <ArrowRight size={12} />
+                View health details <ArrowRight size={12} />
               </div>
             </Link>)}
           </div>
@@ -405,13 +412,14 @@ export default async function Dashboard({
               href={ph("/connections")}
             />
             <SnapshotMetric
-              label={recruitingStage==="decide"?"Schools at Offer Stage":"Needs Follow-Up"}
+              label={recruitingStage==="decide"?"Offer-Stage Schools":"Needs Follow-Up"}
               value={recruitingStage==="decide"?(ownPlan?.offerCount??outcome.offerCount):needsFollowUp}
               href={ph(recruitingStage==="decide"?"/offers":"/connections")}
             />
             <SnapshotMetric
-              label="Open Tasks"
-              value={intelligence.openNextMoves}
+              label="Open Next Steps"
+              value={openTaskCount.error||openReminderCount.error?"—":(openTaskCount.count??0)+(openReminderCount.count??0)}
+              detail={openTaskCount.error||openReminderCount.error?undefined:`${openTaskCount.count??0} saved · ${openReminderCount.count??0} reminders`}
               href={ph("/game-plan#next-moves")}
             />
           </div>
@@ -425,10 +433,10 @@ export default async function Dashboard({
             </div><Link href={ph("/fit-profile")} className="btn shrink-0">Complete College Fit Survey <ArrowRight size={15} /></Link></div>
           </section>
         )}
-        {(upcomingEventCards.length>0||eventFollowups.length>0)&&<section className="card mb-6 p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><div className="rr-eyebrow">RECRUITING EVENTS</div><h2 className="font-black text-lg">Your upcoming events</h2></div><Link href={ph("/events")} className="text-xs font-bold text-red-700 hover:underline">View Events <ArrowRight size={12} className="inline"/></Link></div><div className="mt-3 divide-y">{upcomingEventCards.map((e:any)=><Link key={e.id} href={ph("/events/"+e.id+"/prep")} className="flex items-center justify-between gap-3 py-3 hover:text-red-700"><div><b className="text-sm">{e.name}</b><p className="muted text-xs">{new Date(e.date+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})} · {e.location||e.type}</p></div><span className="shrink-0 text-xs font-bold text-orange-700">Event Prep →</span></Link>)}</div>{eventFollowups.length>0&&<Link href={ph("/events?tab=mine")} className="mt-2 block rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm font-bold text-orange-800">{eventFollowups.length} past {eventFollowups.length===1?"event needs":"events need"} a debrief →</Link>}</section>}
+        {<section className="card mb-6 p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><div className="rr-eyebrow">RECRUITING EVENTS</div><h2 className="font-black text-lg">Your Recruiting Events</h2></div><Link href={ph("/events")} className="text-xs font-bold text-red-700 hover:underline">View Events <ArrowRight size={12} className="inline"/></Link></div><div className="mt-3 divide-y">{upcomingEventCards.length===0&&<div className="flex items-start gap-3 py-2 text-sm"><CalendarDays size={18} className="mt-0.5 shrink-0 text-slate-500"/><div><b>{athleteEvents.error?"Upcoming events unavailable":"No upcoming events planned"}</b><p className="muted text-xs mt-1">{athleteEvents.error?"Refresh to try again.":"Explore camps, showcases and campus visits."}</p></div></div>}{upcomingEventCards.map((e:any)=><Link key={e.id} href={ph("/events/"+e.id+"/prep")} className="flex items-center justify-between gap-3 py-3 hover:text-red-700"><div><b className="text-sm">{e.name}</b><p className="muted text-xs">{new Date(e.date+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})} · {e.location||e.type}</p></div><span className="shrink-0 text-xs font-bold text-orange-700">Event Prep →</span></Link>)}</div>{eventFollowups.length>0&&<Link href={ph("/events?tab=mine")} className="mt-2 block rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm font-bold text-orange-800">{eventFollowups.length} past {eventFollowups.length===1?"event needs":"events need"} a debrief →</Link>}</section>}
         <HomeWhereWeStand athleteId={uid} preview={preview.active} summaries={schoolSummaries}/>
-        </div><div className="hidden xl:block sticky top-5"><ReminderStickyBoard initial={reminders.data || []} athleteId={uid} editable={!preview.active}/></div></div>
-        <div className="xl:hidden card p-4 sm:p-5 mb-6"><ReminderStickyBoard initial={reminders.data || []} athleteId={uid} editable={!preview.active}/></div>
+        </div><div id="my-reminders" className="hidden xl:block sticky top-5 scroll-mt-6"><ReminderStickyBoard initial={reminders.data || []} athleteId={uid} editable={!preview.active}/></div></div>
+        <div id="my-reminders-mobile" className="xl:hidden px-2 mb-6"><ReminderStickyBoard initial={reminders.data || []} athleteId={uid} editable={!preview.active}/></div>
      </div>
     </AppShell>
   );
@@ -437,10 +445,12 @@ function SnapshotMetric({
   label,
   value,
   href,
+  detail,
 }: {
   label: string;
   value: any;
   href: string;
+  detail?:string;
 }) {
   return (
     <Link
@@ -448,7 +458,7 @@ function SnapshotMetric({
       className="px-4 py-4 min-w-0 hover:bg-white transition-colors"
     >
       <div className="rr-metric-value !text-2xl">{value}</div>
-      <div className="rr-metric-label break-words mt-1">{label}</div>
+      <div className="rr-metric-label break-words mt-1">{label}</div>{detail&&<div className="mt-1 text-xs text-slate-500">{detail}</div>}
     </Link>
   );
 }
