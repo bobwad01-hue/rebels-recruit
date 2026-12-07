@@ -10,7 +10,7 @@ const date=(v:any)=>v?String(v).slice(0,10):'';
 const label=(v:any)=>String(v||'').replace(/[\r\n]+/g,' ').trim();
 export default function RecruitingIntelligenceExport({selectedAthlete,allowedAthleteIds,endpoint='/api/advisors/intelligence'}:{selectedAthlete?:string;allowedAthleteIds:string[];endpoint?:string}){
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[format,setFormat]=useState('both');
- const [scope,setScope]=useState('all');
+ const [scope,setScope]=useState(selectedAthlete&&allowedAthleteIds.includes(selectedAthlete)?'selected':'all');
  const validSelection=Boolean(selectedAthlete&&allowedAthleteIds.includes(selectedAthlete));
  useEffect(()=>{if(!validSelection)setScope('all')},[validSelection]);
  async function run(){
