@@ -37,3 +37,5 @@ assert(tasks.includes('aria-labelledby="assign-next-step-title"')&&tasks.include
 assert(tasks.includes("['open','overdue','completed','all']")&&tasks.includes('Search Next Steps')&&tasks.includes("requestedStatus&&!requestedTitle")&&tasks.includes("if(requestedTitle)setTitle(requestedTitle)"));
 assert(tasks.includes(".in('id',ids).in('athlete_user_id',[...allowed])")&&tasks.includes("om.preview")&&tasks.includes("filter(id=>players.some"));
 console.log('Consolidated Next Steps workspace and legacy links smoke checks passed.');
+
+assert(page.includes("className={`px-3 py-2 rounded-xl border text-sm font-bold ${mode===m?'bg-slate-900 text-white':'bg-white'}`}")&&tasks.includes("className={`px-3 py-2 rounded-xl border text-sm font-bold ${mode===m?'bg-slate-900 text-white':'bg-white'}`}"),'Message and Next Step recipient modes share navy selection styling');
