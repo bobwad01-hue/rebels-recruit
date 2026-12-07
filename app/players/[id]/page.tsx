@@ -27,6 +27,7 @@ import SmartNextMoves, {
 } from "@/components/SmartNextMoves";
 import { createClient } from "@/lib/supabase-browser";
 import { buildRecruitingIntelligence } from "@/lib/recruiting-intelligence";
+import { RECRUITING_JOURNEY, JOURNEY_ORDER, normalizeJourneyStage } from "@/lib/recruiting-journey";
 import { addPreviewToHref, type OwnerPreview } from "@/lib/owner-preview";
 const one = (v: any) => (Array.isArray(v) ? v[0] : v);
 const fmt = (d: any) =>
@@ -49,6 +50,9 @@ function Player360Content() {
     [interactions, setInteractions] = useState<any[]>([]),
     [reminders, setReminders] = useState<any[]>([]),
     [tasks, setTasks] = useState<any[]>([]),
+    [offers, setOffers] = useState<any[]>([]),
+    [offersUnavailable, setOffersUnavailable] = useState(false),
+    [showAllWork, setShowAllWork] = useState(false),
     [events, setEvents] = useState<any[]>([]),
     [permissions, setPermissions] = useState<any>(null),
     [signatureProfile, setSignatureProfile] = useState<any>({}),
@@ -88,6 +92,7 @@ function Player360Content() {
             : new URLSearchParams(),
         pr = sp.get("previewRole"),
         pa = sp.get("previewAthlete");
+      let verifiedPreview = false;
       if (
         r === "owner" &&
         ["athlete", "parent", "advisor"].includes(String(pr)) &&
@@ -111,6 +116,7 @@ function Player360Content() {
             .maybeSingle();
           if (t) {
             r = String(pr);
+            verifiedPreview = true;
             setPreview({ active: true, role: pr as any, athleteId: id });
             if (r === "parent")
               setPermissions({
@@ -150,11 +156,15 @@ function Player360Content() {
         // Full Parent access depends on the active connection, never legacy section flags.
         setPermissions({});
       }
+      if(r==="advisor"&&!verifiedPreview){
+        const {data:grants,error:grantError}=await c.from("athlete_advisor_assignments").select("athlete_user_id").eq("advisor_user_id",user.id).eq("athlete_user_id",id).eq("status","active").limit(1);
+        if(grantError||!grants?.length){setError("This athlete has not granted active Advisor access.");setLoading(false);return;}
+      }
       if(user.id!==id&&r!=="parent"){
         const {data:allowed,error:accessError}=await c.rpc("can_access_athlete",{a:id});
         if(accessError||!allowed){setError("You do not currently have access to this athlete's recruiting information.");setLoading(false);return;}
       }
-      const [p, ap, cs, ch, int, re, ta, ae, sig, fit] = await Promise.all([
+      const [p, ap, cs, ch, int, re, ta, ae, sig, fit, offerResult] = await Promise.all([
         c
           .from("profiles")
           .select("id,full_name,email,avatar_url,profile_completed_at,timezone")
@@ -176,7 +186,7 @@ function Player360Content() {
         c
           .from("interactions")
           .select(
-            "id,college_id,coach_id,type,note,date,date_precision,created_at,initiated_by",
+            "id,college_id,coach_id,type,note,date,date_precision,created_at,initiated_by,source",
           )
           .eq("athlete_user_id", id)
           .order("date", { ascending: false, nullsFirst:false })
@@ -186,13 +196,11 @@ function Player360Content() {
           .select(
             "id,title,due_date,status,colleges(id,name),college_coaches(id,first_name,last_name)",
           )
-          .eq("athlete_user_id", id)
-          .limit(50),
+          .eq("athlete_user_id", id),
         c
           .from("advisor_tasks")
-          .select("id,title,description,due_date,status")
-          .eq("athlete_user_id", id)
-          .limit(50),
+          .select("id,title,description,due_date,status,created_by_user_id,athlete_user_id")
+          .eq("athlete_user_id", id),
         c
           .from("athlete_events")
           .select(
@@ -201,6 +209,7 @@ function Player360Content() {
           .eq("athlete_user_id", id),
         fetch(`/api/profile/email-signature?athlete=${id}`,{cache:"no-store"}).then(async(r)=>({ok:r.ok,data:r.ok?await r.json():null})).catch(()=>({ok:false,data:null})),
         c.from("college_fit_profiles").select("completed_at,updated_at,academic_interests,divisions,school_sizes,settings,weather_preferences,campus_experience,city_access_preferences,competition_preferences,religious_affiliation_preferences,school_types,top_priorities,max_drive_minutes,distance_importance,max_annual_cost,cost_importance,athletic_aid_required,notes").eq("user_id", id).maybeSingle(),
+        ["advisor","admin","owner"].includes(r) ? c.from("athlete_school_offers").select("college_id,status,decision_deadline").eq("athlete_user_id",id) : Promise.resolve({data:[],error:null}),
       ]);
       const failures = [
         p.error && "player profile",
@@ -260,6 +269,7 @@ function Player360Content() {
       );
       setReminders(re.data || []);
       setTasks(ta.data || []);
+      setOffers(offerResult.data || []);setOffersUnavailable(Boolean(offerResult.error));
       setEvents(
         (ae.data || [])
           .map((x: any) => ({
@@ -273,23 +283,28 @@ function Player360Content() {
       setLoading(false);
     })();
   }, [id]);
+  const staffView = ["advisor","admin","owner"].includes(role);
+  const staffSchools = useMemo(()=>colleges.filter(x=>!x.archived_at&&!String(x.status||"").toLowerCase().includes("stop")),[colleges]);
+  const staffCoaches = useMemo(()=>coaches.filter(x=>staffSchools.some(s=>s.college_id===x.college_id)),[coaches,staffSchools]);
   const intelligence = useMemo(
     () =>
       buildRecruitingIntelligence({
-        colleges,
-        coaches,
+        colleges:staffView?staffSchools:colleges,
+        coaches:staffView?staffCoaches:coaches,
+        offers:staffView?offers:[],
         interactions,
         reminders,
         tasks,
         events,
         healthProfile:{classYear:player?.class_year||null,profileComplete:!!player?.profile_completed_at,fitComplete:!!player?.fit_completed_at},
       }),
-    [colleges, coaches, interactions, reminders, tasks, events, player?.class_year, player?.profile_completed_at, player?.fit_completed_at],
+    [colleges, coaches, interactions, reminders, tasks, events, staffView, staffSchools, staffCoaches, offers, player?.class_year, player?.profile_completed_at, player?.fit_completed_at],
   );
   const moves = useMemo(
     () => role==="parent"?(parentPlan?.moves||[]):buildSmartNextMoves({ tasks, coaches, colleges, events, interactions }),
     [role,parentPlan,tasks, coaches, colleges, events, interactions],
   );
+  const advisorPriorities = useMemo(()=>buildSmartNextMoves({tasks:[],coaches:staffCoaches,colleges:staffSchools,events,interactions,offers,timezone:player?.timezone||"America/Chicago"}),[staffCoaches,staffSchools,events,interactions,offers,player?.timezone]);
   const parent = role === "parent",
     athleteView = role === "athlete",
     advisor = role === "advisor" || role === "owner" || role === "admin",
@@ -351,7 +366,7 @@ function Player360Content() {
     label === "Recruiting Health"
       ? athleteView
         ? ph("/health")
-        : "#recruiting-intelligence"
+        : advisor ? "#health-details" : "#recruiting-intelligence"
       : label === "Open Next Steps"
         ? parent
           ? parentHref("/parent/goals")
@@ -362,19 +377,27 @@ function Player360Content() {
           ? parent
             ? parentHref("/parent/events#tracked-events")
             : advisor
-              ? "/events"
+              ? "#planned-events"
               : ph("/events")
           : parent
             ? parentHref("/parent/connections")
             : advisor
-              ? `/advisors/connections?player=${id}`
+              ? (label==="Active Schools"||label==="Offer-Stage Schools"?"#active-schools":staffHref("/connections"))
               : ph("/connections");
-  const currentColleges = colleges.filter((x) => !x.archived_at).sort((a,b)=>parent?(parentPlan?.schoolRanks?.[a.id]||99999)-(parentPlan?.schoolRanks?.[b.id]||99999)||String(one(a.colleges)?.name).localeCompare(String(one(b.colleges)?.name)):0),
+  const currentColleges = (advisor?[...staffSchools]:colleges.filter((x) => !x.archived_at)).sort((a,b)=>parent?(parentPlan?.schoolRanks?.[a.id]||99999)-(parentPlan?.schoolRanks?.[b.id]||99999)||String(one(a.colleges)?.name).localeCompare(String(one(b.colleges)?.name)):advisor?JOURNEY_ORDER[normalizeJourneyStage(b.status)]-JOURNEY_ORDER[normalizeJourneyStage(a.status)]||String(one(a.colleges)?.name||"").localeCompare(String(one(b.colleges)?.name||"")):0),
     visibleConnections = showConnections
       ? currentColleges
       : currentColleges.slice(0, 5);
   const plannedEvents = events.filter(e=>e.status==="going"&&e.date>=localCalendarDay(player?.timezone||"America/Chicago")).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   const recentActivity = recentDatedActivity(interactions,5);
+  const stageCounts=RECRUITING_JOURNEY.slice().reverse().map(stage=>({stage,count:currentColleges.filter(s=>normalizeJourneyStage(s.status)===stage).length})).filter(x=>x.count>0);
+  const localToday=localCalendarDay(player?.timezone||"America/Chicago");
+  const openWork=[...tasks.filter(t=>t.status!=="completed").map(t=>({...t,source:t.created_by_user_id===t.athlete_user_id?"Athlete-created Next Step":t.created_by_user_id?"Staff-assigned Next Step":"Saved Next Step"})),...reminders.filter(r=>["open","snoozed"].includes(r.status)).map(r=>({...r,source:"Athlete reminder"}))].sort((a,b)=>String(a.due_date||"9999").localeCompare(String(b.due_date||"9999"))||String(a.title||"").localeCompare(String(b.title||"")));
+  const taskHref=ph(`/messages?tab=tasks&player=${id}`);
+  const priorityHref=(m:any)=>m.kind==="offer_review"?"#active-schools":m.kind==="offer_deadline"?(m.college?.id?staffHref(`/colleges/${m.college.id}`):"#active-schools"):m.kind==="missing_coach"?"#active-schools":m.kind==="event"||m.kind==="event_followup"?"#planned-events":staffHref(m.href);
+  const priorityAction=(m:any)=>m.kind==="offer_review"?"Review offer-stage schools":m.kind==="offer_deadline"?"Review school relationship":m.kind==="missing_coach"?"Review school connections":m.kind==="event"||m.kind==="event_followup"?"Review planned events":"Review coach relationship";
+  const priorityAssign=(m:any)=>ph(`/messages?tab=tasks&player=${id}&assign=1&title=${encodeURIComponent(m.title)}&description=${encodeURIComponent(m.detail)}`);
+  const staffMetricAction=(label:string)=>label==="Recruiting Health"?"View health details":label==="Active Schools"||label==="Offer-Stage Schools"?"View schools":label==="Open Next Steps"?"View Next Steps":label==="Planned Events"?"View planned events":"View connections";
   const activeCoachCount = coaches.filter(c=>currentColleges.some(s=>s.college_id===c.college_id)).length;
   if (loading)
     return (
@@ -401,7 +424,8 @@ function Player360Content() {
     <AppShell>
       <div className="max-w-7xl mx-auto px-4 sm:px-5 md:px-8 py-6">
         <div className="flex items-center gap-4 sm:gap-5 mb-5">
-          {(athleteView||advisor)&&!preview.active&&<PlayerPhotoUpload photoOnly athleteId={id} name={player?.full_name||"Player"} initialUrl={player?.avatar_url} onSaved={(avatar_url)=>setPlayer((p:any)=>({...p,avatar_url}))}/>}
+          {(athleteView||role==="admin"||role==="owner")&&!preview.active&&<PlayerPhotoUpload photoOnly athleteId={id} name={player?.full_name||"Player"} initialUrl={player?.avatar_url} onSaved={(avatar_url)=>setPlayer((p:any)=>({...p,avatar_url}))}/>}
+          {role==="advisor"&&<div className="h-20 w-20 sm:h-24 sm:w-24 shrink-0 rounded-2xl border bg-slate-100 overflow-hidden grid place-items-center font-black text-slate-500">{player?.avatar_url?<img src={player.avatar_url} alt="" className="h-full w-full object-cover"/>:String(player?.full_name||"Player").split(/\s+/).slice(0,2).map(n=>n[0]).join("").toUpperCase()}</div>}
           <div className="min-w-0 flex-1"><PageHeader
             title={player?.full_name || "Player"}
             eyebrow="PLAYER 360° SNAPSHOT"
@@ -412,9 +436,9 @@ function Player360Content() {
           {[
             ["Recruiting Health", parent?(parentPlan?.health?.score??"—"):`${intelligence.score}`, parent?(parentPlan?.health?.label||"Unavailable"):intelligence.health],
             ["Active Schools", intelligence.activeSchools, ""],
-            [parent?"Offer-Stage Schools":"Target Schools", parent?(parentPlan?.offerCount??"—"):intelligence.targetSchools, parent?"Includes active offer records":""],
+            [parent||advisor?"Offer-Stage Schools":"Target Schools", parent?(parentPlan?.offerCount??"—"):advisor?stageCounts.find(x=>x.stage==="Offer")?.count||0:intelligence.targetSchools, parent?"Includes active offer records":""],
             ["Active Coach Relationships", activeCoachCount, "At active schools"],
-            ["Open Next Steps", parent ? reminders.filter((r: any) => ["open", "snoozed"].includes(r.status)).length + tasks.filter((t: any) => t.status !== "completed").length : moves.length, ""],
+            ["Open Next Steps", advisor ? openWork.length : parent ? reminders.filter((r: any) => ["open", "snoozed"].includes(r.status)).length + tasks.filter((t: any) => t.status !== "completed").length : moves.length, ""],
             ["Planned Events", plannedEvents.length, "Marked Going"],
           ].map(([label, value, sub]: any) => (
             <Metric
@@ -423,6 +447,7 @@ function Player360Content() {
               value={value}
               sub={sub}
               href={metricHref(label)}
+              action={advisor?staffMetricAction(label):undefined}
             />
           ))}
         </div>
@@ -436,15 +461,20 @@ function Player360Content() {
               <div>
                 <div className="rr-eyebrow">RECRUITING INTELLIGENCE</div>
                 <h2 className="font-black text-xl mt-1">
-                  What matters right now
+                  {advisor?"Advisor Priorities":"What matters right now"}
                 </h2>
                 <p className="muted text-sm mt-1">
-                  Signals surface what deserves attention and why, based on relationships, recruiting activity, open work and upcoming events.
+                  {advisor?"Recommendations based on recorded relationships, offers and upcoming events. Verify recent contact before assigning follow-up.":"Signals surface what deserves attention and why, based on relationships, recruiting activity, open work and upcoming events."}
                 </p>
               </div>
               <Target size={22} />
             </div>
-            {parent?<div className="mt-4 space-y-3">{parentPlan?<><div className="rr-priority-card p-4"><h3 className="font-black">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.title}</h3><p className="text-sm mt-2">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.detail}</p><Link href={parentHref(PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.href||"/parent/goals")} className="text-sm font-bold text-red-700 mt-3 inline-block">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.action||"Review Next Steps"} →</Link></div>{moves.filter((m:any)=>m.kind!=="task").slice(0,4).map((m:any)=><Link key={m.id} href={parentHref(m.kind==="offer_deadline"?"/parent/offers?view=deadlines":m.href)} className="flex items-center gap-3 border rounded-xl p-3 rr-interactive-card"><div className="flex-1 min-w-0"><b className="text-sm">{m.kind==="offer_review"?"Review recorded offer details":m.title}</b><p className="muted text-xs mt-1">{m.detail}</p></div><ChevronRight size={16} className="text-slate-500 shrink-0"/></Link>)}</>:<p className="muted text-sm">Shared recommendations unavailable.</p>}</div>:<>{intelligence.topPriority ? (
+            {advisor?<div className="mt-4 space-y-3">
+              {offersUnavailable&&<p className="text-xs text-amber-700">Recorded offer details could not be loaded. Offer-stage schools are still shown.</p>}
+              {!advisorPriorities.length&&<p className="muted text-sm">No additional recommendations from recorded activity right now.</p>}
+              {advisorPriorities.slice(0,5).map((m,i)=><div key={m.id} className={i===0?"rr-priority-card p-4":"border-b last:border-b-0 py-3"}><div className="font-bold text-sm">{m.title}</div><p className="muted text-xs mt-1">{m.detail}</p><div className="flex flex-wrap gap-x-4 gap-y-2 mt-2"><Link href={priorityHref(m)} className="text-xs font-bold hover:underline">{priorityAction(m)} →</Link>{!preview.active&&<Link href={priorityAssign(m)} className="text-xs font-bold text-red-700 hover:underline">Assign Next Step →</Link>}</div></div>)}
+              <details id="health-details" className="rounded-xl border p-3 scroll-mt-24"><summary className="cursor-pointer text-sm font-bold">Recruiting Health breakdown</summary><div className="mt-3 space-y-2">{intelligence.categories.map(c=><div key={c.id} className="flex justify-between gap-3 text-sm"><span>{c.label}</span><b>{c.score}/{c.max}</b></div>)}</div></details>
+            </div>:parent?<div className="mt-4 space-y-3">{parentPlan?<><div className="rr-priority-card p-4"><h3 className="font-black">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.title}</h3><p className="text-sm mt-2">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.detail}</p><Link href={parentHref(PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.href||"/parent/goals")} className="text-sm font-bold text-red-700 mt-3 inline-block">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.action||"Review Next Steps"} →</Link></div>{moves.filter((m:any)=>m.kind!=="task").slice(0,4).map((m:any)=><Link key={m.id} href={parentHref(m.kind==="offer_deadline"?"/parent/offers?view=deadlines":m.href)} className="flex items-center gap-3 border rounded-xl p-3 rr-interactive-card"><div className="flex-1 min-w-0"><b className="text-sm">{m.kind==="offer_review"?"Review recorded offer details":m.title}</b><p className="muted text-xs mt-1">{m.detail}</p></div><ChevronRight size={16} className="text-slate-500 shrink-0"/></Link>)}</>:<p className="muted text-sm">Shared recommendations unavailable.</p>}</div>:<>{intelligence.topPriority ? (
               <div className="mt-4 rr-priority-card p-4">
                 <div className="font-black">
                   {parent ? "What to support next" : advisor ? "Priority signal" : "Do this next"}:{" "}
@@ -519,19 +549,20 @@ function Player360Content() {
             )}
           </section>
             {can("view_connections") && (
-            <section className="card p-5">
+            <section id="active-schools" className="card p-5 scroll-mt-24">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <div className="rr-eyebrow">CONNECTIONS</div>
                   <div className="flex items-center gap-2">
                     <School size={18} />
                     <h2 className="font-black text-lg">
-                      Priority Schools ({currentColleges.length})
+                      {advisor?"Active Schools":"Priority Schools"} ({currentColleges.length})
                     </h2>
                   </div>
                 </div>
 
               </div>
+              {advisor&&stageCounts.length>0&&<div className="flex flex-wrap gap-2 mt-3">{stageCounts.map(x=><div key={x.stage} className="rounded-lg bg-slate-50 border px-3 py-2"><span className="font-black text-base">{x.count}</span> <span className="text-xs text-slate-600">{x.stage}</span></div>)}</div>}
               <div className="mt-3 divide-y">
                 {visibleConnections.map((x) => {
                   const s = one(x.colleges);
@@ -610,13 +641,14 @@ function Player360Content() {
                   ? `Work ${String(player?.full_name||"the player").split(" ")[0]} is responsible for completing. Review progress here, and assign a new Next Step when coaching support is needed.`
                   : "Prioritized from your current recruiting state. As relationships, events and Next Steps change, this list changes too."}
             </p>
+            {advisor&&<div className="flex flex-wrap gap-2 mt-3">{!preview.active&&<Link href={ph(`/messages?tab=tasks&player=${id}&assign=1`)} className="btn btn-red">Assign Next Step</Link>}{!preview.active&&<Link href={taskHref} className="btn">View All Next Steps</Link>}</div>}
             {parent && (
               <Link href={parentHref("/parent/goals")} className="inline-flex mt-3 text-sm font-bold text-red-700 hover:underline">
                 View the athlete&apos;s actual Next Steps →
               </Link>
             )}
             <div className="mt-4">
-              {parent || advisor ? (
+              {advisor ? <div className="divide-y">{!openWork.length?<div className="py-4"><div className="font-bold text-sm">No open Next Steps</div><p className="muted text-sm mt-1">No saved tasks or open reminders. Assign a Next Step when support is needed.</p></div>:(showAllWork?openWork:openWork.slice(0,5)).map(w=>{const overdue=w.due_date&&String(w.due_date).slice(0,10)<localToday;return <div key={w.source+":"+w.id} className="py-3 flex items-start justify-between gap-3"><div className="min-w-0"><div className="font-bold text-sm">{w.title||"Recruiting follow-up"}</div><p className="muted text-xs mt-1">{w.source}{w.due_date?` · Due ${fmt(w.due_date)}`:" · No due date"}</p></div><span className={`text-xs font-bold shrink-0 ${overdue?"text-red-700":"text-slate-600"}`}>{overdue?"Overdue":w.status==="snoozed"?"Snoozed":"Open"}</span></div>})}{openWork.length>5&&<button type="button" className="btn mt-3" onClick={()=>setShowAllWork(v=>!v)}>{showAllWork?"View Less":`Show All ${openWork.length} Open Next Steps`}</button>}</div>:parent ? (
                 <div className="space-y-2">
                   {moves.slice(0, 6).map((m: any) => (
                     <Link
@@ -750,7 +782,7 @@ function Player360Content() {
           </section>
             {can("view_fit") && <SchoolFitPreferences fit={fitProfile} unavailable={fitUnavailable} name={player?.full_name||"Athlete"} compact/>}
             {can("view_events") && (
-          <section className="card p-5">
+          <section id="planned-events" className="card p-5 scroll-mt-24">
             <div className="rr-eyebrow">UPCOMING EVENTS</div>
             <div className="flex items-center gap-2">
               <CalendarDays size={18} />
@@ -784,7 +816,7 @@ function Player360Content() {
                         {parent
                           ? "Review Event"
                           : advisor
-                            ? "Review Attendance"
+                            ? "Browse Events"
                             : "Open Prep"}{" "}
                         →
                       </div>
@@ -796,7 +828,7 @@ function Player360Content() {
               href={parent ? parentHref("/parent/events") : ph("/events")}
               className="btn mt-3"
             >
-              Review All Events
+              {advisor?"Browse Events":"Review All Events"}
             </Link>
           </section>
         )}
@@ -811,18 +843,20 @@ function Metric({
   value,
   sub,
   href,
+  action,
 }: {
   label: string;
   value: any;
   sub?: string;
   href: string;
+  action?: string;
 }) {
   return (
     <Link href={href} className="rr-metric-card p-4 rr-interactive-card flex flex-col">
-      <div className="rr-metric-label">{label}</div>
+      <div className={`rr-metric-label ${action?"min-h-[2.8em]":""}`}>{label}</div>
       <div className="rr-metric-value">{value}</div>
       {sub && <div className="text-xs font-bold mt-1">{sub}</div>}
-      <div className="text-[11px] font-black mt-auto pt-2">Review →</div>
+      <div className="text-[11px] font-black mt-auto pt-2">{action||"Review"} →</div>
     </Link>
   );
 }
