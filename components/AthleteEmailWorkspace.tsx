@@ -1,0 +1,57 @@
+'use client';
+import {useCallback,useEffect,useRef,useState} from 'react';
+import {useRouter,useSearchParams} from 'next/navigation';
+import {History,SquarePen} from 'lucide-react';
+import PageHeader from '@/components/PageHeader';
+import WorkspaceTabs from '@/components/WorkspaceTabs';
+import RecruitingQuickComposer from '@/components/RecruitingQuickComposer';
+import CoachEmailsWorkspace from '@/components/CoachEmailsWorkspace';
+import {DEFAULT_TIMEZONE} from '@/lib/us-timezones';
+import {DATA_CHANGED_EVENT} from '@/lib/feedback';
+
+type EmailTab='compose'|'history';
+export default function AthleteEmailWorkspace(){
+ const router=useRouter(),sp=useSearchParams();
+ const previewAthlete=sp.get('previewRole')==='athlete'?sp.get('previewAthlete')||'':'';
+ const previewReadOnly=!!previewAthlete;
+ const tab:EmailTab=sp.get('tab')==='history'?'history':'compose';
+ const [busy,setBusy]=useState(false),[rows,setRows]=useState<any[]>([]),[timezone,setTimezone]=useState(DEFAULT_TIMEZONE),[loading,setLoading]=useState(true),[error,setError]=useState(''),[limited,setLimited]=useState(false),[reminderDetailsUnavailable,setReminderDetailsUnavailable]=useState(false);
+ const requestVersion=useRef(0);
+ const loadHistory=useCallback(async()=>{
+  const version=++requestVersion.current;
+  setLoading(true);setError('');
+  try{
+   const qs=new URLSearchParams();
+   if(previewAthlete){qs.set('previewRole','athlete');qs.set('previewAthlete',previewAthlete)}
+   const res=await fetch('/api/journey'+(qs.size?'?'+qs.toString():''),{cache:'no-store'});
+   const payload=await res.json().catch(()=>({}));
+   if(!res.ok)throw Error(payload.error||'Email history is temporarily unavailable.');
+   if(version!==requestVersion.current)return;
+   setRows(payload.activities||[]);setTimezone(payload.timezone||DEFAULT_TIMEZONE);setLimited(!!payload.truncated);setReminderDetailsUnavailable(!!payload.reminderDetailsUnavailable);
+  }catch(e){if(version===requestVersion.current){setRows([]);setError(e instanceof Error?e.message:'Email history is temporarily unavailable.')}}
+  finally{if(version===requestVersion.current)setLoading(false)}
+ },[previewAthlete]);
+ useEffect(()=>{
+  if(tab!=='history')return;
+  void loadHistory();
+  const changed=(e:Event)=>{if(['interaction','reminder','connection','coach'].includes((e as CustomEvent).detail?.entity))void loadHistory()};
+  window.addEventListener(DATA_CHANGED_EVENT,changed);
+  return()=>{requestVersion.current++;window.removeEventListener(DATA_CHANGED_EVENT,changed)};
+ },[tab,loadHistory]);
+ function changeTab(next:EmailTab){
+  if(next===tab||busy)return;
+  const qs=new URLSearchParams(sp.toString());
+  if(next==='history')qs.set('tab','history');else qs.delete('tab');
+  router.push('/compose-email'+(qs.size?'?'+qs.toString():''),{scroll:false});
+ }
+ return <>
+  <PageHeader title="Email" subtitle="Communicate with college coaches."/>
+  <WorkspaceTabs tabs={[{value:'compose',label:'Compose',icon:SquarePen},{value:'history',label:'Email History',icon:History}]} value={tab} onChange={changeTab} label="Email views">
+   {/* Keep the same composer mounted through tab changes, including attachments
+       that cannot be persisted to local storage. Never mount it in owner preview. */}
+   {!previewReadOnly&&<div hidden={tab!=='compose'} className={tab==='compose'?'':'hidden'}><RecruitingQuickComposer workspaceHeader onBusyChange={setBusy}/></div>}
+   {previewReadOnly&&tab==='compose'&&<div className="card p-5 text-sm text-slate-600">Email composition is unavailable in read-only preview.</div>}
+   {tab==='history'&&<CoachEmailsWorkspace rows={rows} readOnly={previewReadOnly} timezone={timezone} loading={loading} error={error} limited={limited} reminderDetailsUnavailable={reminderDetailsUnavailable} onRetry={loadHistory} inEmailWorkspace/>}
+  </WorkspaceTabs>
+ </>;
+}

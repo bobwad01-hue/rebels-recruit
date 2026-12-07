@@ -164,7 +164,7 @@ export default function NewActivityForm() {
     try{localStorage.removeItem(draftKey)}catch{}
     setDraftReady(false);announceDataChanged({entity:"interaction",action:"created",id:result.interaction.id,payload:result.interaction});
     if(result.reminder)announceDataChanged({entity:"reminder",action:"created",id:result.reminder.id,payload:result.reminder});
-    announceSuccessAfterReload(result.message);location.href=requestedAthlete?"/advisors/player/"+targetAthlete:"/journey";
+    announceSuccessAfterReload(result.message);location.href=requestedAthlete?"/advisors/player/"+targetAthlete:sp.get("returnTo")==="email-history"?"/compose-email?tab=history":"/journey";
    }catch(e:any){setMessage(e?.message||"Could not save interaction.")}finally{setSaving(false);saveLock.current=false}
   }
 

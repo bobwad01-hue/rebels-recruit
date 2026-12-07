@@ -29,8 +29,8 @@ function writeMyOwnSubject(profile:any,college=''){
  },sig);
 }
 
-type Props={readOnly?:boolean;initialSchool?:School;manualOnly?:boolean;onSent?:()=>void;onBusyChange?:(busy:boolean)=>void};
-export default function RecruitingQuickComposer({readOnly=false,initialSchool,manualOnly=false,onSent,onBusyChange}:Props){
+type Props={workspaceHeader?:boolean;readOnly?:boolean;initialSchool?:School;manualOnly?:boolean;onSent?:()=>void;onBusyChange?:(busy:boolean)=>void};
+export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=false,initialSchool,manualOnly=false,onSent,onBusyChange}:Props){
  const draftSchoolId=manualOnly?initialSchool?.id:undefined;
  const attachmentInputId=useId();
 
@@ -342,10 +342,10 @@ export default function RecruitingQuickComposer({readOnly=false,initialSchool,ma
  const previewSendBlocked=!validEmail(emailAddress)?'Select a valid recipient before sending.':!subject.trim()||!body.trim()?'Enter a subject and message before sending.':hasUnresolvedRecruitingSubjectFields(subject)?'Complete the subject placeholders before sending.':templateId!=='custom'&&/\[[A-Z][A-Z0-9 ’'&/.,-]{2,}\]/.test(body)?'Replace the bracketed template prompts with your own details before sending.':selectedCoach?.contact_verification_needed?'This coach requires contact verification before outreach.':selectedCoach&&selectedCoach.lifecycle_status!=='active'?'This coach is not currently active.':connected!==true?'Connect Gmail before sending.':loading||ccLoading?'Wait for recipient details to load.':undefined;
  const sendDisabled=busy||loading||ccLoading||readOnly||connected!==true||!validEmail(emailAddress)||!subject.trim()||!body.trim();
  return <section className="card w-full min-w-0 p-4 sm:p-5" aria-label="Compose recruiting email">
-  <div className="flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3">
+  <div className="flex flex-wrap items-start justify-between gap-3">{!workspaceHeader&&<div className="flex items-start gap-3">
    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700"><Mail size={20}/></div>
    <div className="min-w-0"><h2 className="text-lg font-black">Compose Email</h2>
-    <p className="mt-1 text-sm text-slate-600">Email any college coach, even without an existing Connection.</p></div></div><DraftStatus status={draftStatus}/>
+    <p className="mt-1 text-sm text-slate-600">Email any college coach, even without an existing Connection.</p></div></div>}<DraftStatus status={draftStatus}/>
   </div>
   {loading?<p className="mt-5 text-sm text-slate-600">Preparing your email composer…</p>:
   <form onSubmit={send} className="mt-5 space-y-4">

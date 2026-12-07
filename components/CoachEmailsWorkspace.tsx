@@ -7,9 +7,9 @@ import {groupAdvisorCommunications,journeyEmailMessages,communicationDateLabel,c
 import {safeAttachmentMetadata} from '@/lib/recruiting-email-display';
 
 type Mode='all'|'sent'|'received'|'follow';
-type Props={rows:any[];readOnly:boolean;parentView?:boolean;timezone?:string;loading?:boolean;error?:string;limited?:boolean;reminderDetailsUnavailable?:boolean;onRetry?:()=>void;relationshipHref?:(id:string,kind:'coach'|'school')=>string};
+type Props={rows:any[];readOnly:boolean;inEmailWorkspace?:boolean;parentView?:boolean;timezone?:string;loading?:boolean;error?:string;limited?:boolean;reminderDetailsUnavailable?:boolean;onRetry?:()=>void;relationshipHref?:(id:string,kind:'coach'|'school')=>string};
 
-export default function CoachEmailsWorkspace({rows,readOnly,parentView=false,timezone,loading,error,limited,reminderDetailsUnavailable,onRetry,relationshipHref}:Props){
+export default function CoachEmailsWorkspace({rows,readOnly,parentView=false,inEmailWorkspace=false,timezone,loading,error,limited,reminderDetailsUnavailable,onRetry,relationshipHref}:Props){
  const [mode,setMode]=useState<Mode>('all'),[range,setRange]=useState('90'),[query,setQuery]=useState(''),[selected,setSelected]=useState(''),[open,setOpen]=useState('');
  const reader=useRef<HTMLElement>(null);
  const emails=useMemo(()=>journeyEmailMessages(rows),[rows]);
@@ -24,18 +24,18 @@ export default function CoachEmailsWorkspace({rows,readOnly,parentView=false,tim
  useEffect(()=>{setOpen('');reader.current?.scrollTo({top:0});},[current?.id]);
  const date=(s:string)=>communicationDateLabel(s,timezone);
  const relation=(m:AdvisorMessage)=>m.coachId?(relationshipHref?.(m.coachId,'coach')||(!readOnly?'/coaches/'+encodeURIComponent(m.coachId):null)):m.collegeId?(relationshipHref?.(m.collegeId,'school')||(!readOnly?'/colleges/'+encodeURIComponent(m.collegeId):null)):null;
- const logHref=(m?:AdvisorMessage)=>'/activity/new?'+new URLSearchParams({type:'Email Received',initiated:'Coach',...(m?.collegeId?{college:m.collegeId}:{}),...(m?.coachId?{coach:m.coachId}:{})}).toString();
- const modes:{key:Mode;label:string}[]=[{key:'all',label:'All conversations'},{key:'sent',label:'Sent'},{key:'received',label:'Received'},...(!readOnly?[{key:'follow' as const,label:'Follow-Up'}]:[])];
+ const logHref=(m?:AdvisorMessage)=>'/activity/new?'+new URLSearchParams({type:'Email Received',initiated:'Coach',...(inEmailWorkspace?{returnTo:'email-history'}:{}),...(m?.collegeId?{college:m.collegeId}:{}),...(m?.coachId?{coach:m.coachId}:{})}).toString();
+ const modes:{key:Mode;label:string}[]=[{key:'all',label:'All conversations'},{key:'sent',label:'Sent'},{key:'received',label:'Received'},...(!readOnly?[{key:'follow' as const,label:'Needs Follow-Up'}]:[])];
  const selectThread=(id:string)=>{setSelected(id);setOpen('');};
  if(loading)return <div className="card p-10 text-center muted">Loading coach emails...</div>;
  if(error)return <div role="alert" className="card p-5 text-sm text-red-700">{error}{onRetry&&<button type="button" className="btn ml-3" onClick={onRetry}>Try Again</button>}</div>;
  return <section aria-label="Recorded coach emails">
-  {!readOnly&&<div className="mb-4 flex flex-wrap justify-end gap-2"><Link href={logHref()} className="btn"><Plus size={16}/>Log Coach Reply</Link><Link href="/compose-email" className="btn btn-red"><Mail size={16}/>New Email</Link></div>}
+  {!readOnly&&<div className="mb-4 flex flex-wrap justify-end gap-2"><Link href={logHref()} className="btn"><Plus size={16}/>Log Coach Reply</Link>{!inEmailWorkspace&&<Link href="/compose-email" className="btn btn-red"><Mail size={16}/>New Email</Link>}</div>}
   {limited&&<p role="status" className="mb-3 text-xs text-amber-800">Older Journey records may not be included.</p>}
   {!readOnly&&reminderDetailsUnavailable&&<p role="status" className="mb-3 text-xs text-amber-800">Some follow-up reminders could not be loaded.</p>}
   <div className="card overflow-hidden">
    <div className="border-b border-slate-200 px-4 pt-4">
-    <div className="flex flex-wrap items-center gap-2"><div className="relative min-w-[180px] flex-1"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><input aria-label="Search coach emails" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search schools, coaches, subjects..." className="input w-full !pl-9"/></div><select aria-label="Email time period" className="input" value={range} onChange={e=>setRange(e.target.value)}><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="all">All time</option></select></div>
+    <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_180px] items-center gap-2"><div className="relative min-w-0"><Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><input aria-label="Search coach emails" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search schools, coaches, subjects..." className="input w-full !pl-9"/></div><select aria-label="Email time period" className="input w-full" value={range} onChange={e=>setRange(e.target.value)}><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="all">All time</option></select></div>
     <div className="mt-3 flex gap-4 overflow-x-auto" aria-label="Email filters">{modes.map(t=><button type="button" key={t.key} aria-pressed={mode===t.key} onClick={()=>{setMode(t.key);setSelected('');setOpen('')}} className={'shrink-0 border-b-2 py-3 text-sm font-semibold '+(mode===t.key?'border-red-600 text-red-700':'border-transparent text-slate-600')}>{t.label}</button>)}</div>
    </div>
    <div className="grid min-w-0 lg:grid-cols-[minmax(250px,40%)_minmax(0,1fr)]">
