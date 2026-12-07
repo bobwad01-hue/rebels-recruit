@@ -271,7 +271,7 @@ assert(athleteEmailWorkspace.includes('label="Email views"')&&athleteEmailWorksp
 assert(athleteEmailWorkspace.includes("hidden={tab!=='compose'}")&&athleteEmailWorkspace.includes('!previewReadOnly&&')&&athleteEmailWorkspace.includes('onBusyChange={setBusy}'));
 assert(athleteEmailWorkspace.includes("fetch('/api/journey'")&&athleteEmailWorkspace.includes("qs.set('previewAthlete',previewAthlete)"));
 assert(athleteNav.includes("['/compose-email','Email',Mail]"));
-assert(workspace.includes("!inEmailWorkspace&&")&&workspace.includes("returnTo:'email-history'")&&workspace.includes('sm:grid-cols-[minmax(0,1fr)_180px]'));
+assert(workspace.includes("!readOnly&&!inEmailWorkspace&&")&&workspace.includes("returnTo:'email-history'")&&workspace.includes('sm:grid-cols-[minmax(0,1fr)_180px]'));
 assert(activityForm.includes('"/compose-email?tab=history"'));
 assert(parentJourney.includes('rows={rows} readOnly={true}')&&parentJourney.includes("parentCan(ctx,'view_activity')")&&parentJourney.includes("rpc('get_parent_journey_details'"));
 assert(workspace.includes('!readOnly&&')&&workspace.includes('journeyEmailMessages(rows)')&&workspace.includes('Log Coach Reply')&&workspace.includes('New Email'));
@@ -324,3 +324,8 @@ for(const tail of ['\nPlease confirm your visit.','\nP.S. Can you send your sche
   assert.equal(groupAdvisorCommunications([m],{ignoreAcknowledgments:true})[0].needsAttention,true);
 }
 console.log('Raw Outlook acknowledgment regression checks passed.');
+
+const sharedWorkspaceTabs=fs.readFileSync(new URL('../components/WorkspaceTabs.tsx',import.meta.url),'utf8');
+assert(athleteEmailWorkspace.includes("actions={tab==='history'&&!previewReadOnly?")&&athleteEmailWorkspace.includes("returnTo:'email-history'"),'Log Coach Reply belongs in the history tab header and is hidden in read-only preview');
+assert(sharedWorkspaceTabs.includes('actions?:ReactNode')&&sharedWorkspaceTabs.includes('ml-auto shrink-0 my-1.5'),'Tab header actions align to the right outside the tablist');
+assert(workspace.includes('!readOnly&&!inEmailWorkspace&&')&&workspace.includes('logHref(current.latest)'),'Remove redundant top action row but keep conversation-specific logging');

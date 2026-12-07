@@ -1,7 +1,8 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useRouter,useSearchParams} from 'next/navigation';
-import {History,SquarePen} from 'lucide-react';
+import {History,SquarePen,Plus} from 'lucide-react';
+import Link from 'next/link';
 import PageHeader from '@/components/PageHeader';
 import WorkspaceTabs from '@/components/WorkspaceTabs';
 import RecruitingQuickComposer from '@/components/RecruitingQuickComposer';
@@ -46,7 +47,7 @@ export default function AthleteEmailWorkspace(){
  }
  return <>
   <PageHeader title="Email" subtitle="Communicate with college coaches."/>
-  <WorkspaceTabs tabs={[{value:'compose',label:'Compose',icon:SquarePen},{value:'history',label:'Email History',icon:History}]} value={tab} onChange={changeTab} label="Email views">
+  <WorkspaceTabs tabs={[{value:'compose',label:'Compose',icon:SquarePen},{value:'history',label:'Email History',icon:History}]} value={tab} onChange={changeTab} label="Email views" actions={tab==='history'&&!previewReadOnly?<Link href={'/activity/new?'+new URLSearchParams({type:'Email Received',initiated:'Coach',returnTo:'email-history'}).toString()} className="btn"><Plus size={16}/>Log Coach Reply</Link>:undefined}>
    {/* Keep the same composer mounted through tab changes, including attachments
        that cannot be persisted to local storage. Never mount it in owner preview. */}
    {!previewReadOnly&&<div hidden={tab!=='compose'} className={tab==='compose'?'':'hidden'}><RecruitingQuickComposer workspaceHeader onBusyChange={setBusy}/></div>}

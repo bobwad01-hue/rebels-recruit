@@ -31,7 +31,7 @@ export default function CoachEmailsWorkspace({rows,readOnly,parentView=false,inE
  if(loading)return <div className="card p-10 text-center muted">Loading coach emails...</div>;
  if(error)return <div role="alert" className="card p-5 text-sm text-red-700">{error}{onRetry&&<button type="button" className="btn ml-3" onClick={onRetry}>Try Again</button>}</div>;
  return <section aria-label="Recorded coach emails">
-  {!readOnly&&<div className="mb-4 flex flex-wrap justify-end gap-2"><Link href={logHref()} className="btn"><Plus size={16}/>Log Coach Reply</Link>{!inEmailWorkspace&&<Link href="/compose-email" className="btn btn-red"><Mail size={16}/>New Email</Link>}</div>}
+  {!readOnly&&!inEmailWorkspace&&<div className="mb-4 flex flex-wrap justify-end gap-2"><Link href={logHref()} className="btn"><Plus size={16}/>Log Coach Reply</Link><Link href="/compose-email" className="btn btn-red"><Mail size={16}/>New Email</Link></div>}
   {limited&&<p role="status" className="mb-3 text-xs text-amber-800">Older Journey records may not be included.</p>}
   {!readOnly&&reminderDetailsUnavailable&&<p role="status" className="mb-3 text-xs text-amber-800">Some follow-up reminders could not be loaded.</p>}
   <div className="card overflow-hidden">
