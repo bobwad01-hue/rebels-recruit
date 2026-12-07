@@ -33,3 +33,5 @@ assert(access.includes("c.rpc('request_advisor_access_by_email'")&&access.includ
 assert(access.includes('status==="revoked"?{label:"Inactive"')&&!access.includes('Why approval matters:')&&!access.includes('Players I Can Support'));
 assert(access.includes('<TeamAdminPlayerAccess/>')&&access.includes('<OwnerAdminPlayerAccess/>'));
 console.log('Advisor Player Access roster, filters and request modal source checks passed.');
+
+assert(access.includes('w-full table-fixed min-w-[520px]')&&['md:w-[33%]','md:w-[21%]','md:w-[24%]','md:w-[22%]'].every(width=>access.includes(width)),'Player Access column widths must remain fixed across populated and empty status tabs');
