@@ -139,7 +139,7 @@ export default async function Dashboard({
         "id,title,note,due_date,status,coach_id,college_id,color,sort_order,reminder_kind,interaction_id,colleges(id,name),college_coaches(id,first_name,last_name)",
       )
       .eq("athlete_user_id", uid)
-      .in("status", ["open", "snoozed", "overdue"])
+      .in("status", ["open", "snoozed"])
       .order("sort_order", { ascending: true, nullsFirst: false })
       .order("due_date", { ascending: true, nullsFirst: false })
       .limit(50),
@@ -187,7 +187,7 @@ export default async function Dashboard({
     supabase.from("college_fit_profiles").select("completed_at").eq("user_id", uid).maybeSingle(),
     supabase.from("athlete_profiles").select("class_year").eq("user_id", uid).maybeSingle(),
     supabase.from("advisor_tasks").select("id",{count:"exact",head:true}).eq("athlete_user_id",uid).neq("status","completed"),
-    supabase.from("reminders").select("id",{count:"exact",head:true}).eq("athlete_user_id",uid).in("status",["open","snoozed","overdue"]),
+    supabase.from("reminders").select("id",{count:"exact",head:true}).eq("athlete_user_id",uid).in("status",["open","snoozed"]),
   ]);
   const sourceIssues = [
     colleges.error && "school relationships",
@@ -435,7 +435,7 @@ export default async function Dashboard({
         )}
         {<section className="card mb-6 p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><div className="rr-eyebrow">RECRUITING EVENTS</div><h2 className="font-black text-lg">Your Recruiting Events</h2></div><Link href={ph("/events")} className="text-xs font-bold text-red-700 hover:underline">View Events <ArrowRight size={12} className="inline"/></Link></div><div className="mt-3 divide-y">{upcomingEventCards.length===0&&<div className="flex items-start gap-3 py-2 text-sm"><CalendarDays size={18} className="mt-0.5 shrink-0 text-slate-500"/><div><b>{athleteEvents.error?"Upcoming events unavailable":"No upcoming events planned"}</b><p className="muted text-xs mt-1">{athleteEvents.error?"Refresh to try again.":"Explore camps, showcases and campus visits."}</p></div></div>}{upcomingEventCards.map((e:any)=><Link key={e.id} href={ph("/events/"+e.id+"/prep")} className="flex items-center justify-between gap-3 py-3 hover:text-red-700"><div><b className="text-sm">{e.name}</b><p className="muted text-xs">{new Date(e.date+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})} · {e.location||e.type}</p></div><span className="shrink-0 text-xs font-bold text-orange-700">Event Prep →</span></Link>)}</div>{eventFollowups.length>0&&<Link href={ph("/events?tab=mine")} className="mt-2 block rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm font-bold text-orange-800">{eventFollowups.length} past {eventFollowups.length===1?"event needs":"events need"} a debrief →</Link>}</section>}
         <HomeWhereWeStand athleteId={uid} preview={preview.active} summaries={schoolSummaries}/>
-        </div><div id="my-reminders" className="min-w-0 px-2 mb-6 scroll-mt-24 xl:px-0 xl:sticky xl:top-5 xl:scroll-mt-6"><ReminderStickyBoard initial={reminders.data || []} athleteId={uid} editable={!preview.active}/></div></div>
+        </div><div id="my-reminders" className="min-w-0 px-2 mb-6 scroll-mt-24 xl:px-0 xl:sticky xl:top-5 xl:scroll-mt-6">{reminders.error?<div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Reminders could not be loaded. Refresh to try again.</div>:<ReminderStickyBoard initial={reminders.data || []} athleteId={uid} editable={!preview.active}/>}</div></div>
      </div>
     </AppShell>
   );
