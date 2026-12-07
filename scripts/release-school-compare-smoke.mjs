@@ -111,3 +111,11 @@ assert.match(athlete,/matchesEnrichmentFilters\(s,/);assert.match(athlete,/Cost 
 
 assert.match(compare,/<thead className=\{"sticky top-0/);assert.match(compare,/xl:overflow-visible/);assert.match(athlete,/<SchoolCompare stickyBelowTabs/);assert.equal((compare.match(/label:'Division'/g)||[]).length,1);assert.equal((compare.match(/label:'Conference'/g)||[]).length,1);assert.equal((compare.match(/label:'Climate'/g)||[]).length,1);assert.doesNotMatch(compare,/College Fit match/);assert.ok(fitModal.indexOf('How this school fits')<fitModal.indexOf('Still to learn'));assert.match(read('components/RebelsRecruitUI.tsx'),/cropped-MNU-favicon-300x300\.png/);
 console.log('Final School Fit copy, sticky comparison headers, section order and deduplication checked.');
+
+ // Coverage is explanatory text, not a visual compatibility meter.
+ for(const source of [athlete,parent,advisor,fitModal,compare,read('components/SchoolFitCompatibility.tsx')]){
+   assert.doesNotMatch(source,/\.coverage\s*\*\s*100/, 'Do not render a preference coverage progress bar as a match indicator');
+ }
+ assert.match(athlete,/\{result.evaluated\} of \{result.requested\} preferences evaluated/);
+ assert.match(fitModal,/\{fitInfo.evaluated\} of \{fitInfo.requested\} preferences evaluated/);
+ console.log('School Fit coverage remains textual without misleading progress bars.');
