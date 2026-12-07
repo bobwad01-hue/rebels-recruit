@@ -154,7 +154,7 @@ const communications=fs.readFileSync(new URL('../app/advisors/communications/pag
 const reader=fs.readFileSync(new URL('../components/RecruitingEmailReader.tsx',import.meta.url),'utf8');
 const api=fs.readFileSync(new URL('../app/api/advisors/communications/route.ts',import.meta.url),'utf8');
 assert(communications.includes('scopedThreads.flatMap')&&communications.includes('aria-pressed={mode===item.mode}')&&communications.includes('aria-pressed={mode===tab.key}'));
-assert(communications.includes('Gmail inbox sync is paused')&&communications.includes('GMAIL_INBOX_MONITORING_ENABLED')&&communications.includes('Manage Alerts')&&communications.includes('ContextInfo'));
+assert(communications.includes('Gmail inbox sync paused')&&communications.includes('GMAIL_INBOX_MONITORING_ENABLED')&&communications.includes('Manage Alerts')&&!communications.includes('ContextInfo'));
 assert(communications.includes('View Journey')&&communications.includes('/advisors/tasks?')&&communications.includes('athlete:current.athleteId')&&communications.includes('embedded />'));
 assert(communications.includes('window.setInterval(refresh, 60000)')&&communications.includes('setPlayers([]); setMessages([])')&&communications.includes('lg:overflow-y-auto'));
 assert(reader.includes('embedded ? "mt-3 max-w-prose"')&&api.includes(".eq('advisor_user_id', user.id).eq('status', 'active')"));

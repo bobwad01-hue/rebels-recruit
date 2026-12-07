@@ -5,7 +5,6 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { useSearchParams } from 'next/navigation';
 import { ArrowRight, Bell, CheckCircle2, ChevronDown, Clock3, Inbox, Mail, MessageCircleReply, Search, Users } from 'lucide-react';
 import AppShell from '@/components/AppShell';
-import ContextInfo from '@/components/ContextInfo';
 import { GMAIL_INBOX_MONITORING_ENABLED } from '@/lib/gmail-feature-mode';
 import RecruitingEmailReader from '@/components/RecruitingEmailReader';
 import { groupAdvisorCommunications } from '@/lib/advisor-communication-threads';
@@ -138,7 +137,7 @@ function Communications() {
 
   return <AppShell><div className="mx-auto max-w-7xl px-4 py-6 sm:px-5 md:px-8">
     <header className="flex flex-wrap items-start justify-between gap-3 mb-5">
-      <div className="min-w-0"><div className="flex items-center gap-1"><h1 className="rr-section-title">Communications</h1><ContextInfo label="About recruiting communications"><p><b>Athlete-approved access only.</b> Only recruiting emails for athletes with active Advisor assignments are shown. Athletes can revoke access in Support Team.</p><p className="mt-2">{GMAIL_INBOX_MONITORING_ENABLED ? 'Only recorded recruiting activity and matched Gmail coach emails are shown.' : 'Gmail is currently send-only. Coach replies and emails sent outside RLTNL must be manually logged to appear here. Previously captured Gmail records remain visible.'} This is not access to an entire Gmail inbox.</p><p className="mt-2">Sent and received totals count emails. Follow-through counts conversations with an open suggestion and no later recorded sent email; it is not a confirmed overdue task or proof of overall completion.</p></ContextInfo></div><p className="rr-section-subtitle">Athlete and college coach conversations.</p></div>
+      <div className="min-w-0"><h1 className="rr-section-title">Communications</h1><p className="rr-section-subtitle">Athlete and college coach conversations.</p></div>
       <button type="button" className="btn text-sm" aria-expanded={showPreferences} aria-controls="communication-alerts" onClick={() => setShowPreferences(v => !v)}><Bell size={16}/> Manage Alerts</button>
     </header>
     {showPreferences && <section id="communication-alerts" className="rounded-2xl border bg-white p-4 mb-5"><h2 className="font-black text-base">Communication alerts</h2>
@@ -146,11 +145,10 @@ function Communications() {
         {[
           { key: 'advisor_coach_reply_alerts' as const, title: 'Meaningful coach replies', description: 'In-app / push alerts when a coach response needs action.' },
           { key: 'advisor_email_sent_alerts' as const, title: 'Athlete emails sent', description: 'In-app / push alerts for emails players send through RLTNL.' },
-          { key: 'advisor_daily_digest' as const, title: 'Daily email summary', description: 'One email with recent communication counts and a link back to RLTNL, when activity exists.' },
+          { key: 'advisor_daily_digest' as const, title: 'Daily email summary', description: 'Daily recruiting summary when activity exists and email delivery is configured.' },
         ].map(option => <label key={option.key} className="flex cursor-pointer items-start gap-3 rounded-xl border p-4"><input type="checkbox" className="mt-1 h-4 w-4 accent-red-700" checked={preferences[option.key]} disabled={!!saving} onChange={e => void updatePreference(option.key, e.target.checked)} /><span><span className="block text-sm font-black">{option.title}</span><span className="mt-1 block text-xs leading-5 text-slate-600">{option.description}</span></span></label>)}
       </div>}
       {saved && <p role="status" className="mt-3 text-xs font-semibold text-slate-700">{saved}</p>}
-      <p className="mt-3 text-xs text-slate-500">Alerts cover tracked recruiting activity only. Daily summaries require email delivery to be configured. Athletes remain responsible for coach replies.</p>
 
     </section>}
     {error && <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-800">{error} <button type="button" className="ml-2 underline" onClick={() => void load()}>Try again</button></div>}
@@ -162,7 +160,7 @@ function Communications() {
       ] as const).map(item => <button type="button" key={item.mode} aria-pressed={mode===item.mode} onClick={()=>changeMode(mode===item.mode?'all':item.mode)} className={'rounded-2xl border bg-white p-4 text-left shadow-sm hover:border-slate-400 '+(mode===item.mode?'border-red-600 ring-1 ring-red-600':'')}><div className="flex items-center justify-between gap-2 text-slate-500"><span className="text-xs font-bold">{item.label}</span><item.icon size={17} className="shrink-0" /></div><div className={'mt-2 text-3xl font-black tabular-nums '+(item.mode==='follow'&&item.value?'text-red-700':'text-slate-950')}>{loading||error?'—':item.value}</div><span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold">{item.action}<ArrowRight size={12}/></span></button>)}
     </div>
     {truncated && <p className="mb-3 text-xs font-semibold text-amber-800">Showing recent communications only. Older messages in a thread may be omitted.</p>}
-    {!GMAIL_INBOX_MONITORING_ENABLED && <p className="mb-3 text-xs text-slate-600">Recorded emails only · Gmail inbox sync is paused.</p>}
+    {!GMAIL_INBOX_MONITORING_ENABLED && <p className="mb-3 text-xs text-slate-600">Gmail inbox sync paused</p>}
     <div className="rounded-2xl border bg-white overflow-hidden">
       <div className="px-4 pt-4 border-b">
         <div className="flex flex-wrap gap-2 items-center">
@@ -194,7 +192,7 @@ function Communications() {
           <h2 className="break-words text-xl font-black text-slate-950">{current.subject}</h2>
           <div className="mt-3 space-y-1"><p className="text-sm font-bold">{current.schoolName}</p><p className="text-sm text-slate-600">{current.athleteName} · {current.coachName}</p><p className="text-xs text-slate-500">Last activity {when(current.lastActivity)}</p></div>
           <div className="mt-3 flex flex-wrap gap-2"><Link className="btn text-xs" href={'/players/' + encodeURIComponent(current.athleteId)}>Player 360° <ArrowRight size={13}/></Link><Link className="btn text-xs" href={'/advisors/activity?player=' + encodeURIComponent(current.athleteId)}>View Journey</Link><Link className="btn btn-red text-xs" href={'/advisors/tasks?' + new URLSearchParams({athlete:current.athleteId,title:'Review recruiting conversation with '+current.coachName,description:'Discuss the recorded conversation with '+current.schoolName+' and confirm an appropriate next step.'}).toString()}>Assign Next Step</Link></div>
-          {current.needsAttention ? <div className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"><div className="flex items-center gap-2 font-bold"><Clock3 size={16}/>{current.needsReview?'Athlete review needed':'Suggested follow-through'}</div><p className="mt-1">{current.suggestedNextAction || 'Review the coach response with the athlete.'}</p><p className="mt-1 text-xs">Suggestion, not a confirmed overdue task.</p></div> : <p className="mt-4 flex items-center gap-2 text-xs text-slate-600"><CheckCircle2 size={16}/>No unanswered coach email flagged</p>}
+          {current.needsAttention ? <div className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"><div className="flex items-center gap-2 font-bold"><Clock3 size={16}/>{current.needsReview?'Athlete review needed':'Suggested follow-through'}</div><p className="mt-1">{current.suggestedNextAction || 'Review the coach response with the athlete.'}</p></div> : <p className="mt-4 flex items-center gap-2 text-xs text-slate-600"><CheckCircle2 size={16}/>No unanswered coach email flagged</p>}
           <div className="mt-6">
             <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-black text-slate-900">Conversation history</h3><span className="text-xs text-slate-500">{current.messages.length} email{current.messages.length===1?'':'s'}</span></div>
             <div className="mt-3 divide-y border-t">
@@ -211,7 +209,7 @@ function Communications() {
                   </button>
                   {expanded && <div className="px-3 pb-4 sm:px-4">
                     <p className="text-xs text-slate-500">{m.source === 'gmail' ? 'Connected Gmail' : m.source === 'rltnl' ? 'Sent through RLTNL' : 'Manually logged'}{m.direction==='received'&&m.senderEmail?' · '+m.senderEmail:''}</p>
-                    {m.direction === 'received' && m.actionRequired && !resolved && <div className={'mt-3 rounded-lg p-3 text-xs leading-5 ' + (repliedLater ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 text-amber-900')}><b>{repliedLater ? 'A later email was sent · confirm any remaining next step' : m.reviewed ? 'Reviewed by athlete · suggested next step' : 'Awaiting athlete review'}</b><p>{m.nextAction || 'Review and decide the next step.'}</p><p className="mt-1 text-[11px] font-semibold">Advisor view only · The athlete controls review, replies, and completion.</p></div>}
+                    {m.direction === 'received' && m.actionRequired && !resolved && <div className={'mt-3 rounded-lg p-3 text-xs leading-5 ' + (repliedLater ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 text-amber-900')}><b>{repliedLater ? 'A later email was sent · confirm any remaining next step' : m.reviewed ? 'Reviewed by athlete · suggested next step' : 'Awaiting athlete review'}</b><p>{m.nextAction || 'Review and decide the next step.'}</p></div>}
                     <RecruitingEmailReader key={m.id} body={m.body} summary={m.summary} attachments={m.attachments} attachmentMetadataChecked={m.attachmentMetadataChecked} embedded />
                   </div>}
                 </article>;
