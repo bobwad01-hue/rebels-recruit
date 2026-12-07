@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase-server';
-import type { AdvisorMessage } from '@/lib/advisor-communication-threads';
+import { recordedEmailTimestamp, type AdvisorMessage } from '@/lib/advisor-communication-threads';
 import { safeAttachmentMetadata } from '@/lib/recruiting-email-display';
 
 export const dynamic = 'force-dynamic';
@@ -39,9 +39,9 @@ export async function GET() {
   const [pr, ir, gr] = await Promise.all([
     db.from('profiles').select('id,full_name').in('id', ids),
     db.from('interactions')
-      .select('id,athlete_user_id,actor_user_id,coach_id,college_id,type,date,created_at,source,email_subject,email_content,note,initiated_by,gmail_thread_id,gmail_message_id,gmail_sender_email')
+      .select('id,athlete_user_id,actor_user_id,coach_id,college_id,type,date,date_precision,date_year,date_month,created_at,source,email_subject,email_content,note,initiated_by,gmail_thread_id,gmail_message_id,gmail_sender_email')
       .in('athlete_user_id', ids).in('type', ['Email Sent', 'Email Received'])
-      .order('created_at', { ascending: false }).limit(350),
+      .order('date', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).limit(350),
     db.from('gmail_recruiting_messages')
       .select('id,interaction_id,athlete_user_id,coach_id,college_id,received_at,subject,summary,action_required,next_action,action_state,action_decision,reviewed_at,recruiting_intent,gmail_thread_id,gmail_message_id,extracted_data')
       .in('athlete_user_id', ids).order('received_at', { ascending: false }).limit(350),
@@ -77,7 +77,7 @@ export async function GET() {
       direction: incoming ? 'received' : 'sent', sentByAdvisor: !incoming && (i.initiated_by === 'Advisor' || (!!i.actor_user_id && i.actor_user_id !== i.athlete_user_id)),
       subject: i.email_subject || g?.subject || (incoming ? 'Coach email' : 'Recruiting email'),
       body: body || null, summary: g?.summary || i.note || null,
-      timestamp: g?.received_at || i.created_at || i.date,
+      timestamp: recordedEmailTimestamp(i,g?.received_at),
       tracked: i.source === 'automatic',
       actionRequired: incoming && !!g?.action_required, actionState: g?.action_state || null,
       actionDecision: g?.action_decision || null, nextAction: g?.next_action || null,

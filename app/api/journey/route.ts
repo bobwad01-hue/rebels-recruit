@@ -41,7 +41,7 @@ export async function GET(request: Request) {
     }
     return {data:all,error:null,truncated};
   }
-  const [activityResult, profileResult, relationshipResult, gmailResult] = await Promise.all(
+  const [activityResult, profileResult, relationshipResult, gmailResult, reminderResult] = await Promise.all(
     [
       loadActivities(),
       admin.from("profiles").select("timezone").eq("id", athleteUserId).maybeSingle(),
@@ -50,6 +50,7 @@ export async function GET(request: Request) {
         .select("college_id,status,archived_at")
         .eq("athlete_user_id", athleteUserId),
       admin.from("gmail_recruiting_messages").select("interaction_id,recruiting_intent,summary,action_required,next_action,action_due_date,subject,received_at,extracted_data,action_state,action_decision,action_updated_at").eq("athlete_user_id", athleteUserId),
+      admin.from('reminders').select('interaction_id,due_date,status').eq('athlete_user_id',athleteUserId).neq('status','completed').order('due_date',{ascending:true}).limit(1000),
     ],
   );
 
@@ -74,6 +75,8 @@ export async function GET(request: Request) {
   }
 
   const activity = activityResult.data || [];
+  const dueByInteraction=new Map<string,string>();
+  for(const r of reminderResult.data||[]){if(r.interaction_id&&r.due_date&&!dueByInteraction.has(r.interaction_id))dueByInteraction.set(r.interaction_id,r.due_date)}
   const gmailMap = new Map((gmailResult.data || []).filter(row=>row.interaction_id).map(row=>[row.interaction_id,row]));
   const relationships = relationshipResult.data || [];
   const collegeIds = [
@@ -120,6 +123,7 @@ export async function GET(request: Request) {
     {
       activities: activity.map((row) => ({
         ...row,
+        open_reminder_due: dueByInteraction.get(row.id)||null,
         can_continue_thread: GMAIL_INBOX_MONITORING_ENABLED && athleteUserId===user.id && row.type==='Email Sent' && row.source==='automatic' && row.actor_user_id===user.id && !!row.coach_id && !!row.gmail_message_id && !!row.gmail_thread_id,
         colleges: row.college_id
           ? collegeMap.get(row.college_id) || null
@@ -136,6 +140,7 @@ export async function GET(request: Request) {
       })),
       timezone: profileResult.data?.timezone || null,
       truncated: activityResult.truncated,
+      reminderDetailsUnavailable: !!reminderResult.error || (reminderResult.data||[]).length>=1000,
     },
     { headers: { "Cache-Control": "private, no-store" } },
   );

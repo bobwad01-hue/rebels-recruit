@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import { ArrowRight, Bell, ChevronDown, Clock3, Inbox, Mail, MessageCircleReply, Search, Users } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import RecruitingEmailReader from '@/components/RecruitingEmailReader';
-import { groupAdvisorCommunications } from '@/lib/advisor-communication-threads';
+import { groupAdvisorCommunications, communicationDateLabel, communicationInRange, reliablyLater } from '@/lib/advisor-communication-threads';
 import type { AdvisorMessage } from '@/lib/advisor-communication-threads';
 
 type Preferences = {
@@ -18,10 +18,7 @@ type Player = { id: string; name: string };
 const DEFAULTS: Preferences = {
   advisor_coach_reply_alerts: true, advisor_email_sent_alerts: false, advisor_daily_digest: false,
 };
-const when = (value: string) => {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-};
+const when = (value: string) => communicationDateLabel(value);
 const resolvedStates = new Set(['completed', 'closed', 'dismissed', 'done', 'no_action']);
 
 export default function AdvisorCommunicationsPage() {
@@ -91,10 +88,9 @@ function Communications() {
   const threads = useMemo(() => groupAdvisorCommunications(messages), [messages]);
   const scopedThreads = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const cutoff = range === 'all' ? 0 : Date.now() - Number(range) * 86400000;
     return threads.filter(thread => {
       if (player !== 'all' && thread.athleteId !== player) return false;
-      if (cutoff && Date.parse(thread.lastActivity) < cutoff) return false;
+      if (!communicationInRange(thread.lastActivity,range)) return false;
       if (q && !thread.messages.some(m => [m.athleteName, m.coachName, m.schoolName, m.subject, m.summary, m.body]
         .some(value => String(value || '').toLowerCase().includes(q)))) return false;
       return true;
@@ -196,7 +192,7 @@ function Communications() {
               {current.messages.map((m, index) => {
                 const expanded = m.id === expandedMessageId;
                 const resolved = resolvedStates.has((m.actionState || '').toLowerCase());
-                const repliedLater = current.messages.some(reply => reply.direction === 'sent' && Date.parse(reply.timestamp) > Date.parse(m.timestamp));
+                const repliedLater = current.messages.some(reply => reply.direction === 'sent' && reliablyLater(reply.timestamp,m.timestamp));
                 return <article key={m.id} className="min-w-0">
                   <button type="button" className="flex w-full items-start justify-between gap-3 p-3 text-left hover:bg-slate-50 sm:p-4" aria-expanded={expanded} onClick={() => setSelectedMessageId(expanded ? 'collapsed' : m.id)}>
                     <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className={'rounded-full px-2 py-0.5 text-[10px] font-black uppercase ' + (m.direction === 'received' ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-700')}>{m.direction === 'received' ? 'Coach email' : m.sentByAdvisor ? 'Advisor sent' : 'Athlete sent'}</span><span className="text-[11px] text-slate-500">#{index + 1} · {when(m.timestamp)}</span></div>

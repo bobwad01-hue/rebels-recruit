@@ -204,7 +204,7 @@ function loadWithMocks(relativePath,modules){
   vm.runInNewContext(js,scope);return scope.exports;
 }
 const {saveManualInteraction}=loadWithMocks('../lib/save-manual-interaction.ts',{'@/lib/interaction-workspace':{possibleDuplicateEmail:()=>false}});
-const logged=await saveManualInteraction(mockDb,{athlete_user_id:athleteId,actor_user_id:athleteId,college_id:'school-1',coach_id:'coach-1',type:'Email Received',initiated_by:'Coach',date:'2026-12-06',date_precision:'exact',date_year:2026,date_month:12,note:'Coach invited me to a campus visit.'},'2026-12-10',()=>{throw Error('Unexpected sent email duplicate check')});
+const logged=await saveManualInteraction(mockDb,{athlete_user_id:athleteId,actor_user_id:athleteId,college_id:'school-1',coach_id:'coach-1',type:'Email Received',initiated_by:'Coach',date:'2026-09-06',date_precision:'exact',date_year:2026,date_month:9,note:'Coach invited me to a campus visit.'},'2026-12-10',()=>{throw Error('Unexpected sent email duplicate check')});
 assert.ok(logged.interaction.id);
 assert.equal(dbRows.interactions[1].source,'manual');
 assert.equal(logged.reminder.status,'open');
@@ -213,6 +213,7 @@ const {GET}=loadWithMocks('../app/api/advisors/communications/route.ts',{
   'next/server':{NextResponse:{json:(data,options)=>({data,status:options?.status||200})}},
   '@/lib/supabase-server':{createClient:async()=>mockDb},
   '@/lib/recruiting-email-display':{safeAttachmentMetadata},
+  '@/lib/advisor-communication-threads':context.exports,
 });
 const response=await GET();
 assert.equal(response.status,200);
@@ -225,6 +226,7 @@ assert.equal(manual.source,'manual');
 assert.equal(manual.body,null,'Notes are not the original email body');
 assert.equal(manual.summary,'Coach invited me to a campus visit.');
 assert.equal(manual.gmailMessageId,null);
+assert.equal(manual.timestamp,'2026-09-06','Use actual logged email date, not creation date');
 const manualThreads=groupAdvisorCommunications(response.data.messages);
 assert.equal(manualThreads.length,1);
 assert.equal(manualThreads[0].receivedCount,1);
@@ -234,3 +236,32 @@ const revoked=await GET();
 assert.equal(revoked.data.messages.length,0,'Revoked advisor access must remove email records');
 assert.equal(revoked.data.players.length,0);
 console.log('Manual incoming email save-to-Advisor-Communications regression passed without Gmail access.');
+
+const {recordedEmailTimestamp,communicationInRange,communicationDateLabel,reliablyLater,journeyEmailMessages}=context.exports;
+assert.equal(recordedEmailTimestamp({source:'manual',date:'2026-11-01',created_at:'2026-12-06T12:00:00Z'}),'2026-11-01');
+assert.equal(recordedEmailTimestamp({source:'manual',date_precision:'month',date_year:2026,date_month:9}),'2026-09');
+assert.equal(recordedEmailTimestamp({source:'manual',date_precision:'unknown',created_at:'2026-12-06T12:00:00Z'}),'');
+assert.equal(communicationDateLabel('2026-11-01','America/Chicago'),'Nov 1, 2026');
+assert.equal(communicationInRange('2026-09-06','30',Date.parse('2026-12-06T12:00:00Z')),false);
+assert.equal(communicationInRange('2026-09','90'),false);
+assert.equal(communicationInRange('','all'),true);
+assert.equal(reliablyLater('2026-11-01T19:00:00Z','2026-11-01'),false);
+const savedRow=dbRows.interactions.find(r=>r.id===logged.interaction.id);
+const athleteEmails=journeyEmailMessages([{...savedRow,open_reminder_due:'2026-12-10',colleges:{id:'school-1',name:'Test University'},college_coaches:{id:'coach-1',first_name:'Test',last_name:'Coach'}},{id:'call',type:'Phone Call'}]);
+assert.equal(athleteEmails.length,1);
+assert.equal(athleteEmails[0].direction,'received');
+assert.equal(athleteEmails[0].summary,'Coach invited me to a campus visit.');
+assert.equal(athleteEmails[0].body,null);
+assert.equal(athleteEmails[0].followUpDue,'2026-12-10');
+const parentEmails=journeyEmailMessages([{...savedRow,college_name:'Test University',coach_first_name:'Test',coach_last_name:'Coach'}]);
+assert.equal(parentEmails[0].timestamp,'2026-09-06');
+assert.equal(parentEmails[0].schoolName,'Test University');
+assert.equal(groupAdvisorCommunications(parentEmails)[0].receivedCount,1);
+const athleteJourney=fs.readFileSync(new URL('../app/journey/page.tsx',import.meta.url),'utf8');
+const parentJourney=fs.readFileSync(new URL('../app/parent/journey/page.tsx',import.meta.url),'utf8');
+const workspace=fs.readFileSync(new URL('../components/CoachEmailsWorkspace.tsx',import.meta.url),'utf8');
+assert(athleteJourney.includes('label="Journey views"')&&athleteJourney.includes('rows={data} readOnly={previewReadOnly}'));
+assert(parentJourney.includes('rows={rows} readOnly={true}')&&parentJourney.includes("parentCan(ctx,'view_activity')")&&parentJourney.includes("rpc('get_parent_journey_details'"));
+assert(workspace.includes('!readOnly&&')&&workspace.includes('journeyEmailMessages(rows)')&&workspace.includes('Log Coach Reply')&&workspace.includes('New Email'));
+assert(!workspace.includes('.from(')&&!workspace.includes('fetch('));
+console.log('Cross-role recorded coach email views and actual-date regression checks passed.');
