@@ -270,7 +270,7 @@ assert(athleteEmailPage.includes('<AthleteEmailWorkspace/>'));
 assert(athleteEmailWorkspace.includes('label="Email views"')&&athleteEmailWorkspace.includes('rows={rows} readOnly={previewReadOnly}')&&athleteEmailWorkspace.includes('inEmailWorkspace'));
 assert(athleteEmailWorkspace.includes("hidden={tab!=='compose'}")&&athleteEmailWorkspace.includes('!previewReadOnly&&')&&athleteEmailWorkspace.includes('onBusyChange={setBusy}'));
 assert(athleteEmailWorkspace.includes("fetch('/api/journey'")&&athleteEmailWorkspace.includes("qs.set('previewAthlete',previewAthlete)"));
-assert(athleteNav.includes("['/compose-email','Email',Mail]"));
+assert(athleteNav.includes("['/compose-email','Recruiting Email',Mail]"));
 assert(workspace.includes("!readOnly&&!inEmailWorkspace&&")&&workspace.includes("returnTo:'email-history'")&&workspace.includes('sm:grid-cols-[minmax(0,1fr)_180px]'));
 assert(activityForm.includes('"/compose-email?tab=history"'));
 assert(parentJourney.includes('rows={rows} readOnly={true}')&&parentJourney.includes("parentCan(ctx,'view_activity')")&&parentJourney.includes("rpc('get_parent_journey_details'"));
