@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Sparkles, ChevronRight } from "lucide-react";
+
 import QuestionnaireDetailsFields from "@/components/QuestionnaireDetailsFields";
 import {detailsFrom,detailPayload,type Details} from "@/lib/quickfill";
 import AppShell from "@/components/AppShell";
 import PlayerPhotoUpload from "@/components/PlayerPhotoUpload";
 import PageHeader from "@/components/PageHeader";
+import ProfileWorkspaceHeader from "@/components/ProfileWorkspaceHeader";
 import { PageFrame, StatePanel } from "@/components/ProductUI";
 import { createClient } from "@/lib/supabase-browser";
 import { DEFAULT_TIMEZONE, US_TIMEZONES } from "@/lib/us-timezones";
@@ -42,6 +43,7 @@ export default function Profile() {
   const [isOnboarding, setIsOnboarding] = useState(false);
   const [msg, setMsg] = useState("");
   const [saving, setSaving] = useState(false);
+  const [dirty,setDirty]=useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [xTwitter, setXTwitter] = useState("");
@@ -168,6 +170,7 @@ export default function Profile() {
   }
 
   function togglePosition(p: string) {
+    setDirty(true);
     setPositions((v) => (v.includes(p) ? v.filter((x) => x !== p) : [...v, p]));
   }
 
@@ -204,7 +207,7 @@ export default function Profile() {
       return;
     }
     setDraftReady(false);if (user?.id)try{window.localStorage.removeItem(`rr-profile-draft:${user.id}`)}catch{}
-    setMsg("Profile saved.");
+    setMsg("Profile saved.");setDirty(false);
     if (isOnboarding) {
       // Team invitation signup already creates active membership before profile setup.
       // Only athletes without approved team access need the access-request screen.
@@ -223,13 +226,12 @@ export default function Profile() {
   return (
     <AppShell>
       <PageFrame size="5xl">
-        <PageHeader title={isOnboarding ? "Set Up Your Profile" : "Athlete Profile"} subtitle={isOnboarding ? "Complete your athlete profile so RLTNL Recruiting can personalize your experience." : "Keep your athlete, softball, academic and recruiting-contact information current in one place."} />
-        {!isOnboarding && <Link href="/fit-profile" className="rr-priority-card rr-interactive-card mb-5 p-4 flex items-center gap-3"><Sparkles size={21} className="text-red-600" /><div className="flex-1"><div className="rr-eyebrow">SCHOOL DISCOVERY</div><div className="font-black">School Preferences</div><div className="muted text-xs mt-0.5">Tell RLTNL Recruiting what matters to you so Find Schools and School Fit can work better.</div></div><ChevronRight size={18} /></Link>}
-        {!isOnboarding&&<div className="mb-5 flex flex-wrap gap-2"><Link href="/recruiting-quickfill" className="btn">Open Recruiting QuickFill</Link><a href="#profile-essentials" className="btn">Profile essentials</a><a href="#recruiting-contacts" className="btn">Recruiting contacts</a><a href="#questionnaire-details" className="btn">Questionnaire answers</a></div>}
+        {isOnboarding?<PageHeader title="Set Up Your Profile" subtitle="Complete your athlete profile so RLTNL Recruiting can personalize your experience."/>:<ProfileWorkspaceHeader active="profile" dirty={dirty} saving={saving}/>}
+        {!isOnboarding&&<div className="mb-5 flex flex-wrap gap-2"><a href="#profile-essentials" className="btn">Profile essentials</a><a href="#recruiting-contacts" className="btn">Recruiting contacts</a><a href="#questionnaire-details" className="btn">Questionnaire answers</a></div>}
         {loading && <StatePanel title="Loading profile" description="Loading your saved profile information..." />}
         {loadError && <StatePanel title="Profile could not be loaded" description={loadError} tone="error" action={<button className="btn" onClick={() => location.reload()}>Try Again</button>} />}
         {!loading && !loadError && (
-          <form onSubmit={save} className="space-y-5">
+          <form onSubmit={save} onChangeCapture={()=>setDirty(true)} className="space-y-5">
             <section id="profile-essentials" className="card p-5 sm:p-6 scroll-mt-24">
               <div className="mb-5"><h2 className="font-black text-lg">Player photo</h2><p className="muted text-sm mt-1">This headshot appears throughout RLTNL Recruiting, including Big Board and War Room.</p></div>
               {userId&&<div className="mb-6 pb-6 border-b"><PlayerPhotoUpload athleteId={userId} name={name||"Player"} initialUrl={avatarUrl} onSaved={setAvatarUrl}/></div>}

@@ -46,7 +46,7 @@ export default function AthleteEmailWorkspace(){
   router.push('/compose-email'+(qs.size?'?'+qs.toString():''),{scroll:false});
  }
  return <>
-  <PageHeader title="Email" subtitle="Communicate with college coaches."/>
+  <PageHeader title="Recruiting Email" subtitle="Email college coaches and manage your recruiting conversations."/>
   <WorkspaceTabs tabs={[{value:'compose',label:'Compose',icon:SquarePen},{value:'history',label:'Email History',icon:History}]} value={tab} onChange={changeTab} label="Email views" actions={tab==='history'&&!previewReadOnly?<Link href={'/activity/new?'+new URLSearchParams({type:'Email Received',initiated:'Coach',returnTo:'email-history'}).toString()} className="btn"><Plus size={16}/>Log Coach Reply</Link>:undefined}>
    {/* Keep the same composer mounted through tab changes, including attachments
        that cannot be persisted to local storage. Never mount it in owner preview. */}

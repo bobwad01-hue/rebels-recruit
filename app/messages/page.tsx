@@ -87,7 +87,7 @@ async function deleteSupport(){if(parentPreview||!activeSupport?.can_delete||sup
 const displayError=activeSupport?support.error:messageLoadError;
 const participants=new Map<string,string>((selected?.participant_ids||[]).map((id:string,i:number)=>[id,selected?.participant_names?.[i]||'Participant']));
 return <AppShell><main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
- <PageHeader eyebrow={parent||staff||hasOrgAccess?undefined:'STAY CONNECTED'} title="Messages" subtitle={parent?'Private conversations with your athlete.':staff?'Player conversations and recruiting next steps.':'Conversations with your recruiting support team.'}/>
+ <PageHeader eyebrow={parent||staff||hasOrgAccess?undefined:'STAY CONNECTED'} title="Messages" subtitle={parent?'Private conversations with your athlete.':staff?'Player conversations and recruiting next steps.':'Stay connected with your parents, guardians and recruiting Advisors.'}/>
  {loadError&&<p role="alert" className="mb-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{loadError}</p>}
  {partialWarning&&<p role="status" className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">{partialWarning}</p>}
  {noAccess&&<div className="card mb-4 p-4"><b>Private message access unavailable</b><p className="muted mt-1 text-sm">You do not currently have an active organization or approved recruiting relationship that allows messaging.</p></div>}
