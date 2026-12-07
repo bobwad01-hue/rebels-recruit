@@ -36,3 +36,8 @@ assert.ok(nextMove.includes("m.kind==='offer_review'?'Confirm financial terms, s
 assert.ok(rankings.includes('grid grid-cols-1 items-start gap-2 lg:grid-cols-2')&&rankings.includes('ml-auto inline-flex shrink-0 items-center gap-1.5"><RecruitingStagePill')&&rankings.includes('aria-expanded={open}'),'Compact school cards keep stage and expand chevron together and preserve expansion');
 assert.ok(rankings.includes('targets.map(row=>')&&rankings.includes('Suggested next step')&&rankings.includes('View school relationship'),'Rank order and school details preserved');
 console.log('Compact Home overview and school-card alignment checks passed.');
+
+const healthScore=read('components/RecruitingHealthScore.tsx');
+assert.ok(home.includes('health={intelligence.health} size="home"')&&healthScore.includes("if(size==='home')")&&healthScore.includes('text-[40px] font-black leading-none tabular-nums'),'Larger Home-specific health typography without changing shared sizes');
+assert.ok(rankings.includes('href="/connections#rankings" className="btn shrink-0 max-w-full text-xs'),'Target Rankings remains an actionable outlined link to existing rankings');
+console.log('Home health typography and rankings action checks passed.');

@@ -402,12 +402,12 @@ export default async function Dashboard({
             <HomeNextMove moves={smartMoves.map(m=>({...m,href:ph(m.href)}))} athleteId={uid||''} preview={preview.active} unavailable={!preview.active&&!ownPlan} composeHref={ph("/compose-email")}/>
             {(recruitingStage==="momentum"||recruitingStage==="decide"||recruitingStage==="committed")&&(<Link
               href={ph("/health")}
-              className="rounded-xl border bg-slate-50 px-4 py-3 min-w-0 flex flex-col items-center justify-center gap-2 text-center hover:bg-slate-100 transition-colors"
+              className="rounded-xl border bg-slate-50 px-3 py-3 min-w-0 flex flex-col items-center justify-center gap-2.5 text-center hover:bg-slate-100 transition-colors"
             >
-              <div className="rr-metric-label">Recruiting Health</div>
-              <RecruitingHealthScore score={intelligence.score} health={intelligence.health} size="sm"/>
-              <div className="text-xs font-black inline-flex items-center gap-1">
-                View health details <ArrowRight size={12} />
+              <div className="text-sm font-bold text-slate-600 leading-tight">Recruiting Health</div>
+              <RecruitingHealthScore score={intelligence.score} health={intelligence.health} size="home"/>
+              <div className="text-[13px] font-bold inline-flex items-center justify-center gap-1 leading-tight">
+                View health details <ArrowRight size={14} className="shrink-0" />
               </div>
             </Link>)}
           </div>
