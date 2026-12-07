@@ -190,7 +190,7 @@ function Player360Content() {
           )
           .eq("athlete_user_id", id)
           .order("date", { ascending: false, nullsFirst:false })
-          .order("created_at",{ascending:false}).limit(200),
+          .order("created_at",{ascending:false}).limit(["advisor","admin","owner"].includes(r)?500:200),
         c
           .from("reminders")
           .select(
@@ -392,7 +392,7 @@ function Player360Content() {
   const recentActivity = recentDatedActivity(interactions,5);
   const stageCounts=RECRUITING_JOURNEY.slice().reverse().map(stage=>({stage,count:currentColleges.filter(s=>normalizeJourneyStage(s.status)===stage).length})).filter(x=>x.count>0);
   const localToday=localCalendarDay(player?.timezone||"America/Chicago");
-  const openWork=[...tasks.filter(t=>t.status!=="completed").map(t=>({...t,source:t.created_by_user_id===t.athlete_user_id?"Athlete-created Next Step":t.created_by_user_id?"Staff-assigned Next Step":"Saved Next Step"})),...reminders.filter(r=>["open","snoozed"].includes(r.status)).map(r=>({...r,source:"Athlete reminder"}))].sort((a,b)=>String(a.due_date||"9999").localeCompare(String(b.due_date||"9999"))||String(a.title||"").localeCompare(String(b.title||"")));
+  const openWork=[...tasks.filter(t=>t.status!=="completed").map(t=>({...t,source:t.created_by_user_id===t.athlete_user_id?"Athlete-created Next Step":t.created_by_user_id?"Staff-assigned Next Step":"Saved Next Step"})),...reminders.filter(r=>["open","snoozed","overdue"].includes(r.status)).map(r=>({...r,source:"Athlete reminder"}))].sort((a,b)=>String(a.due_date||"9999").localeCompare(String(b.due_date||"9999"))||String(a.title||"").localeCompare(String(b.title||"")));
   const taskHref=ph(`/messages?tab=tasks&player=${id}`);
   const priorityHref=(m:any)=>m.kind==="offer_review"?"#active-schools":m.kind==="offer_deadline"?(m.college?.id?staffHref(`/colleges/${m.college.id}`):"#active-schools"):m.kind==="missing_coach"?"#active-schools":m.kind==="event"||m.kind==="event_followup"?"#planned-events":staffHref(m.href);
   const priorityAction=(m:any)=>m.kind==="offer_review"?"Review offer-stage schools":m.kind==="offer_deadline"?"Review school relationship":m.kind==="missing_coach"?"Review school connections":m.kind==="event"||m.kind==="event_followup"?"Review planned events":"Review coach relationship";

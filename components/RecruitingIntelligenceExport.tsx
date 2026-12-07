@@ -1,5 +1,5 @@
 'use client';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
 
 type Row=Record<string,any>;
 const obj=(v:any):Row=>Array.isArray(v)?(v[0]||{}):(v||{});
@@ -11,6 +11,8 @@ const label=(v:any)=>String(v||'').replace(/[\r\n]+/g,' ').trim();
 export default function RecruitingIntelligenceExport({selectedAthlete,allowedAthleteIds,endpoint='/api/advisors/intelligence'}:{selectedAthlete?:string;allowedAthleteIds:string[];endpoint?:string}){
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[format,setFormat]=useState('both');
  const [scope,setScope]=useState('all');
+ const validSelection=Boolean(selectedAthlete&&allowedAthleteIds.includes(selectedAthlete));
+ useEffect(()=>{if(!validSelection)setScope('all')},[validSelection]);
  async function run(){
   setBusy(true);setError('');
   try{
@@ -19,7 +21,7 @@ export default function RecruitingIntelligenceExport({selectedAthlete,allowedAth
    if(!response.ok)throw new Error(d.error||'Unable to load authorized recruiting data.');
    if(d.truncated)throw new Error('Some recruiting records exceed the current retrieval limit. Export stopped to avoid an incomplete report.');
    const allowed=new Set(allowedAthleteIds);
-   const athletes:Row[]=(d.athletes||[]).filter((a:Row)=>allowed.has(a.id)&& (scope!=='selected'||a.id===selectedAthlete));
+   const athletes:Row[]=(d.athletes||[]).filter((a:Row)=>allowed.has(a.id)&& (scope!=='selected'||!validSelection||a.id===selectedAthlete));
    if(!athletes.length)throw new Error('No approved athletes match this export scope.');
    const ids=new Set(athletes.map((a:Row)=>a.id));
    const take=(key:string):Row[]=>(d[key]||[]).filter((r:Row)=>ids.has(r.athlete_user_id));
@@ -42,9 +44,9 @@ export default function RecruitingIntelligenceExport({selectedAthlete,allowedAth
   }catch(e){setError(e instanceof Error?e.message:'Export failed.')}finally{setBusy(false)}
  }
  return <section className="card p-4 sm:p-5" aria-label="Recruiting intelligence export">
-  <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-black">Export Recruiting Intelligence</h2><p className="mt-1 text-sm text-slate-600">Download RLTNL recruiting activity for analysis alongside SportsRecruits, FieldLevel, and other sources in your own ChatGPT.</p></div></div>
-  <div className="mt-4 flex flex-wrap items-end gap-3"><label className="text-xs font-bold">Athletes<select className="mt-1 block rounded-lg border px-3 py-2 text-sm" value={scope} onChange={e=>setScope(e.target.value)}><option value="all">All approved athletes in current filters</option>{selectedAthlete&&<option value="selected">Selected athlete only</option>}</select></label><label className="text-xs font-bold">Format<select className="mt-1 block rounded-lg border px-3 py-2 text-sm" value={format} onChange={e=>setFormat(e.target.value)}><option value="both">CSV + ChatGPT-ready Markdown</option><option value="csv">CSV files</option><option value="md">ChatGPT-ready Markdown</option></select></label><button type="button" className="btn btn-red" disabled={busy||!allowedAthleteIds.length} onClick={run}>{busy?'Preparing export…':'Download Recruiting Intelligence'}</button></div>
+  <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-black">Export Recruiting Intelligence</h2><p className="mt-1 text-sm text-slate-600">Export recorded recruiting activity for analysis in ChatGPT or alongside data from other recruiting platforms.</p></div></div>
+  <div className="mt-4 flex flex-wrap items-end gap-3"><label className="text-xs font-bold">Athletes<select className="mt-1 block rounded-lg border px-3 py-2 text-sm font-normal" value={validSelection?scope:"all"} onChange={e=>setScope(e.target.value)}><option value="all">All approved athletes in current filters</option>{validSelection&&<option value="selected">Selected athlete only</option>}</select></label><label className="text-xs font-bold">Format<select className="mt-1 block rounded-lg border px-3 py-2 text-sm font-normal" value={format} onChange={e=>setFormat(e.target.value)}><option value="both">CSV + ChatGPT-ready Markdown</option><option value="csv">CSV files</option><option value="md">ChatGPT-ready Markdown</option></select></label><button type="button" className="btn btn-red" disabled={busy||!allowedAthleteIds.length} onClick={run}>{busy?'Preparing export…':'Download Recruiting Intelligence'}</button></div>
   {error&&<p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
-  <p className="mt-3 text-xs text-slate-500">Advisor-approved athletes only. No private email bodies. Multiple files may download. Reports reflect recorded RLTNL activity, not verified coach interest or complete recruiting history.</p>
+  <p className="mt-3 text-xs text-slate-500">Includes authorized athletes and recorded activity only. Private email bodies excluded. Multiple files may download.</p>
  </section>;
 }

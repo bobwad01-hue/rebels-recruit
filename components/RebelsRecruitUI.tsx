@@ -20,7 +20,8 @@ export function CollegeChip({name,logoUrl,website,rank,compact=false}:{name:stri
 }
 export function HealthRing({score,size='md'}:{score:number;size?:'sm'|'md'|'lg'}){
  const n=Math.max(0,Math.min(100,Math.round(score||0))),px=size==='lg'?72:size==='sm'?42:54;
- return <div className="rr-health-ring" style={{width:px,height:px,background:'conic-gradient(var(--rr-health) '+(n*3.6)+'deg,#e9edf2 0)'}} aria-label={'Recruiting Health '+n+' out of 100'}><div>{n}</div></div>
+ const [color,label]=n>=85?['#15803d','Excellent']:n>=70?['#65a30d','Strong']:n>=50?['#2563eb','On Track']:n>=25?['#d97706','Building']:['#64748b','Getting Started'];
+ return <div className="rr-health-ring" style={{width:px,height:px,background:'conic-gradient('+color+' '+(n*3.6)+'deg,#e9edf2 0)'}} aria-label={'Recruiting Health '+n+' out of 100 · '+label} title={label}><div>{n}</div></div>
 }
 export function PipelinePill({stage}:{stage:string}){
  const labels:any={building_list:'Building List',outreach:'Outreach',relationships:'Relationships',camps:'Camps',visits:'Visits',offers:'Offers',committed:'Committed',signed:'Signed'};
