@@ -11,11 +11,10 @@ const legacy = read('app/compare/page.tsx');
 const fitEngine = read('lib/college-fit.ts');
 const programHook = read('lib/use-college-fit-programs.ts');
 
-for(const [role,page] of [['advisor',advisor]]){
-  assert.match(page,/\[browse,setBrowse\]=useState\(true\)/,role+' directory must open by default');
-  assert.match(page,/Explore All Schools \(Directory\)/,role+' directory must be clearly labeled');
-  assert.match(page,/<SchoolCompare schools=\{schools\}/,role+' must offer school comparison');
-}
+assert.match(advisor,/athleteId\?'for-you':'search'/,'Advisor directory opens by default without an athlete; selected athletes open recommendations');
+assert.match(advisor,/>School Directory<\/h2>/,'Advisor directory is clearly labeled');
+assert.match(advisor,/<WorkspaceTabs/,'Advisor uses shared workspace tabs');
+assert.match(advisor,/tab==='compare'&&<SchoolCompare selectedIds=\{selectedIds\} onSelectedChange=\{setSelectedIds\}/,'Advisor comparison retains selection across tabs');
 assert.match(athlete,/activeView==='for-you'/,'Recommendations have a dedicated view');
 assert.match(athlete,/activeView==='all-schools'/,'Directory has a dedicated view');
 assert.match(athlete,/activeView==='compare-schools'/,'Comparison has a dedicated view');
@@ -23,11 +22,9 @@ assert.match(athlete,/selectedIds=\{compareIds\} onSelectedChange=\{setCompareId
 assert.match(athlete,/compareStorageKey\(userId\)/,'Selections must be stored by authenticated user');
 assert.match(athlete,/discoverView\(window.location.hash\)/,'Legacy comparison links open the correct view');
 assert.match(athlete,/quietEmpty/,'Empty review labels have reduced visual prominence');
-for(const [role,page] of [['advisor',advisor]]){
-  assert.match(page,/\{browse&&<section className="mt-7">/,role+' directory must not replace recommendations');
-  assert.match(page,/<\/section>}<SchoolCompare schools=\{schools\}/,role+' comparison follows directory');
-  assert.match(page,/<div className="space-y-9 mt-7">\{groups.map/,role+' recommendation groups must always render');
-}
+assert.match(advisor,/tab==='search'&&<section/,'Advisor directory has a dedicated tab');
+assert.match(advisor,/athleteId&&tab==='for-you'&&<div className="space-y-9 mt-7">\{groups.map/,'Recommendations render for selected athlete in personalized view');
+assert.match(advisor,/selectedIds.includes\(s.id\)/,'Advisor cards reflect comparison selection');
 assert.match(compare,/\[0,1,2\]\.map/, 'Exactly three comparison slots');
 assert.match(compare,/current\.length<3/, 'Never select more than three schools');
 assert.match(compare,/Hide similarities/, 'Comparison must support hiding similarities');
