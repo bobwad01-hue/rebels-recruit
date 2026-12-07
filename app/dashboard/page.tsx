@@ -401,7 +401,7 @@ export default async function Dashboard({
               <div className="text-sm font-bold text-slate-600 leading-tight">Recruiting Health</div>
               <RecruitingHealthScore score={intelligence.score} health={intelligence.health} size="home"/>
               <div className="text-[13px] font-bold inline-flex items-center justify-center gap-1 leading-tight">
-                View health details <ArrowRight size={14} className="shrink-0" />
+                View details <ArrowRight size={14} className="shrink-0" />
               </div>
             </Link>)}
         </section>
