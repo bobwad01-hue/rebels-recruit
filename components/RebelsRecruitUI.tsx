@@ -9,7 +9,7 @@ export function AthleteAvatar({name,src,size='md'}:{name:string;src?:string|null
  return src?<img src={src} alt="" className={cls+' rounded-full object-cover border border-slate-200 bg-white shrink-0 shadow-sm'}/>:<span className={cls+' rounded-full bg-slate-100 border border-slate-200 grid place-items-center font-black text-slate-600 shrink-0'}>{initials}</span>
 }
 export function CollegeLogo({name,logoUrl,website,size='md',initialsFallback=false}:{name:string;logoUrl?:string|null;website?:string|null;size?:'sm'|'md'|'lg';initialsFallback?:boolean}){
- const favicon=initialsFallback?'':faviconForWebsite(website,128),initial=logoUrl||favicon;const[src,setSrc]=useState(initial),[triedFavicon,setTriedFavicon]=useState(initial===favicon);
+ const favicon=initialsFallback?'':faviconForWebsite(website,128),initial=logoUrl==='https://www.mnu.edu/wp-content/uploads/2023/05/cropped-MNU-favicon-300x300.png'?'':logoUrl||favicon;const[src,setSrc]=useState(initial),[triedFavicon,setTriedFavicon]=useState(initial===favicon);
  const cls=size==='lg'?'h-10 w-10':size==='sm'?'h-5 w-5':'h-7 w-7',abbr=schoolAbbreviation(name);
  if(!src)return <span className={cls+' rounded-md bg-white border border-slate-200 grid place-items-center text-[9px] font-black shrink-0'} title={name}>{abbr}</span>;
  return <img src={src} alt="" title={name} onError={()=>{if(!triedFavicon&&favicon&&src!==favicon){setTriedFavicon(true);setSrc(favicon)}else setSrc('')}} className={cls+' rounded-md object-contain bg-white border border-slate-200 p-0.5 shrink-0'}/>

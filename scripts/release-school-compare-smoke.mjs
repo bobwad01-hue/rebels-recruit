@@ -51,8 +51,8 @@ assert.doesNotMatch(athlete,/<details className=\{compact/,'Match details must n
 assert.doesNotMatch(compare,/Fit percentages are based only on evaluated survey preferences/, 'No long methodology footer');
 assert.doesNotMatch(athlete,/Match percentages use the College Fit Survey/, 'No long methodology paragraph');
 assert.doesNotMatch(compare,/title=\{r.hint/, 'No hover list of excluded criteria');
-assert.match(compare,/Academic interests/, 'Comparison uses academic interests');
-assert.match(compare,/Climate preference/, 'Comparison uses climate');
+assert.match(compare,/Related academic programs/, 'Comparison uses academic interests');
+assert.match(compare,/label:'Climate'/, 'Comparison uses climate');
 assert.doesNotMatch(compare,/label:'Distance preference'/, 'No redundant distance row');
 assert.match(compare,/hasCostData/, 'Cost section only appears when verified data exists');
 assert.match(compare,/hasReviews/, 'Review section only appears when reviews exist');
@@ -92,7 +92,7 @@ assert.match(athlete,/Undo Pass/);
 assert.match(athlete,/fitPresentation\(result\)/);
 assert.match(athlete,/result.evaluated\} of \{result.requested\}/);
 assert.match(compare,/fitPresentation\(r\)/);
-assert.match(compare,/priorityOrder/);
+assert.match(compare,/sectionOrder=\['overview','fit','academics','cost','softball','campus','location','recruiting','reviews'\]/);
 assert.match(fitModal,/fitInfo.unavailable.join/);
 assert.match(fitModal,/fitInfo.evaluated\} of \{fitInfo.requested\}/);
 assert.match(athlete,/directoryPageSize\(view\)/);
@@ -107,4 +107,7 @@ for(const page of [parent,advisor])assert.match(page,/fitPresentation\(fitById\[
 assert.match(compare,/Recorded recruiting stage/);
 assert.match(athlete,/connectionStages=\{connectionStages\}/);
 
-assert.match(athlete,/matchesEnrichmentFilters\(s,/);assert.match(athlete,/Cost unconfirmed or depends on residency/);assert.match(athlete,/fitCardReasons\(result,fit\?\.top_priorities\)/);assert.match(athlete,/initialsFallback/);assert.match(fitModal,/weighted match across evaluated preferences/);assert.match(read('components/AthleteReviews.tsx'),/hideEmpty&&!total&&!open/);
+assert.match(athlete,/matchesEnrichmentFilters\(s,/);assert.match(athlete,/Cost unconfirmed or depends on residency/);assert.match(athlete,/fitCardReasons\(result,fit\?\.top_priorities\)/);assert.match(athlete,/initialsFallback/);assert.match(fitModal,/fitMatchSummary\(fitInfo\)/);assert.match(read('components/AthleteReviews.tsx'),/hideEmpty&&!total&&!open/);
+
+assert.match(compare,/<thead className=\{"sticky top-0/);assert.match(compare,/xl:overflow-visible/);assert.match(athlete,/<SchoolCompare stickyBelowTabs/);assert.equal((compare.match(/label:'Division'/g)||[]).length,1);assert.equal((compare.match(/label:'Conference'/g)||[]).length,1);assert.equal((compare.match(/label:'Climate'/g)||[]).length,1);assert.doesNotMatch(compare,/College Fit match/);assert.ok(fitModal.indexOf('How this school fits')<fitModal.indexOf('Still to learn'));assert.match(read('components/RebelsRecruitUI.tsx'),/cropped-MNU-favicon-300x300\.png/);
+console.log('Final School Fit copy, sticky comparison headers, section order and deduplication checked.');

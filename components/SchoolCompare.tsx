@@ -23,6 +23,7 @@ type Props={
   schoolHref?:(id:string)=>string;
   selectedIds?:string[];
   onSelectedChange?:Dispatch<SetStateAction<string[]>>;
+  stickyBelowTabs?:boolean;
 };
 type Row={label:string;value:(school:School)=>string};
 const unavailable='Data unavailable';
@@ -49,7 +50,7 @@ function readable(v:any){
   if(Array.isArray(v))return v.filter(Boolean).join(', ')||unavailable;
   return v===null||v===undefined||v===''?unavailable:String(v);
 }
-export default function SchoolCompare({schools,fit,fitById={},times={},suggestions=[],schoolHref,selectedIds,onSelectedChange,connectionIds,connectionStages={}}:Props){
+export default function SchoolCompare({schools,fit,fitById={},times={},suggestions=[],schoolHref,selectedIds,onSelectedChange,connectionIds,connectionStages={},stickyBelowTabs=false}:Props){
   const c=useMemo(()=>createClient(),[]);
   const [localSelected,setLocalSelected]=useState<string[]>([]);
   const selected=selectedIds??localSelected;
@@ -140,21 +141,11 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
   const groups:{id:string;title:string;rows:Row[]}[]=[
     {id:'overview',title:'Overview',rows:[
       {label:'Location',value:s=>readable([s.city,s.state].filter(Boolean).join(', '))},
-      {label:'Division',value:s=>displayDivision(s.division)},
-      {label:'Conference',value:s=>readable(s.conference)},
       {label:'School type',value:s=>readable(s.school_type)},
     ]},
-    {id:'fit',title:'College Fit',rows:[
-      {label:'College Fit match',value:fitSummary},
+    {id:'fit',title:'School Fit',rows:[
+      {label:'School Fit match',value:fitSummary},
       {label:'Preferences evaluated',value:s=>{const r=fitById[s.id];return r?r.evaluated+' of '+r.requested:unavailable}},
-      {label:'Academic interests',value:s=>factor(s,'academics')},
-      {label:'Climate preference',value:s=>factor(s,'climate')},
-      {label:'Competitive level',value:s=>factor(s,'division')},
-      {label:'School type preference',value:s=>factor(s,'school_type')},
-      {label:'School size preference',value:s=>factor(s,'school_size')},
-      {label:'Campus setting preference',value:s=>factor(s,'campus_setting')},
-      {label:'Published cost preference',value:s=>factor(s,'cost')},
-      {label:'Estimated drive from home',value:driveAndPreference},
     ]},
     {id:'academics',title:'Academics',rows:[
       {label:'Related academic programs',value:s=>factor(s,'academics')},
@@ -166,28 +157,26 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
       {label:'School size',value:s=>schoolSize(enrichment[s.id]?.undergraduate_enrollment)||unavailable},
       {label:'Campus setting',value:s=>readable(enrichment[s.id]?.campus_setting)},
       {label:'Religious affiliation',value:s=>readable(enrichment[s.id]?.religious_affiliation)},
-      {label:'Climate',value:s=>readable(enrichment[s.id]?.climate_profile)},
     ]},
-    {id:'cost',title:'Published Costs (before personalized aid)',rows:[
+    {id:'cost',title:'Cost & Financial Aid (before aid)',rows:[
       {label:'In-state total cost',value:s=>dollars(enrichment[s.id]?.total_cost_in_state)},
       {label:'Out-of-state total cost',value:s=>dollars(enrichment[s.id]?.total_cost_out_of_state)},
       {label:'Room & board',value:s=>dollars(enrichment[s.id]?.room_board)},
       {label:'Cost academic year',value:s=>publishedCostYear(enrichment[s.id]?.source_year)||unavailable},
+      {label:'Budget fit (published costs)',value:s=>{const f=factorFor(fitById[s.id],'cost');return f?(f.matched?'Within preferred budget':'Above preferred budget'):unavailable}},
     ]},
     {id:'softball',title:'Softball',rows:[{label:'Division',value:s=>displayDivision(s.division)},{label:'Conference',value:s=>readable(s.conference)}]},
     {id:'location',title:'Location',rows:[{label:'Estimated drive from home',value:driveLabel},{label:'Climate',value:s=>readable(enrichment[s.id]?.climate_profile)}]},
     ...(connectionIds?[{id:'recruiting',title:'Recruiting',rows:[{label:'Connections',value:(s:School)=>connectionIds.has(s.id)?'In Connections':'Not added'},{label:'Recorded recruiting stage',value:(s:School)=>connectionIds.has(s.id)&&connectionStages[s.id]?normalizeJourneyStage(connectionStages[s.id]):unavailable}]}]:[]),
-    {id:'reviews',title:'RLTNL Reviews',rows:[
+    {id:'reviews',title:'Reviews',rows:[
       {label:'Athlete recruiting experiences',value:review},
     ]},
   ];
   const hasCostData=chosen.some(s=>[enrichment[s.id]?.total_cost_in_state,enrichment[s.id]?.total_cost_out_of_state,enrichment[s.id]?.room_board].some(v=>dollars(v)!==unavailable));
   const hasReviews=chosen.some(s=>Number(reviews[s.id]?.response_count||0)>0&&Number(reviews[s.id]?.overall_experience)>0);
   const costPreferenceSet=!!fit&&(fit.max_annual_cost!=null||!!fit.cost_importance||!!fit.athletic_aid_required||(fit.top_priorities||[]).includes('Cost'));
-  const priorityGroups:Record<string,string>={'Academics':'academics','Cost':'cost','Campus life':'campus','Campus setting':'campus','School size':'campus','Softball level':'softball','Playing opportunity':'softball','Distance from home':'location','Weather':'location','Location / city access':'location'};
-  const priorityOrder=['overview','fit',...(fit?.top_priorities||[]).map((v:string)=>priorityGroups[v]).filter(Boolean)];
-  const priorityIndex=(id:string)=>{const i=priorityOrder.indexOf(id);return i<0?99:i};
-  const visibleGroups=(fit?groups:groups.filter(g=>g.id!=='fit')).sort((a,b)=>priorityIndex(a.id)-priorityIndex(b.id))
+  const sectionOrder=['overview','fit','academics','cost','softball','campus','location','recruiting','reviews'];
+  const visibleGroups=(fit?groups:groups.filter(g=>g.id!=='fit')).sort((a,b)=>sectionOrder.indexOf(a.id)-sectionOrder.indexOf(b.id))
     .filter(g=>(g.id!=='cost'||hasCostData||costPreferenceSet)&&(g.id!=='reviews'||hasReviews))
     .map(g=>({...g,rows:g.rows.filter(r=>g.id==='cost'&&costPreferenceSet||chosen.some(s=>r.value(s)!==unavailable))
       .filter(r=>!hideSimilar||chosen.length<2||!chosen.every(s=>r.value(s)===r.value(chosen[0])))}))
@@ -219,11 +208,11 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
       </div>
       {loadError&&<p role="alert" className="mt-3 text-xs font-bold text-amber-800">Some comparison details couldn't load. Try refreshing the page; missing values are not treated as poor matches.</p>}
       <p className="mt-3 text-xs text-slate-500 sm:hidden">Swipe left or right to compare all three colleges.</p>
-      <div className="mt-4 overflow-x-auto rounded-xl border bg-white" role="region" aria-label="School comparison table" tabIndex={0}>
-        <table className="w-full min-w-[780px] border-collapse text-left text-sm">
-          <thead><tr className="bg-slate-50">
-            <th scope="col" className="sticky left-0 z-20 w-[190px] min-w-[190px] border-b border-r bg-slate-50 p-4 align-top text-xs font-black">Compare</th>
-            {chosen.map(s=><th scope="col" key={s.id} className="min-w-[195px] border-b border-r p-4 align-top"><div className="font-black">{s.name}</div><div className="text-xs font-normal text-slate-500 mt-1">{[s.city,s.state].filter(Boolean).join(', ')}</div><Link href={href(s.id)} className="mt-2 inline-block text-xs font-bold text-red-700 hover:underline">View school & reviews →</Link></th>)}
+      <div className="mt-4 max-h-[65dvh] overflow-auto rounded-xl border bg-white xl:max-h-none xl:overflow-visible" role="region" aria-label="School comparison table" tabIndex={0}>
+        <table className="w-full min-w-[780px] border-separate border-spacing-0 text-left text-sm xl:min-w-0 xl:table-fixed">
+          <thead className={"sticky top-0 z-[25] bg-slate-50 "+(stickyBelowTabs?"xl:top-[47px]":"")}><tr className="bg-slate-50">
+            <th scope="col" className="sticky left-0 z-20 w-[190px] min-w-[190px] xl:w-[17%] xl:min-w-0 border-b border-r bg-slate-50 p-4 align-top text-xs font-black">Compare</th>
+            {chosen.map(s=><th scope="col" key={s.id} className="min-w-[195px] xl:min-w-0 border-b border-r bg-slate-50 p-3 align-top"><div className="flex items-center gap-2"><CollegeLogo name={s.name} logoUrl={s.logo_url} initialsFallback size="sm"/><div className="min-w-0 break-words font-black">{s.name}</div></div><div className="text-xs font-normal text-slate-500 mt-1">{[s.city,s.state].filter(Boolean).join(', ')}</div><Link href={href(s.id)} className="mt-2 inline-block text-xs font-bold text-red-700 hover:underline">View school →</Link></th>)}
           </tr></thead>
           <tbody>{visibleGroups.map(g=><FragmentRows key={g.id} id={g.id} title={g.title} rows={g.rows} chosen={chosen} loading={loading} fitById={fitById} onShowFitInfo={(schoolId,trigger)=>{fitInfoTriggerRef.current=trigger;setFitInfoSchoolId(schoolId)}} emptyMessage="No differences among the available values in this category."/>)}</tbody>
         </table>
@@ -243,8 +232,8 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
   </section>;
 }
 function FragmentRows({id,title,rows,chosen,loading,fitById,onShowFitInfo,emptyMessage}:{id:string;title:string;rows:Row[];chosen:School[];loading:boolean;fitById:Record<string,FitResult|null>;onShowFitInfo:(schoolId:string,trigger:HTMLButtonElement)=>void;emptyMessage:string}){
-  return <><tr id={'compare-'+id} className="scroll-mt-24 bg-slate-100"><th colSpan={chosen.length+1} className="p-3.5 text-xs font-black uppercase tracking-wide">{title}</th></tr>{rows.length===0?<tr><td colSpan={chosen.length+1} className="border-b bg-white p-4 text-sm text-slate-600">{loading?'Loading comparison details…':emptyMessage}</td></tr>:rows.map(r=><tr key={id+'-'+r.label}>
-    <th scope="row" className="sticky left-0 z-10 w-[190px] min-w-[190px] border-b border-r bg-white p-4 align-top text-xs sm:text-sm font-bold">{r.label}</th>
-    {chosen.map(s=><td key={s.id} className="border-b border-r p-4 align-top text-sm leading-relaxed"><span className="inline-flex items-center gap-2">{loading&&id!=='overview'&&id!=='fit'?'Loading…':r.value(s)}{id==='fit'&&r.label==='College Fit match'&&!!fitById[s.id]&&!fitById[s.id]?.pending&&<button type="button" aria-label={'View factors used for '+s.name+' College Fit Match'} onClick={e=>onShowFitInfo(s.id,e.currentTarget)} className="inline-flex shrink-0 items-center justify-center rounded-full text-slate-500 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600"><Info size={17} aria-hidden="true"/></button>}</span></td>)}
+  return <><tr id={'compare-'+id} className="scroll-mt-32 xl:scroll-mt-44 bg-slate-100"><th colSpan={chosen.length+1} className="p-3.5 text-xs font-black uppercase tracking-wide">{title}</th></tr>{rows.length===0?<tr><td colSpan={chosen.length+1} className="border-b bg-white p-4 text-sm text-slate-600">{loading?'Loading comparison details…':emptyMessage}</td></tr>:rows.map(r=><tr key={id+'-'+r.label}>
+    <th scope="row" className="sticky left-0 z-10 w-[190px] min-w-[190px] xl:w-[17%] xl:min-w-0 border-b border-r bg-white p-4 align-top text-xs sm:text-sm font-bold">{r.label}</th>
+    {chosen.map(s=><td key={s.id} className="border-b border-r p-4 align-top text-sm leading-relaxed"><span className="inline-flex items-center gap-2">{loading&&id!=='overview'&&id!=='fit'?'Loading…':id==='fit'&&r.label==='School Fit match'?<span className={"font-semibold "+fitPresentation(fitById[s.id]).tone}>{r.value(s)}</span>:r.value(s)}{id==='fit'&&r.label==='School Fit match'&&!!fitById[s.id]&&!fitById[s.id]?.pending&&<button type="button" aria-label={'View factors used for '+s.name+' School Fit match'} onClick={e=>onShowFitInfo(s.id,e.currentTarget)} className="inline-flex shrink-0 items-center justify-center rounded-full text-slate-500 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600"><Info size={17} aria-hidden="true"/></button>}</span></td>)}
   </tr>)}</>;
 }

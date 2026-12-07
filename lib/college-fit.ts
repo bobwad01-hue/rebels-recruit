@@ -120,9 +120,32 @@ export function orderedFitFactors(result:FitResult|null|undefined,priorities:unk
  const fallback:FitFactorKey[]=['academics','cost','campus_setting','school_size','distance','division','climate','school_type'];
  return [...(result?.factors||[])].sort((a,b)=>rank(a.key)-rank(b.key)||b.weight-a.weight||fallback.indexOf(a.key)-fallback.indexOf(b.key));
 }
+export function fitMatchSummary(result:FitResult){
+ if(fitPresentation(result).score===null)return null;
+ if(result.evaluated>0&&result.matched===result.evaluated)return 'Matches all '+result.evaluated+' evaluated preferences.';
+ return result.percent+'% weighted match across evaluated preferences.';
+}
+function shortAcademicReason(detail:string){
+ const titles=detail.replace('Related programs with reported completions: ','');
+ if(titles.split(', ').every(t=>/criminal justice/i.test(t)))return 'Related programs in Criminal Justice';
+ if(/^[^,]{1,65}$/.test(titles))return 'Related programs in '+titles;
+ return 'Related academic programs found';
+}
 export function fitCardReasons(result:FitResult|null|undefined,priorities:unknown=[]){
  if(!result||result.pending)return [];
- return orderedFitFactors(result,priorities).filter(f=>f.matched).slice(0,3).map(f=>f.key==='division'?'Matches your preferred softball level':f.key==='academics'?'Related academic programs: '+f.detail.replace('Related programs with reported completions: ',''):f.key==='cost'?'Within your published annual cost budget (before aid, '+(f.detail.match(/\d{4}–\d{2}/)?.[0]||'historical data')+')':f.key==='school_size'?'Matches your preferred school size':f.key==='campus_setting'?'Matches your preferred campus setting':f.detail);
+ return orderedFitFactors(result,priorities).filter(f=>f.matched).slice(0,3).map(f=>{
+  switch(f.key){
+   case 'division':return 'Matches your preferred softball level';
+   case 'academics':return shortAcademicReason(f.detail);
+   case 'cost':return 'Within your budget (historical published cost before aid)';
+   case 'school_size':return 'Matches your preferred school size';
+   case 'campus_setting':return 'Matches your campus preferences';
+   case 'distance':return 'Within your preferred distance';
+   case 'climate':return 'Matches your climate preference';
+   case 'school_type':return 'Matches your preferred school type';
+   default:return f.detail;
+  }
+ });
 }
 export function publishedCostFilter(s:CollegeFitSchool,budget:number):'within'|'above'|'unknown'{
  const e=s.enrichment,a=e?.total_cost_in_state,b=e?.total_cost_out_of_state;

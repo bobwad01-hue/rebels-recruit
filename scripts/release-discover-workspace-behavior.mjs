@@ -56,8 +56,10 @@ console.log('School Fit enrichment, size boundaries, missing evidence and histor
 for(const [percent,label] of [[100,'Strong Match'],[90,'Strong Match'],[89,'Good Match'],[75,'Good Match'],[74,'Moderate Match'],[50,'Moderate Match'],[49,'Low Match']])assert.equal(fitPresentation({...full,percent}).label,label);
 assert.equal(fitPresentation({...full,coverage:0.49}).label,'Limited Data');
 const {fitCardReasons,publishedCostFilter,matchesEnrichmentFilters}=fm.exports;
-assert.match(fitCardReasons(full,['Cost','Campus life'])[0],/published annual cost budget/);
+assert.match(fitCardReasons(full,['Cost','Campus life'])[0],/historical published cost before aid/);
 assert.equal(fitCardReasons(full,['Cost','Campus life']).length,3);
 assert.equal(publishedCostFilter(enriched,35000),'within');assert.equal(publishedCostFilter(enriched,20000),'above');assert.equal(publishedCostFilter(enriched,31000),'unknown');assert.equal(publishedCostFilter({id:'unknown'},35000),'unknown');
 const filter={size:'Medium',setting:'Town',type:'All',cost:'35000'};assert.equal(matchesEnrichmentFilters(enriched,filter),true);assert.equal(matchesEnrichmentFilters(enriched,{...filter,size:'Small'}),false);assert.equal(matchesEnrichmentFilters(enriched,{...filter,cost:'20000'}),false);assert.equal(matchesEnrichmentFilters({id:'unknown'},{size:'All',setting:'All',type:'All',cost:'35000'}),true);
 console.log('Match labels, priority reasons, enrichment filters and unknown-cost handling passed.');
+
+assert.equal(fm.exports.fitMatchSummary(full),'Matches all 3 evaluated preferences.');assert.equal(fm.exports.fitMatchSummary({...full,matched:2,percent:80}),'80% weighted match across evaluated preferences.');assert.equal(fm.exports.fitMatchSummary({...full,coverage:0.2}),null);assert.ok(fitCardReasons(full,['Campus life']).includes('Matches your campus preferences'));
