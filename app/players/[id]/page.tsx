@@ -27,6 +27,7 @@ import SmartNextMoves, {
 } from "@/components/SmartNextMoves";
 import { createClient } from "@/lib/supabase-browser";
 import { buildRecruitingIntelligence } from "@/lib/recruiting-intelligence";
+import {offerTotals} from "@/lib/offer-review";
 import { RECRUITING_JOURNEY, JOURNEY_ORDER, normalizeJourneyStage } from "@/lib/recruiting-journey";
 import { addPreviewToHref, type OwnerPreview } from "@/lib/owner-preview";
 const one = (v: any) => (Array.isArray(v) ? v[0] : v);
@@ -209,7 +210,7 @@ function Player360Content() {
           .eq("athlete_user_id", id),
         fetch(`/api/profile/email-signature?athlete=${id}`,{cache:"no-store"}).then(async(r)=>({ok:r.ok,data:r.ok?await r.json():null})).catch(()=>({ok:false,data:null})),
         c.from("college_fit_profiles").select("completed_at,updated_at,academic_interests,divisions,school_sizes,settings,weather_preferences,campus_experience,city_access_preferences,competition_preferences,religious_affiliation_preferences,school_types,top_priorities,max_drive_minutes,distance_importance,max_annual_cost,cost_importance,athletic_aid_required,notes").eq("user_id", id).maybeSingle(),
-        ["advisor","admin","owner"].includes(r) ? c.from("athlete_school_offers").select("college_id,status,decision_deadline").eq("athlete_user_id",id) : Promise.resolve({data:[],error:null}),
+        ["advisor","admin","owner"].includes(r) ? c.from("athlete_school_offers").select("college_id,status,decision_deadline,tuition_fees,housing_meals,other_costs,academic_aid,athletic_aid,other_grants").eq("athlete_user_id",id) : Promise.resolve({data:[],error:null}),
       ]);
       const failures = [
         p.error && "player profile",
@@ -591,6 +592,8 @@ function Player360Content() {
               <div className="mt-3 divide-y">
                 {visibleConnections.map((x) => {
                   const s = one(x.colleges);
+                  const recordedOffer=advisor?offers.find(o=>String(o.college_id)===String(s?.id)):null;
+                  const recordedNet=recordedOffer?offerTotals(recordedOffer).net:null;
                   return (
                     <Link
                       key={x.id}
@@ -600,7 +603,7 @@ function Player360Content() {
                       <span className="flex items-center gap-2 min-w-0">
                         {parent&&parentPlan?.schoolRanks?.[x.id]&&<span className="text-xs font-bold text-slate-500 shrink-0">#{parentPlan.schoolRanks[x.id]}</span>}
                         <CollegeLogo name={s?.name||"School"} logoUrl={s?.logo_url} website={s?.website} size="md"/>
-                        <span className="font-bold text-sm break-words">{s?.name || "School"}</span>
+                        <span className="min-w-0"><span className="font-bold text-sm break-words">{s?.name || "School"}</span>{recordedOffer&&<span className="block text-xs text-slate-600 mt-1">Recorded offer{recordedOffer.decision_deadline?` · Decision by ${fmt(recordedOffer.decision_deadline)}`:" · No deadline recorded"}{recordedNet!==null?` · Estimated annual net cost ${new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(recordedNet)}`:" · Net cost not fully recorded"}</span>}</span>
                       </span>
                       <span className="flex items-center gap-2 shrink-0">
                         <RecruitingStagePill stage={x.status}/>

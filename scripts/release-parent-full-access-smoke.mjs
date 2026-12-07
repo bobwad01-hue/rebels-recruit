@@ -88,7 +88,7 @@ assert.match(parentImportRpc,/GRANT EXECUTE ON FUNCTION public.parent_import_rec
 assert.match(player360,/Suggested Recruiting Follow-Ups/,'Player 360 keeps suggestions distinct from actual Next Steps');
 console.log('Parent import-only write permissions and follow-up labeling regression checks passed');
 
-assert.match(accessRequestPage,/title=\{isParent\?"Athlete Access":"Organization & Athlete Access"\}/);
+assert.match(accessRequestPage,/title=\{isParent\?"Athlete Access":isAdvisor\?"Organization Access":"Organization & Athlete Access"\}/);
 assert.match(accessRequestPage,/r\.role==="parent"&&r\.status==="approved"&&!!r\.athlete_user_id/);
 assert.ok(accessRequestPage.indexOf('Connected Athletes (')<accessRequestPage.indexOf('Connect Another Athlete'));
 assert.ok(accessRequestPage.includes('href={`/players/${id}?athlete=${id}`}')&&accessRequestPage.includes('href={`/parent?athlete=${id}`}'));

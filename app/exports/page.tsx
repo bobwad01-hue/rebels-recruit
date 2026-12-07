@@ -8,6 +8,7 @@ import PageHeader from "@/components/PageHeader";
 import { EmptyState, PageFrame, StatePanel } from "@/components/ProductUI";
 import { createClient } from "@/lib/supabase-browser";
 import { cleanDisplayNote } from "@/lib/display-notes";
+import {csvCell} from "@/lib/recruiting-export-safety";
 import { resolveStaffOrganizationContext } from "@/lib/owner-preview";
 import {
   RECRUITING_JOURNEY,
@@ -343,7 +344,7 @@ export default function Exports() {
         c
           .from("interactions")
           .select(
-            "id,athlete_user_id,college_id,coach_id,type,initiated_by,date,date_precision,date_year,date_month,note,created_at",
+            "id,athlete_user_id,college_id,coach_id,type,initiated_by,date,date_precision,date_year,date_month,created_at",
             { count: "exact" },
           )
           .in("athlete_user_id", athleteIds)
@@ -676,7 +677,7 @@ export default function Exports() {
           `${one(x.college_coaches)?.first_name || ""} ${one(x.college_coaches)?.last_name || ""}`.trim(),
         Type: x.type || "",
         "Initiated By": x.initiated_by || "",
-        Notes: cleanDisplayNote(x.note),
+        // Communication report contains recorded activity metadata, not message text.
       }));
   }
   function nextMoveRows() {
@@ -874,7 +875,7 @@ export default function Exports() {
   function csv(filename: string, rows: any[]) {
     if (!rows.length) return;
     const keys = Object.keys(rows[0]),
-      q = (v: any) => `"${String(v ?? "").replaceAll('"', '""')}"`,
+      q = csvCell,
       blob = new Blob(
         [
           "\ufeff" +
