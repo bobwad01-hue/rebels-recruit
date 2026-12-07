@@ -312,3 +312,15 @@ assert.equal(isAcknowledgmentOnly({...ack,attachments:[{name:'flyer.pdf',inline:
 assert.equal(isAcknowledgmentOnly({...ack,body:'Thanks for the update!'}),true);
 assert(workspace.includes("ignoreAcknowledgments:inEmailWorkspace")&&workspace.includes("t.needsAttention||t.messages.some(m=>!!due(m))"),'Preserve explicit reminders even when a suggested action is suppressed');
 console.log('Athlete received-message selection and conservative acknowledgment follow-up checks passed.');
+
+
+// Reproduce raw Outlook signature formatting, not the cleaned reader display.
+const outlookAck=msg('outlook-ack',{body:'They went really good! Thanks for the update from you!\n\nTest Coach\n\nHead Softball Coach\nTest University\n785-833-4407 (Office)\n805-501-2702 (Cell)\nTU Softball<https://example.edu/sports/softball>\n\n[Image]\n________________________________',nextAction:'Confirm event details'});
+assert.equal(isAcknowledgmentOnly(outlookAck),true,'Ignore raw Outlook link formatting and trailing separator');
+assert.equal(groupAdvisorCommunications([outlookAck],{ignoreAcknowledgments:true})[0].needsAttention,false);
+for(const tail of ['\nPlease confirm your visit.','\nP.S. Can you send your schedule?']){
+  const m={...outlookAck,body:outlookAck.body+tail};
+  assert.equal(isAcknowledgmentOnly(m),false,'Never discard substantive text after a separator');
+  assert.equal(groupAdvisorCommunications([m],{ignoreAcknowledgments:true})[0].needsAttention,true);
+}
+console.log('Raw Outlook acknowledgment regression checks passed.');

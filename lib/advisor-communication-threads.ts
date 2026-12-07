@@ -85,6 +85,9 @@ export function isAcknowledgmentOnly(message: AdvisorMessage): boolean {
   if (/^(accepted|scheduled|assigned|reminder_created|task_created)$/i.test(message.actionDecision||'')) return false;
   const normalize=(s:string)=>s.trim().replace(/\s+/g,' ').toLowerCase();
   const lines=message.body.replace(/\r\n?/g,'\n').split('\n').map(s=>s.trim()).filter(Boolean);
+  // A standalone trailing Outlook separator is an export artifact, not text.
+  // Never discard anything after a bare separator.
+  while(lines.length && /^[_-]{5,}$/.test(lines[lines.length-1])) lines.pop();
   const body:string[]=[];
   let signature=false;
   const coach=normalize(message.coachName),school=normalize(message.schoolName);
@@ -93,11 +96,13 @@ export function isAcknowledgmentOnly(message: AdvisorMessage): boolean {
     const clean=normalize(line);
     if(!signature && body.length && coach!=='college coach' && clean===coach){signature=true;continue;}
     if(signature){
+      // Outlook exports signature links as Label<URL> rather than Label — URL.
+      const signatureLine=line.replace(/<(https?:\/\/[^<>\s]+)>$/i,' — $1');
       if(clean===school || /^(?:(?:head|assistant|associate|interim|volunteer)\s+)?(?:softball\s+coach|coach|recruiting coordinator)$/i.test(line) ||
         /^(?:(?:office|cell|phone|mobile|fax|o|c)\s*[:.]?\s*)?\+?[\d(). -]{7,25}(?:\s*\((?:office|cell|mobile|fax)\))?$/i.test(line) ||
         /^(?:https?:\/\/\S+|[^\s@]+@[^\s@]+\.[^\s@]+|\[(?:image|cid)(?::[^\]]*)?\])$/i.test(line) ||
-        (clean.startsWith(school+' ') && /(?:softball|athletics)\s*(?:[—–|-]\s*)?https?:\/\/\S+$/i.test(line)) ||
-        /^(?:kwu|[a-z]{2,8}) softball\s*[—–|-]\s*https?:\/\/\S+$/i.test(line)) continue;
+        (clean.startsWith(school+' ') && /(?:softball|athletics)\s*(?:[—–|-]\s*)?https?:\/\/\S+$/i.test(signatureLine)) ||
+        /^[a-z]{2,8} softball\s*[—–|-]\s*https?:\/\/\S+$/i.test(signatureLine)) continue;
       // Unknown text after a signature could contain a real request.
       return false;
     }
