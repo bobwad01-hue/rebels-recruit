@@ -84,7 +84,7 @@ assert.match(parent,/\[tab,setTab\]=useState<'for-you'\|'search'\|'compare'>\('f
 
 for(const [role,page] of [['parent',parent],['advisor',advisor]]){const card=page.slice(page.indexOf('const Card='),page.indexOf('</article>;',page.indexOf('const Card=')));assert.match(card,/flex flex-wrap items-center gap-1\.5 mt-auto pt-3/,`${role}: shared compact action row`);assert.match(card,/btn rr-school-card-action/);assert.match(card,/rr-school-card-compare inline-flex shrink-0/);assert.match(card,/<\/button><\/>(?:\})?<button type="button" aria-pressed=\{selectedIds.includes\(s.id\)\}/,`${role}: Compare follows Pass in the same action row`);assert.doesNotMatch(card,/mt-2 rounded-lg border border-slate-300 bg-white px-3 py-2/);assert.match(card,/disabled=\{!selectedIds.includes\(s.id\)&&selectedIds.length>=3\}/);assert.match(card,/aria-pressed=\{advice\[s.id\]==='consider'\}/);assert.match(card,/aria-pressed=\{advice\[s.id\]==='pass'\}/);}console.log('Parent and staff discovery cards share Athlete compact action layout and retain compare limits.');
 
-assert.match(athlete,/<WorkspaceTabs sticky label="Find Schools views"/);
+assert.match(athlete,/<WorkspaceTabs<DiscoverView> sticky label="Find Schools views"/);
 assert.match(athlete,/renderDirectoryTable\(confirmedDirectory\)/);
 assert.match(athlete,/renderDirectoryTable\(unavailableDirectory\)/);
 assert.match(athlete,/schoolActions\(s\)/);
@@ -98,3 +98,5 @@ assert.match(fitModal,/fitInfo.evaluated\} of \{fitInfo.requested\}/);
 assert.match(athlete,/directoryPageSize\(view\)/);
 assert.match(athlete,/saveAthleteSchoolTarget\(c/);
 console.log('Athlete Find Schools evidence coverage, shared table actions, sticky tabs, sorting and comparison refinements passed.');
+
+assert.match(athlete,/\.eq\('athlete_user_id',userId\)\.eq\('college_id',s.id\)\.eq\('decision','not_for_me'\)\.select\('college_id'\)/);

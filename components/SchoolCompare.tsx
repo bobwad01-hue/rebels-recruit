@@ -119,7 +119,7 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
   function factor(s:School,key:'division'|'school_type'|'distance'|'climate'|'academics'){return factorFor(fitById[s.id],key)?.detail||unavailable;}
   function fitSummary(s:School){
     const r=fitById[s.id];
-    if(!r||r.percent==null)return unavailable;
+    if(!r)return unavailable;
     if(r.pending)return 'Calculating academic fit…';
     return fitPresentation(r).label;
   }
@@ -237,6 +237,6 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
 function FragmentRows({id,title,rows,chosen,loading,fitById,onShowFitInfo,emptyMessage}:{id:string;title:string;rows:Row[];chosen:School[];loading:boolean;fitById:Record<string,FitResult|null>;onShowFitInfo:(schoolId:string,trigger:HTMLButtonElement)=>void;emptyMessage:string}){
   return <><tr id={'compare-'+id} className="scroll-mt-24 bg-slate-100"><th colSpan={chosen.length+1} className="p-3.5 text-xs font-black uppercase tracking-wide">{title}</th></tr>{rows.length===0?<tr><td colSpan={chosen.length+1} className="border-b bg-white p-4 text-sm text-slate-600">{loading?'Loading comparison details…':emptyMessage}</td></tr>:rows.map(r=><tr key={id+'-'+r.label}>
     <th scope="row" className="sticky left-0 z-10 w-[190px] min-w-[190px] border-b border-r bg-white p-4 align-top text-xs sm:text-sm font-bold">{r.label}</th>
-    {chosen.map(s=><td key={s.id} className="border-b border-r p-4 align-top text-sm leading-relaxed"><span className="inline-flex items-center gap-2">{loading&&id!=='overview'&&id!=='fit'?'Loading…':r.value(s)}{id==='fit'&&r.label==='College Fit match'&&fitById[s.id]?.percent!=null&&!fitById[s.id]?.pending&&<button type="button" aria-label={'View factors used for '+s.name+' College Fit Match'} onClick={e=>onShowFitInfo(s.id,e.currentTarget)} className="inline-flex shrink-0 items-center justify-center rounded-full text-slate-500 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600"><Info size={17} aria-hidden="true"/></button>}</span></td>)}
+    {chosen.map(s=><td key={s.id} className="border-b border-r p-4 align-top text-sm leading-relaxed"><span className="inline-flex items-center gap-2">{loading&&id!=='overview'&&id!=='fit'?'Loading…':r.value(s)}{id==='fit'&&r.label==='College Fit match'&&!!fitById[s.id]&&!fitById[s.id]?.pending&&<button type="button" aria-label={'View factors used for '+s.name+' College Fit Match'} onClick={e=>onShowFitInfo(s.id,e.currentTarget)} className="inline-flex shrink-0 items-center justify-center rounded-full text-slate-500 hover:text-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600"><Info size={17} aria-hidden="true"/></button>}</span></td>)}
   </tr>)}</>;
 }
