@@ -25,3 +25,11 @@ assert(board.includes("c.rpc('my_team_admin_athlete_ids')"),'Recruiting HQ must 
 assert(admin.includes("c.rpc('my_team_admin_athlete_ids')"),'Team Admin player list must use scoped athlete resolver');
 assert(roles.includes('role === "admin" ? "advisor" : role'),'Team Admin should get organization context without org-wide Admin privileges');
 console.log('Team Admin automatic team-managed coverage and no athlete revocation source smoke tests passed.');
+
+const access=read('app/advisors/access/page.tsx');
+assert(access.includes('matchesAccessFilter')&&access.includes('statusRank')&&access.includes('Filter by team')&&access.includes('aria-label="Search players"'));
+assert(access.includes('AthleteAvatar')&&access.includes('<table')&&access.includes('divide-y divide-slate-100')&&access.includes('request-access-title'));
+assert(access.includes("c.rpc('request_advisor_access_by_email'")&&access.includes('status: "pending"')&&access.includes('.eq("status","pending")')&&access.includes('previewReadOnly || mutationLock.current'));
+assert(access.includes('status==="revoked"?{label:"Inactive"')&&!access.includes('Why approval matters:')&&!access.includes('Players I Can Support'));
+assert(access.includes('<TeamAdminPlayerAccess/>')&&access.includes('<OwnerAdminPlayerAccess/>'));
+console.log('Advisor Player Access roster, filters and request modal source checks passed.');
