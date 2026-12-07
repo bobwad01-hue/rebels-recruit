@@ -46,7 +46,7 @@ assert(manual.includes('renderEmailHtml(body,bodyHtml)'));
 assert(manual.includes('Content-Disposition: attachment'));
 assert(manual.includes('if(totalBytes>3_000_000)'));
 assert(home.includes('<div className="rr-eyebrow">RECRUITING OVERVIEW</div>'));
-assert(home.includes('label="Open Tasks"'));
+assert(home.includes('label="Open Next Steps"')&&home.includes('(openTaskCount.count??0)+(openReminderCount.count??0)'));
 assert(!home.includes('Saved Next Steps'));
 assert(home.includes('<HomeWhereWeStand') && !home.includes('id="home-email-composer"'), 'Home must use Where We Stand instead of embedded email composer');
 const emailWorkspace=read('components/AthleteEmailWorkspace.tsx');
