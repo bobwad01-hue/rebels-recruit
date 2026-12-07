@@ -1182,12 +1182,12 @@ export default function Exports() {
                   <>
                     <label className="text-sm font-bold">
                       From
-                      <input type="date" className="input mt-1" value={customFrom}
+                      <input type="date" className="input mt-1 font-normal" value={customFrom}
                         onChange={(e) => setCustomFrom(e.target.value)} />
                     </label>
                     <label className="text-sm font-bold">
                       Through
-                      <input type="date" className="input mt-1" value={customTo}
+                      <input type="date" className="input mt-1 font-normal" value={customTo}
                         onChange={(e) => setCustomTo(e.target.value)} />
                     </label>
                   </>
@@ -1419,12 +1419,12 @@ function Select({
     <label className="text-sm font-bold">
       {label}
       <select
-        className="input mt-1"
+        className="input mt-1 font-normal"
         value={value}
         onChange={(e) => set(e.target.value)}
       >
         {options.map(([v, l]) => (
-          <option key={v} value={v}>
+          <option key={v} value={v} className="font-normal">
             {l}
           </option>
         ))}
