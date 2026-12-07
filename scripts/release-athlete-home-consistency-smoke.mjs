@@ -28,3 +28,11 @@ assert.ok(!home.includes('nextSteps={<section')&&!home.includes('Your Next Steps
 assert.ok(workspace.includes('Recommended Actions')&&workspace.includes('View Game Plan')&&workspace.includes("filter(m=>m.kind!=='task')"),'Next Steps tab shows additional recommended actions and links to Game Plan for saved tasks');
 assert.ok(home.includes('<ReminderStickyBoard')&&home.includes('id="my-reminders"'),'Reminders remain separately accessible');
 console.log('Athlete Home tabs, persistent priorities, reminders and urgent links checked.');
+
+const nextMove=read('components/HomeNextMove.tsx');
+assert.ok(home.includes('lg:grid-cols-[minmax(0,1fr)_minmax(180px,24%)]')&&home.indexOf('<HomeNextMove')<home.indexOf('<RecruitingHealthScore'),'Home priority and health share one responsive row');
+assert.ok(home.includes('gap-x-6 gap-y-4')&&home.includes('290px'),'Home spacing tightens without changing reminder width');
+assert.ok(nextMove.includes("m.kind==='offer_review'?'Confirm financial terms, school fit and decision timelines.':m.detail"),'Only offer-review display copy is shortened; other details remain intact');
+assert.ok(rankings.includes('grid grid-cols-1 items-start gap-2 lg:grid-cols-2')&&rankings.includes('ml-auto inline-flex shrink-0 items-center gap-1.5"><RecruitingStagePill')&&rankings.includes('aria-expanded={open}'),'Compact school cards keep stage and expand chevron together and preserve expansion');
+assert.ok(rankings.includes('targets.map(row=>')&&rankings.includes('Suggested next step')&&rankings.includes('View school relationship'),'Rank order and school details preserved');
+console.log('Compact Home overview and school-card alignment checks passed.');

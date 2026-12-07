@@ -391,26 +391,26 @@ export default async function Dashboard({
         {pendingParentRequests.length > 0 && <PendingParentApprovals requests={pendingParentRequests} />}
         {!preview.active && <AthleteFirstRun athleteId={uid} fitComplete={!!fitProfile.data?.completed_at} hasSchools={intelligence.activeSchools > 0} />}
         {!preview.active&&<AthleteHomeRefresh/>}
-        <div className="grid xl:grid-cols-[minmax(0,1fr)_290px] xl:grid-rows-[auto_1fr] gap-6 items-start"><div className="min-w-0 xl:col-start-1 xl:row-start-1">
+        <div className="grid xl:grid-cols-[minmax(0,1fr)_290px] xl:grid-rows-[auto_1fr] gap-x-6 gap-y-4 items-start"><div className="min-w-0 xl:col-start-1 xl:row-start-1">
         <section className="card w-full min-w-0 p-4 sm:p-5">
-          <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 min-w-0">
-            <div className="min-w-0">
-              <div className="rr-eyebrow">RECRUITING OVERVIEW</div>
-              <h2 className="text-xl sm:text-2xl font-black mt-1">{stageCopy.title}</h2>
-              <p className="muted text-sm mt-1">{recruitingStage==="decide"?"You have reached the offer stage. Compare your options and decide what fits you best.":stageCopy.detail}</p>
-            </div>
+          <div className="min-w-0">
+            <div className="rr-eyebrow">RECRUITING OVERVIEW</div>
+            <h2 className="text-xl sm:text-2xl font-black mt-1">{stageCopy.title}</h2>
+            <p className="muted text-sm mt-1">{recruitingStage==="decide"?"You have reached the offer stage. Compare your options and decide what fits you best.":stageCopy.detail}</p>
+          </div>
+          <div className={"mt-4 grid items-stretch gap-3 "+((recruitingStage==="momentum"||recruitingStage==="decide"||recruitingStage==="committed")?"lg:grid-cols-[minmax(0,1fr)_minmax(180px,24%)]":"grid-cols-1")}>
+            <HomeNextMove moves={smartMoves.map(m=>({...m,href:ph(m.href)}))} athleteId={uid||''} preview={preview.active} unavailable={!preview.active&&!ownPlan} composeHref={ph("/compose-email")}/>
             {(recruitingStage==="momentum"||recruitingStage==="decide"||recruitingStage==="committed")&&(<Link
               href={ph("/health")}
-              className="rounded-xl border bg-slate-50 px-4 py-3 w-full min-w-0 lg:w-auto lg:min-w-[160px] block hover:bg-slate-100 transition-colors"
+              className="rounded-xl border bg-slate-50 px-4 py-3 min-w-0 flex flex-col items-center justify-center gap-2 text-center hover:bg-slate-100 transition-colors"
             >
               <div className="rr-metric-label">Recruiting Health</div>
-              <div className="mt-2"><RecruitingHealthScore score={intelligence.score} health={intelligence.health} size="sm"/></div>
-              <div className="text-xs font-black mt-2 inline-flex items-center gap-1">
+              <RecruitingHealthScore score={intelligence.score} health={intelligence.health} size="sm"/>
+              <div className="text-xs font-black inline-flex items-center gap-1">
                 View health details <ArrowRight size={12} />
               </div>
             </Link>)}
           </div>
-          <HomeNextMove moves={smartMoves.map(m=>({...m,href:ph(m.href)}))} athleteId={uid||''} preview={preview.active} unavailable={!preview.active&&!ownPlan} composeHref={ph("/compose-email")}/>
         </section>
         {!fitProfile.data?.completed_at && intelligence.activeSchools > 0 && (
           <section className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 sm:px-5">
@@ -420,7 +420,7 @@ export default async function Dashboard({
             </div><Link href={ph("/fit-profile")} className="btn shrink-0">Complete School Fit <ArrowRight size={15} /></Link></div>
           </section>
         )}
-        {(hasOverdueTask||hasOverdueReminder||urgentDeadline||eventFollowups.length>0)&&<section aria-label="Recruiting actions needing attention" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm"><div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        {(hasOverdueTask||hasOverdueReminder||urgentDeadline||eventFollowups.length>0)&&<section aria-label="Recruiting actions needing attention" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm"><div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           {urgentDeadline&&<Link href={ph("/offers")} className="font-semibold text-amber-900 hover:underline">Review recorded decision deadlines →</Link>}
           {hasOverdueTask&&<Link href={ph("/game-plan#next-moves")} className="font-semibold text-amber-900 hover:underline">Overdue Next Steps →</Link>}
           {hasOverdueReminder&&<a href="#my-reminders" className="font-semibold text-amber-900 hover:underline">Overdue reminders →</a>}
