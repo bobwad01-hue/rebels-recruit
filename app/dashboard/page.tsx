@@ -118,7 +118,6 @@ export default async function Dashboard({
     fitProfile,
     athleteProfile,
     openTaskCount,
-    openReminderCount,
   ] = await Promise.all([
     supabase
       .from("athlete_colleges")
@@ -189,13 +188,12 @@ export default async function Dashboard({
     supabase.from("college_fit_profiles").select("completed_at").eq("user_id", uid).maybeSingle(),
     supabase.from("athlete_profiles").select("class_year").eq("user_id", uid).maybeSingle(),
     supabase.from("advisor_tasks").select("id,title,due_date,status",{count:"exact"}).eq("athlete_user_id",uid).neq("status","completed").order("due_date",{ascending:true,nullsFirst:false}).limit(5),
-    supabase.from("reminders").select("id",{count:"exact",head:true}).eq("athlete_user_id",uid).in("status",["open","snoozed"]),
   ]);
   const sourceIssues = [
     colleges.error && "school relationships",
     interactions.error && "recruiting activity",
     reminders.error && "reminders",
-    (openTaskCount.error||openReminderCount.error)&&"open Next Steps",
+    openTaskCount.error&&"open Next Steps",
     profile.error && "profile details",
     coachRelationships.error && "coach relationships",
     tasks.error && "advisor-assigned Next Steps",
@@ -433,13 +431,6 @@ export default async function Dashboard({
         <div className="min-w-0 xl:col-start-1 xl:row-start-2">
           <AthleteHomeWorkspace athleteId={uid||''} preview={preview.active} unavailable={!preview.active&&!ownPlan} moves={smartMoves.map(m=>({...m,href:ph(m.href)}))} gamePlanHref={ph("/game-plan#next-moves")}
             schools={<HomeWhereWeStand athleteId={uid} preview={preview.active} summaries={schoolSummaries}/>}
-            nextSteps={<section className="card p-4 sm:p-5">
-          <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="font-black text-lg">Your Next Steps</h2><p className="muted text-xs mt-1">Your saved tasks and reminders.</p></div><Link href={ph("/game-plan#next-moves")} className="text-xs font-bold text-red-700 hover:underline">View Game Plan <ArrowRight size={12} className="inline"/></Link></div>
-          {(openTaskCount.error||reminders.error||openReminderCount.error)&&<p role="alert" className="mt-3 text-sm text-amber-800">Some saved Next Steps are unavailable. Refresh to try again.</p>}
-          {!openTaskCount.error&&savedTasks.length>0&&<div className="mt-4"><h3 className="text-xs font-bold text-slate-600">Saved Next Steps</h3><div className="mt-2 divide-y">{savedTasks.map(task=><Link key={task.id} href={ph("/game-plan#next-moves")} className="flex items-start gap-2 py-2.5 text-sm hover:text-red-700"><CheckCircle2 size={16} className="mt-0.5 shrink-0 text-slate-500"/><div className="min-w-0"><div className="font-semibold break-words">{task.title}</div>{task.due_date&&<p className={"text-xs mt-1 "+(String(task.due_date).slice(0,10)<eventToday?"text-red-700":"text-slate-500")}>{String(task.due_date).slice(0,10)<eventToday?"Overdue":"Due"} {fmt(task.due_date)}</p>}</div></Link>)}</div>{(openTaskCount.count??0)>savedTasks.length&&<Link href={ph("/game-plan#next-moves")} className="text-xs font-bold text-red-700">View remaining Next Steps →</Link>}</div>}
-          {!reminders.error&&openReminders.length>0&&<div className="mt-4"><h3 className="text-xs font-bold text-slate-600">My Reminders</h3><div className="mt-2 divide-y">{openReminders.slice(0,3).map(r=><a key={r.id} href="#my-reminders" className="flex items-start gap-2 py-2.5 text-sm hover:text-red-700"><Clock3 size={16} className="mt-0.5 shrink-0 text-slate-500"/><div className="min-w-0"><div className="font-semibold break-words">{r.title}</div><p className="muted text-xs mt-1">{[r.status==="snoozed"?"Snoozed":r.due_date?fmt(r.due_date):"",one(r.colleges)?.name].filter(Boolean).join(" · ")}</p></div></a>)}</div>{(openReminderCount.count??0)>3&&<a href="#my-reminders" className="text-xs font-bold text-red-700">View reminders →</a>}</div>}
-          {!openTaskCount.error&&!reminders.error&&!openReminderCount.error&&!savedTasks.length&&!openReminders.length&&<p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm muted">No saved Next Steps or reminders.</p>}
-        </section>}
             events={<section className="card p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><div className="rr-eyebrow">RECRUITING EVENTS</div><h2 className="font-black text-lg">Your Recruiting Events</h2></div><Link href={ph("/events")} className="text-xs font-bold text-red-700 hover:underline">View Events <ArrowRight size={12} className="inline"/></Link></div><div className="mt-3 divide-y">{upcomingEventCards.length===0&&<div className="flex items-start gap-3 py-2 text-sm"><CalendarDays size={18} className="mt-0.5 shrink-0 text-slate-500"/><div><b>{athleteEvents.error?"Upcoming events unavailable":"No upcoming events planned"}</b><p className="muted text-xs mt-1">{athleteEvents.error?"Refresh to try again.":"Explore camps, showcases and campus visits."}</p></div></div>}{upcomingEventCards.map((e:any)=><Link key={e.id} href={ph("/events/"+e.id+"/prep")} className="flex items-center justify-between gap-3 py-3 hover:text-red-700"><div><b className="text-sm">{e.name}</b><p className="muted text-xs">{new Date(e.date+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})} · {e.location||e.type}</p></div><span className="shrink-0 text-xs font-bold text-orange-700">Event Prep →</span></Link>)}</div>{eventFollowups.length>0&&<Link href={ph("/events?tab=mine")} className="mt-2 block rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm font-bold text-orange-800">{eventFollowups.length} past {eventFollowups.length===1?"event needs":"events need"} a debrief →</Link>}</section>}
           />
         </div></div>

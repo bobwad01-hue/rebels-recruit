@@ -47,7 +47,7 @@ assert(manual.includes('Content-Disposition: attachment'));
 assert(manual.includes('if(totalBytes>3_000_000)'));
 assert(home.includes('<div className="rr-eyebrow">RECRUITING OVERVIEW</div>'));
 assert(!home.includes('label="Open Next Steps"')&&home.includes('<AthleteHomeWorkspace'),'Home uses tabs rather than metric row');
-assert(home.includes('Saved Next Steps')&&home.includes('nextSteps={<section')&&home.includes('savedTasks.map'),'Saved Next Steps appear inside the Next Steps tab');
+assert(!home.includes('nextSteps={<section')&&read('components/AthleteHomeWorkspace.tsx').includes('Recommended Actions')&&home.includes('<ReminderStickyBoard'),'Home separates recommended actions from the reminder board');
 assert(home.includes('<HomeWhereWeStand') && !home.includes('id="home-email-composer"'), 'Home must use Where We Stand instead of embedded email composer');
 const emailWorkspace=read('components/AthleteEmailWorkspace.tsx');
 assert(page.includes('<AthleteEmailWorkspace/>')&&emailWorkspace.includes('<RecruitingQuickComposer workspaceHeader onBusyChange={setBusy}/>'),'Email page must reuse the full composer inside the tabbed workspace');

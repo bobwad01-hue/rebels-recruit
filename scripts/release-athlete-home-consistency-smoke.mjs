@@ -23,5 +23,8 @@ assert.ok(workspace.includes('<WorkspaceTabs')&&workspace.includes('visibleRecru
 assert.ok(home.indexOf('<HomeNextMove')<home.indexOf('<AthleteHomeWorkspace')&&home.indexOf('aria-label="Recruiting actions needing attention"')<home.indexOf('<AthleteHomeWorkspace')&&home.indexOf('id="my-reminders"')<home.indexOf('<AthleteHomeWorkspace'));
 assert.ok(home.includes('hasOverdueTask')&&home.includes('urgentDeadline')&&home.includes('eventFollowups.length>0')&&home.includes('hasOverdueReminder'));
 assert.ok(home.includes('!preview.active')&&home.includes('editable={!preview.active}')&&home.includes('preview={preview.active}'));
-assert.ok(home.includes('Some saved Next Steps are unavailable')&&workspace.includes('Recommendations are temporarily unavailable'));
+assert.ok(home.includes('openTaskCount.error&&"open Next Steps"')&&workspace.includes('Recommendations are temporarily unavailable'));
+assert.ok(!home.includes('nextSteps={<section')&&!home.includes('Your Next Steps')&&!workspace.includes('nextSteps:ReactNode'),'Do not duplicate saved tasks or reminders in the Home tabs');
+assert.ok(workspace.includes('Recommended Actions')&&workspace.includes('View Game Plan')&&workspace.includes("filter(m=>m.kind!=='task')"),'Next Steps tab shows additional recommended actions and links to Game Plan for saved tasks');
+assert.ok(home.includes('<ReminderStickyBoard')&&home.includes('id="my-reminders"'),'Reminders remain separately accessible');
 console.log('Athlete Home tabs, persistent priorities, reminders and urgent links checked.');
