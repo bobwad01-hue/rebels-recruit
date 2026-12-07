@@ -23,7 +23,7 @@ import HomeTopTargets from "@/components/HomeTopTargets";
 import HomeNextMove from "@/components/HomeNextMove";
 import AthleteHomeWorkspace from "@/components/AthleteHomeWorkspace";
 import {addCalendarDays} from "@/lib/recruiting-planning";
-import {planningOutcome,PLANNING_COPY} from "@/lib/recruiting-planning";
+import {planningOutcome} from "@/lib/recruiting-planning";
 import {loadOwnRecruitingPlan} from "@/lib/load-own-recruiting-plan";
 import QuickAddMenu from "@/components/QuickAddMenu";
 import HomeWhereWeStand from "@/components/HomeWhereWeStand";
@@ -314,7 +314,7 @@ export default async function Dashboard({
   activeColleges.forEach((r: any) => {
     stageCounts[normalizeJourneyStage(r.status)]++;
   });
-  const outcome=planningOutcome(activeColleges,offerRows||[],interactionRows);const recruitingStage=ownPlan?.stage||outcome.stage;const stageCopy=PLANNING_COPY[recruitingStage];const name = profile.data?.full_name?.split(" ")[0];
+  const outcome=planningOutcome(activeColleges,offerRows||[],interactionRows);const recruitingStage=ownPlan?.stage||outcome.stage;const name = profile.data?.full_name?.split(" ")[0];
   const timezone = profile.data?.timezone || DEFAULT_TIMEZONE;
   const eventToday=eventCalendarDay(timezone),upcomingEventCards=eventRows.filter((e:any)=>e.rsvp==="going"&&e.date>=eventToday).sort((a:any,b:any)=>String(a.date).localeCompare(String(b.date))).slice(0,3);
   const eventDebriefIds=new Set((eventDebriefs.data||[]).map((e:any)=>e.event_id));
@@ -392,13 +392,7 @@ export default async function Dashboard({
         {!preview.active && <AthleteFirstRun athleteId={uid} fitComplete={!!fitProfile.data?.completed_at} hasSchools={intelligence.activeSchools > 0} />}
         {!preview.active&&<AthleteHomeRefresh/>}
         <div className="grid xl:grid-cols-[minmax(0,1fr)_290px] xl:grid-rows-[auto_1fr] gap-x-6 gap-y-4 items-start"><div className="min-w-0 xl:col-start-1 xl:row-start-1">
-        <section className="card w-full min-w-0 p-4 sm:p-5">
-          <div className="min-w-0">
-            <div className="rr-eyebrow">RECRUITING OVERVIEW</div>
-            <h2 className="text-xl sm:text-2xl font-black mt-1">{stageCopy.title}</h2>
-            <p className="muted text-sm mt-1">{recruitingStage==="decide"?"You have reached the offer stage. Compare your options and decide what fits you best.":stageCopy.detail}</p>
-          </div>
-          <div className={"mt-4 grid items-stretch gap-3 "+((recruitingStage==="momentum"||recruitingStage==="decide"||recruitingStage==="committed")?"lg:grid-cols-[minmax(0,1fr)_minmax(180px,24%)]":"grid-cols-1")}>
+        <section aria-label="Your recruiting priorities" className={"w-full min-w-0 grid items-stretch gap-3 "+((recruitingStage==="momentum"||recruitingStage==="decide"||recruitingStage==="committed")?"lg:grid-cols-[minmax(0,1fr)_minmax(180px,24%)]":"grid-cols-1")}>
             <HomeNextMove moves={smartMoves.map(m=>({...m,href:ph(m.href)}))} athleteId={uid||''} preview={preview.active} unavailable={!preview.active&&!ownPlan} composeHref={ph("/compose-email")}/>
             {(recruitingStage==="momentum"||recruitingStage==="decide"||recruitingStage==="committed")&&(<Link
               href={ph("/health")}
@@ -410,7 +404,6 @@ export default async function Dashboard({
                 View health details <ArrowRight size={14} className="shrink-0" />
               </div>
             </Link>)}
-          </div>
         </section>
         {!fitProfile.data?.completed_at && intelligence.activeSchools > 0 && (
           <section className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 sm:px-5">

@@ -45,7 +45,7 @@ assert(editor.includes('shareable external link instead'),'Oversized files must 
 assert(manual.includes('renderEmailHtml(body,bodyHtml)'));
 assert(manual.includes('Content-Disposition: attachment'));
 assert(manual.includes('if(totalBytes>3_000_000)'));
-assert(home.includes('<div className="rr-eyebrow">RECRUITING OVERVIEW</div>'));
+assert(!home.includes('RECRUITING OVERVIEW')&&home.includes('aria-label="Your recruiting priorities"')&&home.includes('<HomeNextMove'),'Home opens directly with the primary recruiting action');
 assert(!home.includes('label="Open Next Steps"')&&home.includes('<AthleteHomeWorkspace'),'Home uses tabs rather than metric row');
 assert(!home.includes('nextSteps={<section')&&read('components/AthleteHomeWorkspace.tsx').includes('Recommended Actions')&&home.includes('<ReminderStickyBoard'),'Home separates recommended actions from the reminder board');
 assert(home.includes('<HomeWhereWeStand') && !home.includes('id="home-email-composer"'), 'Home must use Where We Stand instead of embedded email composer');

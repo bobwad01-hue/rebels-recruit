@@ -46,3 +46,8 @@ const urgentHome=home.slice(home.indexOf('{(hasOverdueTask||hasOverdueReminder||
 assert.ok(urgentHome.includes('aria-label="Recruiting actions needing attention"')&&!urgentHome.includes('eventFollowups'),'Past event debriefs do not appear in the persistent Home banner');
 assert.ok(home.slice(home.indexOf('events={<section')).includes('eventFollowups.length>0'),'Debrief link remains in Upcoming Events');
 console.log('Home debrief banner removal and event-tab retention checks passed.');
+
+const priorityRow=home.slice(home.indexOf('<section aria-label="Your recruiting priorities"'),home.indexOf('</section>',home.indexOf('<section aria-label="Your recruiting priorities"')));
+assert.ok(!home.includes('RECRUITING OVERVIEW')&&!home.includes('stageCopy')&&!priorityRow.includes('className="card ')&&priorityRow.includes('<HomeNextMove')&&priorityRow.includes('<RecruitingHealthScore'),'Home priority and health cards stand alone without redundant heading or surrounding card');
+assert.ok(priorityRow.includes('grid items-stretch gap-3')&&priorityRow.includes('lg:grid-cols-[minmax(0,1fr)_minmax(180px,24%)]'),'Standalone cards retain responsive alignment');
+console.log('Standalone Home priority and health cards checked.');
