@@ -52,3 +52,12 @@ const missing=evaluateCollegeFit({id:'a',enrichment:{undergraduate_enrollment:nu
 assert.equal(missing.evaluated,0);assert.equal(missing.requested,3);
 for(const p of ['app/discover/page.tsx','app/parent/discover/page.tsx','app/advisors/discover/page.tsx','components/SchoolFitCompatibility.tsx']){const content=readFileSync(new URL('../'+p,import.meta.url),'utf8');assert.match(content,/undergraduate_enrollment,campus_setting,locale_code,total_cost_in_state,total_cost_out_of_state,source_year/);}
 console.log('School Fit enrichment, size boundaries, missing evidence and historical cost behavior passed.');
+
+for(const [percent,label] of [[100,'Strong Match'],[90,'Strong Match'],[89,'Good Match'],[75,'Good Match'],[74,'Moderate Match'],[50,'Moderate Match'],[49,'Low Match']])assert.equal(fitPresentation({...full,percent}).label,label);
+assert.equal(fitPresentation({...full,coverage:0.49}).label,'Limited Data');
+const {fitCardReasons,publishedCostFilter,matchesEnrichmentFilters}=fm.exports;
+assert.match(fitCardReasons(full,['Cost','Campus life'])[0],/published annual cost budget/);
+assert.equal(fitCardReasons(full,['Cost','Campus life']).length,3);
+assert.equal(publishedCostFilter(enriched,35000),'within');assert.equal(publishedCostFilter(enriched,20000),'above');assert.equal(publishedCostFilter(enriched,31000),'unknown');assert.equal(publishedCostFilter({id:'unknown'},35000),'unknown');
+const filter={size:'Medium',setting:'Town',type:'All',cost:'35000'};assert.equal(matchesEnrichmentFilters(enriched,filter),true);assert.equal(matchesEnrichmentFilters(enriched,{...filter,size:'Small'}),false);assert.equal(matchesEnrichmentFilters(enriched,{...filter,cost:'20000'}),false);assert.equal(matchesEnrichmentFilters({id:'unknown'},{size:'All',setting:'All',type:'All',cost:'35000'}),true);
+console.log('Match labels, priority reasons, enrichment filters and unknown-cost handling passed.');

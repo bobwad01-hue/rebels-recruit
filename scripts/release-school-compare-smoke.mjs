@@ -21,7 +21,7 @@ assert.match(athlete,/activeView==='compare-schools'/,'Comparison has a dedicate
 assert.match(athlete,/selectedIds=\{compareIds\} onSelectedChange=\{setCompareIds\}/,'Comparison uses persistent athlete selection');
 assert.match(athlete,/compareStorageKey\(userId\)/,'Selections must be stored by authenticated user');
 assert.match(athlete,/discoverView\(window.location.hash\)/,'Legacy comparison links open the correct view');
-assert.match(athlete,/quietEmpty/,'Empty review labels have reduced visual prominence');
+assert.match(athlete,/mode="pill" hideEmpty/,'Empty reviews hidden on discovery cards');
 assert.match(advisor,/tab==='search'&&<section/,'Advisor directory has a dedicated tab');
 assert.match(advisor,/athleteId&&tab==='for-you'&&<div className="space-y-9 mt-7">\{groups.map/,'Recommendations render for selected athlete in personalized view');
 assert.match(advisor,/selectedIds.includes\(s.id\)/,'Advisor cards reflect comparison selection');
@@ -35,7 +35,7 @@ assert.doesNotMatch(compare,/\.from\('college_majors'\)/, 'Comparison must not r
 assert.match(compare,/Verified cost data isn’t available/, 'Missing costs are explained without a large notice');
 assert.match(compare,/<Info size=\{17\}/, 'Comparison provides a clickable circled info icon');
 assert.match(compare,/onShowFitInfo\(s.id,e.currentTarget\)/, 'Match icon opens details for its school');
-assert.match(fitModal,/fitInfo.factors.map/, 'Details show factors actually used in the match');
+assert.match(fitModal,/fitInfo\.factors\]\.sort/, 'Details show factors actually used in the match');
 assert.match(athlete,/aria-haspopup="dialog"[\s\S]*?<Info size=\{14\}[\s\S]*?View Details/,'A visible info icon and View Details label open the modal');
 assert.match(athlete,/btn btn-red rr-school-card-action/,'Add School uses compact action style');
 assert.match(athlete,/btn rr-school-card-action/,'Pass uses compact action style');
@@ -106,3 +106,5 @@ assert.match(read('components/SchoolFitCompatibility.tsx'),/locations:\[location
 for(const page of [parent,advisor])assert.match(page,/fitPresentation\(fitById\[s.id\]\)/);
 assert.match(compare,/Recorded recruiting stage/);
 assert.match(athlete,/connectionStages=\{connectionStages\}/);
+
+assert.match(athlete,/matchesEnrichmentFilters\(s,/);assert.match(athlete,/Cost unconfirmed or depends on residency/);assert.match(athlete,/fitCardReasons\(result,fit\?\.top_priorities\)/);assert.match(athlete,/initialsFallback/);assert.match(fitModal,/weighted match across evaluated preferences/);assert.match(read('components/AthleteReviews.tsx'),/hideEmpty&&!total&&!open/);

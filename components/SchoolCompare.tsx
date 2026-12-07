@@ -196,7 +196,7 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
 
   return <section id="compare-schools" className="mb-10 scroll-mt-24 min-w-0 w-full">
     <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
-      <div><div className="rr-eyebrow">COMPARE</div><h2 className="text-xl font-black mt-1">Compare Schools Side-by-Side</h2><p className="muted text-sm mt-1">Choose up to three schools to compare.</p></div>
+      <div><div className="rr-eyebrow">COMPARE</div><h2 className="text-xl font-black mt-1">Compare Schools Side-by-Side</h2><p className="muted text-sm mt-1">Choose up to three schools or use a Quick Compare group.</p></div>
       <div className="flex items-center gap-3"><span className="text-xs font-semibold text-slate-600">{selected.length} of 3 selected</span>{selected.length>0&&<button type="button" className="text-xs font-semibold text-slate-600 hover:underline" onClick={()=>setSelected([])}>Clear Comparison</button>}</div>
     </div>
     {presets.length>0&&<div className="flex flex-wrap items-center gap-2 mb-4"><span className="text-xs font-bold text-slate-600">Quick compare:</span>{presets.map(g=><button key={g.title} type="button" onClick={()=>setSelected(g.ids)} className="rounded-full border bg-white px-3 py-2 text-xs font-bold hover:border-red-400 hover:text-red-700">{g.title}</button>)}</div>}
@@ -205,7 +205,7 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
         const s=chosen[i];
         return <div key={i} className="min-w-0 rounded-xl border bg-white p-2.5 sm:p-4 min-h-[112px] sm:min-h-[126px] shadow-sm">
           {s?<div className="flex h-full flex-col justify-between gap-2">
-            <div className="flex items-start justify-between gap-1"><div className="flex items-center gap-2 min-w-0"><CollegeLogo name={s.name} logoUrl={s.logo_url} website={s.website} size="lg"/><Link href={href(s.id)} className="font-black text-xs sm:text-base leading-snug break-words hover:underline">{s.name}</Link></div><button type="button" aria-label={'Remove '+s.name} onClick={()=>setSelected(v=>v.filter(id=>id!==s.id))} className="shrink-0 rounded-md p-1 text-slate-500 hover:bg-slate-100"><X size={15}/></button></div>
+            <div className="flex items-start justify-between gap-1"><div className="flex items-center gap-2 min-w-0"><CollegeLogo name={s.name} logoUrl={s.logo_url} website={s.website} initialsFallback size="lg"/><Link href={href(s.id)} className="font-black text-xs sm:text-base leading-snug break-words hover:underline">{s.name}</Link></div><button type="button" aria-label={'Remove '+s.name} onClick={()=>setSelected(v=>v.filter(id=>id!==s.id))} className="shrink-0 rounded-md p-1 text-slate-500 hover:bg-slate-100"><X size={15}/></button></div>
             <button type="button" onClick={()=>{setPickerSlot(i);setQuery('')}} className="text-left text-xs font-bold text-red-700 hover:underline">Replace</button>
           </div>:<button type="button" onClick={()=>{setPickerSlot(i);setQuery('')}} className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-1 text-xs font-bold text-slate-600 hover:border-red-400 hover:text-red-700"><Plus size={18}/><span>Add school</span></button>}
         </div>;

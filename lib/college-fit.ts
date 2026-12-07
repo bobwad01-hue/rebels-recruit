@@ -106,9 +106,32 @@ export function fitPresentation(result:FitResult|null|undefined){
  if(!result)return {label:'Fit not set',tone:'text-slate-500',score:null};
  if(result.pending)return {label:'Checking fit…',tone:'text-slate-500',score:null};
  if(result.percent==null||result.evaluated<2||result.coverage<0.5)return {label:'Limited Data',tone:'text-slate-600',score:null};
- const partial=result.evaluated<result.requested;
- const tone=result.percent>=80&&!partial?'text-emerald-700':result.percent>=50?'text-amber-700':'text-slate-600';
- return {label:result.percent+'% Match'+(partial?' · Partial data':''),tone,score:result.percent};
+ const label=result.percent>=90?'Strong Match':result.percent>=75?'Good Match':result.percent>=50?'Moderate Match':'Low Match';
+ const tone=result.percent>=75?'text-emerald-700':result.percent>=50?'text-amber-700':'text-slate-600';
+ return {label,tone,score:result.percent};
 }
 export function fitRank(result:FitResult|null|undefined){if(!result||result.pending||result.percent==null)return -1;const requiredMismatch=result.factors.some(f=>!f.matched&&f.weight>=3);return result.percent*result.coverage-(requiredMismatch?100:0);}
 export function displayDivision(value:unknown){const d=divisionLabel(value);return ({D1:'NCAA DI',D2:'NCAA DII',D3:'NCAA DIII'} as Record<string,string>)[d]||d||'Not available';}
+
+const factorPriority:Record<FitFactorKey,string[]>={academics:['Academics'],cost:['Cost'],campus_setting:['Campus setting','Campus life'],school_size:['School size','Campus life'],distance:['Distance from home'],division:['Softball level'],climate:['Weather'],school_type:['School type']};
+export function orderedFitFactors(result:FitResult|null|undefined,priorities:unknown=[]){
+ const selected=chosen(priorities);
+ const rank=(key:FitFactorKey)=>{const n=selected.findIndex(x=>factorPriority[key].includes(x));return n<0?99:n};
+ const fallback:FitFactorKey[]=['academics','cost','campus_setting','school_size','distance','division','climate','school_type'];
+ return [...(result?.factors||[])].sort((a,b)=>rank(a.key)-rank(b.key)||b.weight-a.weight||fallback.indexOf(a.key)-fallback.indexOf(b.key));
+}
+export function fitCardReasons(result:FitResult|null|undefined,priorities:unknown=[]){
+ if(!result||result.pending)return [];
+ return orderedFitFactors(result,priorities).filter(f=>f.matched).slice(0,3).map(f=>f.key==='division'?'Matches your preferred softball level':f.key==='academics'?'Related academic programs: '+f.detail.replace('Related programs with reported completions: ',''):f.key==='cost'?'Within your published annual cost budget (before aid, '+(f.detail.match(/\d{4}–\d{2}/)?.[0]||'historical data')+')':f.key==='school_size'?'Matches your preferred school size':f.key==='campus_setting'?'Matches your preferred campus setting':f.detail);
+}
+export function publishedCostFilter(s:CollegeFitSchool,budget:number):'within'|'above'|'unknown'{
+ const e=s.enrichment,a=e?.total_cost_in_state,b=e?.total_cost_out_of_state;
+ if(!publishedCostYear(e?.source_year)||typeof a!=='number'||typeof b!=='number'||!Number.isFinite(a)||!Number.isFinite(b)||a<=0||b<=0)return 'unknown';
+ return Math.max(a,b)<=budget?'within':Math.min(a,b)>budget?'above':'unknown';
+}
+export function matchesEnrichmentFilters(s:CollegeFitSchool,filters:{size:string;setting:string;type:string;cost:string}){
+ return (filters.size==='All'||schoolSize(s.enrichment?.undergraduate_enrollment)===filters.size)
+ &&(filters.setting==='All'||campusLabel(s.enrichment?.campus_setting)===filters.setting)
+ &&(filters.type==='All'||norm(s.school_type)===norm(filters.type))
+ &&(filters.cost==='All'||publishedCostFilter(s,Number(filters.cost))!=='above');
+}
