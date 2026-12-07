@@ -420,11 +420,10 @@ export default async function Dashboard({
             </div><Link href={ph("/fit-profile")} className="btn shrink-0">Complete School Fit <ArrowRight size={15} /></Link></div>
           </section>
         )}
-        {(hasOverdueTask||hasOverdueReminder||urgentDeadline||eventFollowups.length>0)&&<section aria-label="Recruiting actions needing attention" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm"><div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        {(hasOverdueTask||hasOverdueReminder||urgentDeadline)&&<section aria-label="Recruiting actions needing attention" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm"><div className="flex flex-wrap items-center gap-x-5 gap-y-2">
           {urgentDeadline&&<Link href={ph("/offers")} className="font-semibold text-amber-900 hover:underline">Review recorded decision deadlines →</Link>}
           {hasOverdueTask&&<Link href={ph("/game-plan#next-moves")} className="font-semibold text-amber-900 hover:underline">Overdue Next Steps →</Link>}
           {hasOverdueReminder&&<a href="#my-reminders" className="font-semibold text-amber-900 hover:underline">Overdue reminders →</a>}
-          {eventFollowups.length>0&&<Link href={ph("/events?tab=mine")} className="font-semibold text-amber-900 hover:underline">{eventFollowups.length} past {eventFollowups.length===1?"event needs":"events need"} a debrief →</Link>}
         </div></section>}
         </div>
         <div id="my-reminders" className="min-w-0 px-2 scroll-mt-24 xl:px-0 xl:sticky xl:top-5 xl:scroll-mt-6 xl:col-start-2 xl:row-start-1 xl:row-span-2">{reminders.error?<div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Reminders could not be loaded. Refresh to try again.</div>:<ReminderStickyBoard initial={reminders.data || []} athleteId={uid} editable={!preview.active}/>}</div>

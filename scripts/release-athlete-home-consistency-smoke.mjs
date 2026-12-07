@@ -41,3 +41,8 @@ const healthScore=read('components/RecruitingHealthScore.tsx');
 assert.ok(home.includes('health={intelligence.health} size="home"')&&healthScore.includes("if(size==='home')")&&healthScore.includes('text-[40px] font-black leading-none tabular-nums'),'Larger Home-specific health typography without changing shared sizes');
 assert.ok(rankings.includes('href="/connections#rankings" className="btn shrink-0 max-w-full text-xs'),'Target Rankings remains an actionable outlined link to existing rankings');
 console.log('Home health typography and rankings action checks passed.');
+
+const urgentHome=home.slice(home.indexOf('{(hasOverdueTask||hasOverdueReminder||urgentDeadline)'),home.indexOf('<AthleteHomeWorkspace'));
+assert.ok(urgentHome.includes('aria-label="Recruiting actions needing attention"')&&!urgentHome.includes('eventFollowups'),'Past event debriefs do not appear in the persistent Home banner');
+assert.ok(home.slice(home.indexOf('events={<section')).includes('eventFollowups.length>0'),'Debrief link remains in Upcoming Events');
+console.log('Home debrief banner removal and event-tab retention checks passed.');
