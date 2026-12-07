@@ -30,7 +30,9 @@ export function academicSearchTerms(interests:unknown):string[]{
 }
 export function schoolSize(enrollment:unknown){return typeof enrollment==='number'&&Number.isFinite(enrollment)&&enrollment>=0?(enrollment<2500?'Small':enrollment<10000?'Medium':'Large'):null;}
 export function publishedCostYear(year:unknown){return typeof year==='number'&&Number.isInteger(year)&&year>=1900&&year<2100?`${year}–${String(year+1).slice(-2)}`:null;}
-const money=(n:number)=>'{return chosen(v).length>0}
+const money=(n:number)=>String.fromCharCode(36)+n.toLocaleString('en-US');
+const campusLabel=(v:unknown)=>{const s=norm(v);return s==='town'||s==='college town'?'Town':s==='urban'||s==='city'?'Urban':s==='suburban'?'Suburban':s==='rural'?'Rural':null;};
+function hasMeaningful(v:unknown){return chosen(v).length>0}
 export function evaluateCollegeFit(s:CollegeFitSchool,fit:any,drive:CollegeFitDrive|undefined,programs:CollegeFitPrograms):FitResult|null{
   if(!fit)return null;
   const factors:FitFactor[]=[],unavailable:string[]=[];
@@ -91,71 +93,6 @@ export function evaluateCollegeFit(s:CollegeFitSchool,fit:any,drive:CollegeFitDr
     [fit.competition_preferences,'Playing opportunity / program culture'],
   ];
   for(const [value,label] of unverified){if(hasMeaningful(value)){requested++;unavailable.push(label)}}
-  if(fit.athletic_aid_required==='No'||fit.athletic_aid_required==='Maybe, depending on other aid'){requested++;unavailable.push('Financial aid')}
-  const evaluated=factors.length,matched=factors.filter(x=>x.matched).length;
-  const weightTotal=factors.reduce((n,x)=>n+x.weight,0);
-  const percent=weightTotal?Math.round(factors.reduce((n,x)=>n+(x.matched?x.weight:0),0)/weightTotal*100):null;
-  return{percent,matched,evaluated,requested,coverage:requested?evaluated/requested:0,factors,unavailable,reasons:factors.filter(x=>x.matched).map(x=>x.detail),pending:programs.pending&&majors.length>0};
-}
-export function factorFor(result:FitResult|null|undefined,key:FitFactorKey){return result?.factors.find(f=>f.key===key)}
-export function fitTooltip(result:FitResult|null|undefined){if(!result||result.percent==null)return 'Not enough verified information to calculate a match';return result.percent+'% Match across '+result.evaluated+' checked factor'+(result.evaluated===1?'':'s')+'. '+(result.unavailable.length?'Not yet evaluated: '+result.unavailable.join(', ')+'. ':'')+'This does not measure a coach’s recruiting interest.'}
-
-export function fitPresentation(result:FitResult|null|undefined){
- if(!result)return {label:'Fit not set',tone:'text-slate-500',score:null};
- if(result.pending)return {label:'Checking fit…',tone:'text-slate-500',score:null};
- if(result.percent==null||result.evaluated<2||result.coverage<0.5)return {label:'Limited Data',tone:'text-slate-600',score:null};
- const partial=result.evaluated<result.requested;
- const tone=result.percent>=80&&!partial?'text-emerald-700':result.percent>=50?'text-amber-700':'text-slate-600';
- return {label:result.percent+'% Match'+(partial?' · Partial data':''),tone,score:result.percent};
-}
-export function fitRank(result:FitResult|null|undefined){if(!result||result.pending||result.percent==null)return -1;const requiredMismatch=result.factors.some(f=>!f.matched&&f.weight>=3);return result.percent*result.coverage-(requiredMismatch?100:0);}
-export function displayDivision(value:unknown){const d=divisionLabel(value);return ({D1:'NCAA DI',D2:'NCAA DII',D3:'NCAA DIII'} as Record<string,string>)[d]||d||'Not available';}
-+n.toLocaleString('en-US');
-const campusLabel=(v:unknown)=>{const s=norm(v);return s==='town'||s==='college town'?'Town':s==='urban'||s==='city'?'Urban':s==='suburban'?'Suburban':s==='rural'?'Rural':null;};
-function hasMeaningful(v:unknown){return chosen(v).length>0}
-export function evaluateCollegeFit(s:CollegeFitSchool,fit:any,drive:CollegeFitDrive|undefined,programs:CollegeFitPrograms):FitResult|null{
-  if(!fit)return null;
-  const factors:FitFactor[]=[],unavailable:string[]=[];
-  let requested=0;
-  const priorities=chosen(fit.top_priorities);
-  const weight=(key:FitFactorKey)=>{
-    const priority:Record<FitFactorKey,string>={division:'Softball level',school_type:'School type',distance:'Distance from home',climate:'Weather',academics:'Academics'};
-    let w=priorities.includes(priority[key])?2:1;
-    if(key==='distance'&&fit.distance_importance==='Must-have')w=Math.max(w,3);
-    if(key==='distance'&&fit.distance_importance==='Strong preference')w=Math.max(w,2);
-    return w;
-  };
-  function check(key:FitFactorKey,label:string,active:boolean,available:boolean,matched:boolean,detail:string){
-    if(!active)return;
-    requested++;
-    if(!available){unavailable.push(label);return}
-    factors.push({key,label,matched,detail,weight:weight(key)});
-  }
-  const levels=chosen(fit.divisions);
-  const schoolLevel=divisionLabel(s.division);
-  check('division','Softball level',levels.length>0,['D1','D2','D3','NAIA','JUCO'].includes(schoolLevel),levels.some(x=>divisionChoice(x)===schoolLevel),schoolLevel?(levels.some(x=>divisionChoice(x)===schoolLevel)?'Matches: ':'Outside selected levels: ')+schoolLevel:'');
-  const types=chosen(fit.school_types);
-  check('school_type','School type',types.length>0,!!s.school_type,types.some(x=>norm(s.school_type)===norm(x)),s.school_type?(types.some(x=>norm(s.school_type)===norm(x))?'Matches: ':'Outside selected types: ')+s.school_type:'');
-  const max=Number(fit.max_drive_minutes||0),distanceActive=max>0&&max<99999&&fit.distance_importance!=='Doesn’t matter';
-  const within=!!drive&&drive.minutes<=max;
-  check('distance','Distance from home',distanceActive,!!drive&&Number.isFinite(drive.minutes),within,drive?(within?'Within':'Beyond')+' preferred '+Math.round(max/60)+'-hour drive range':'');
-  const weather=chosen(fit.weather_preferences).filter(x=>x!=='Snow is okay');
-  const climate=(s.enrichment?.climate_profile||[]).filter(Boolean);
-  const weatherMatch=weather.some(x=>climate.some(c=>norm(c)===norm(x)));
-  check('climate','Climate',weather.length>0,climate.length>0,weatherMatch,climate.length?(weatherMatch?'Matches: ':'Outside preferred climate: ')+climate.join(', '):'');
-  const majors=academicSearchTerms(fit.academic_interests);
-  const matches=programs.matches[s.id]||[];
-  check('academics','Academic interests',majors.length>0,!programs.pending&&programs.known.has(s.id),matches.length>0,matches.length?'Related programs with reported completions: '+matches.slice(0,2).join(', '):'No related program found in reported completions (not proof a major is unavailable)');
-  const unverified:[unknown,string][]=[
-    [fit.school_sizes,'School size'],
-    [fit.settings,'Campus setting'],
-    [fit.campus_experience,'Campus experience'],
-    [fit.city_access_preferences,'City access'],
-    [chosen(fit.religious_affiliation_preferences).filter(x=>x!=='Open to religious affiliation'),'Religious affiliation'],
-    [fit.competition_preferences,'Playing opportunity / program culture'],
-  ];
-  for(const [value,label] of unverified){if(hasMeaningful(value)){requested++;unavailable.push(label)}}
-  if(fit.max_annual_cost!=null||fit.cost_importance==='Must-have'||fit.cost_importance==='Strong factor'||priorities.includes('Cost')){requested++;unavailable.push('Cost / affordability')}
   if(fit.athletic_aid_required==='No'||fit.athletic_aid_required==='Maybe, depending on other aid'){requested++;unavailable.push('Financial aid')}
   const evaluated=factors.length,matched=factors.filter(x=>x.matched).length;
   const weightTotal=factors.reduce((n,x)=>n+x.weight,0);
