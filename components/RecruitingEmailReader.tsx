@@ -22,13 +22,14 @@ function humanSize(size: number | null) {
 }
 
 export default function RecruitingEmailReader({
-  body, summary, attachments, attachmentMetadataChecked, compact = false,
+  body, summary, attachments, attachmentMetadataChecked, compact = false, embedded = false,
 }: {
   body: string | null;
   summary: string | null;
   attachments?: EmailAttachmentMetadata[];
   attachmentMetadataChecked?: boolean;
   compact?: boolean;
+  embedded?: boolean;
 }) {
   const [showSaved, setShowSaved] = useState(false);
   const formatted = useMemo(() => formatRecruitingEmail(body || ''), [body]);
@@ -44,7 +45,7 @@ export default function RecruitingEmailReader({
         {showSaved ? 'Show clean view' : 'View saved text'}
       </button>}
     </div>
-    {body ? <div className={compact ? "mt-2 max-h-[260px] overflow-auto rounded-xl border bg-slate-50 p-3 sm:max-h-[320px] sm:p-4" : "mt-2 max-h-[460px] overflow-auto rounded-xl border bg-slate-50 p-4"}>
+    {body ? <div className={embedded ? "mt-3 max-w-prose" : compact ? "mt-2 max-h-[260px] overflow-auto rounded-xl border bg-slate-50 p-3 sm:max-h-[320px] sm:p-4" : "mt-2 max-h-[460px] overflow-auto rounded-xl border bg-slate-50 p-4"}>
       {showSaved ? <>
         <p className="mb-3 text-xs text-slate-500">Text as stored by RLTNL. This is not the original Gmail HTML or MIME message.</p>
         <div className="whitespace-pre-wrap break-words font-mono text-xs leading-6 text-slate-700">{body}</div>
@@ -55,12 +56,12 @@ export default function RecruitingEmailReader({
           <div className="mt-3 rounded-lg bg-white p-3"><ReadableText value={formatted.signature} /></div>
         </details>}
       </>}
-    </div> : <div className="mt-2 rounded-xl border bg-slate-50 p-4 text-sm leading-6 text-slate-700">
+    </div> : <div className={embedded?"mt-2 max-w-prose text-sm leading-6 text-slate-700":"mt-2 rounded-xl border bg-slate-50 p-4 text-sm leading-6 text-slate-700"}>
       {summary || 'No message text was recorded for this email.'}
       <p className="mt-3 text-xs text-slate-500">The full email body was not saved. This is a summary, not the original email.</p>
     </div>}
 
-    {hasAttachmentNotice && <section aria-label="Email attachment information" className="mt-3 rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
+    {hasAttachmentNotice && <section aria-label="Email attachment information" className={embedded?"mt-4 max-w-prose":"mt-3 rounded-xl border border-slate-200 bg-white p-3 sm:p-4"}>
       <div className="flex items-center gap-2 text-xs font-black text-slate-800"><Paperclip size={15} /> Attachments and inline images</div>
       {files.length > 0 && <div className="mt-3 space-y-2">
         {files.map((file, index) => <div key={index} className="flex min-w-0 items-start gap-2 rounded-lg bg-slate-50 px-3 py-2">

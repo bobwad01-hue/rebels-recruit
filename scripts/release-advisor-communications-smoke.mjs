@@ -149,3 +149,13 @@ assert.equal(safeAttachmentMetadata({ attachments: [{ name: 'unverified.pdf' }] 
 assert.equal(extractGmailAttachmentMetadata(undefined).attachmentMetadataChecked, false);
 
 console.log('Advisor Communications threading, email reader, and attachment metadata smoke tests passed.');
+
+const communications=fs.readFileSync(new URL('../app/advisors/communications/page.tsx',import.meta.url),'utf8');
+const reader=fs.readFileSync(new URL('../components/RecruitingEmailReader.tsx',import.meta.url),'utf8');
+const api=fs.readFileSync(new URL('../app/api/advisors/communications/route.ts',import.meta.url),'utf8');
+assert(communications.includes('scopedThreads.flatMap')&&communications.includes('aria-pressed={mode===item.mode}')&&communications.includes('aria-pressed={mode===tab.key}'));
+assert(communications.includes('Gmail inbox sync is paused')&&communications.includes('GMAIL_INBOX_MONITORING_ENABLED')&&communications.includes('Manage Alerts')&&communications.includes('ContextInfo'));
+assert(communications.includes('View Journey')&&communications.includes('/advisors/tasks?')&&communications.includes('athlete:current.athleteId')&&communications.includes('embedded />'));
+assert(communications.includes('window.setInterval(refresh, 60000)')&&communications.includes('setPlayers([]); setMessages([])')&&communications.includes('lg:overflow-y-auto'));
+assert(reader.includes('embedded ? "mt-3 max-w-prose"')&&api.includes(".eq('advisor_user_id', user.id).eq('status', 'active')"));
+console.log('Advisor communications workspace, scoped metric filters, send-only disclosure and safe refresh checks passed.');
