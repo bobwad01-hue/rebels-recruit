@@ -3,9 +3,8 @@
 import Link from 'next/link';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ArrowRight, Bell, CheckCircle2, ChevronDown, Clock3, Inbox, Mail, MessageCircleReply, Search, Users } from 'lucide-react';
+import { ArrowRight, Bell, ChevronDown, Clock3, Inbox, Mail, MessageCircleReply, Search, Users } from 'lucide-react';
 import AppShell from '@/components/AppShell';
-import { GMAIL_INBOX_MONITORING_ENABLED } from '@/lib/gmail-feature-mode';
 import RecruitingEmailReader from '@/components/RecruitingEmailReader';
 import { groupAdvisorCommunications } from '@/lib/advisor-communication-threads';
 import type { AdvisorMessage } from '@/lib/advisor-communication-threads';
@@ -137,7 +136,7 @@ function Communications() {
 
   return <AppShell><div className="mx-auto max-w-7xl px-4 py-6 sm:px-5 md:px-8">
     <header className="flex flex-wrap items-start justify-between gap-3 mb-5">
-      <div className="min-w-0"><h1 className="rr-section-title">Communications</h1><p className="rr-section-subtitle">Athlete and college coach conversations.</p></div>
+      <div className="min-w-0"><h1 className="rr-section-title">Communications</h1><p className="rr-section-subtitle">Recorded athlete and college coach conversations.</p></div>
       <button type="button" className="btn text-sm" aria-expanded={showPreferences} aria-controls="communication-alerts" onClick={() => setShowPreferences(v => !v)}><Bell size={16}/> Manage Alerts</button>
     </header>
     {showPreferences && <section id="communication-alerts" className="rounded-2xl border bg-white p-4 mb-5"><h2 className="font-black text-base">Communication alerts</h2>
@@ -160,7 +159,6 @@ function Communications() {
       ] as const).map(item => <button type="button" key={item.mode} aria-pressed={mode===item.mode} onClick={()=>changeMode(mode===item.mode?'all':item.mode)} className={'rounded-2xl border bg-white p-4 text-left shadow-sm hover:border-slate-400 '+(mode===item.mode?'border-red-600 ring-1 ring-red-600':'')}><div className="flex items-center justify-between gap-2 text-slate-500"><span className="text-xs font-bold">{item.label}</span><item.icon size={17} className="shrink-0" /></div><div className={'mt-2 text-3xl font-black tabular-nums '+(item.mode==='follow'&&item.value?'text-red-700':'text-slate-950')}>{loading||error?'—':item.value}</div><span className="mt-2 inline-flex items-center gap-1 text-xs font-semibold">{item.action}<ArrowRight size={12}/></span></button>)}
     </div>
     {truncated && <p className="mb-3 text-xs font-semibold text-amber-800">Showing recent communications only. Older messages in a thread may be omitted.</p>}
-    {!GMAIL_INBOX_MONITORING_ENABLED && <p className="mb-3 text-xs text-slate-600">Gmail inbox sync paused</p>}
     <div className="rounded-2xl border bg-white overflow-hidden">
       <div className="px-4 pt-4 border-b">
         <div className="flex flex-wrap gap-2 items-center">
@@ -181,7 +179,6 @@ function Communications() {
             <div className="flex items-start gap-2"><p className="min-w-0 flex-1 text-sm font-black text-slate-950">{thread.athleteName}</p><span className="shrink-0 text-[11px] text-slate-500">{when(thread.lastActivity)}</span></div>
             <p className="mt-1 text-sm font-semibold text-slate-800">{thread.schoolName}</p><p className="text-xs text-slate-600">{thread.coachName}</p>
             <p className="mt-2 line-clamp-2 break-words text-sm text-slate-900">{thread.subject}</p>
-            <p className="mt-1 text-xs text-slate-500">{thread.sentCount} sent · {thread.receivedCount} received</p>
             {thread.needsAttention && <span className="mt-2 inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] font-bold text-amber-800"><Clock3 size={12} /> {thread.needsReview ? 'Needs athlete review' : 'Follow-through suggested'}</span>}
           </button>)}
         </div>}
@@ -192,7 +189,7 @@ function Communications() {
           <h2 className="break-words text-xl font-black text-slate-950">{current.subject}</h2>
           <div className="mt-3 space-y-1"><p className="text-sm font-bold">{current.schoolName}</p><p className="text-sm text-slate-600">{current.athleteName} · {current.coachName}</p><p className="text-xs text-slate-500">Last activity {when(current.lastActivity)}</p></div>
           <div className="mt-3 flex flex-wrap gap-2"><Link className="btn text-xs" href={'/players/' + encodeURIComponent(current.athleteId)}>Player 360° <ArrowRight size={13}/></Link><Link className="btn text-xs" href={'/advisors/activity?player=' + encodeURIComponent(current.athleteId)}>View Journey</Link><Link className="btn btn-red text-xs" href={'/advisors/tasks?' + new URLSearchParams({athlete:current.athleteId,title:'Review recruiting conversation with '+current.coachName,description:'Discuss the recorded conversation with '+current.schoolName+' and confirm an appropriate next step.'}).toString()}>Assign Next Step</Link></div>
-          {current.needsAttention ? <div className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"><div className="flex items-center gap-2 font-bold"><Clock3 size={16}/>{current.needsReview?'Athlete review needed':'Suggested follow-through'}</div><p className="mt-1">{current.suggestedNextAction || 'Review the coach response with the athlete.'}</p></div> : <p className="mt-4 flex items-center gap-2 text-xs text-slate-600"><CheckCircle2 size={16}/>No unanswered coach email flagged</p>}
+          {current.needsAttention ? <div className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900"><div className="flex items-center gap-2 font-bold"><Clock3 size={16}/>{current.needsReview?'Athlete review needed':'Suggested follow-through'}</div><p className="mt-1">{current.suggestedNextAction || 'Review the coach response with the athlete.'}</p></div> : null}
           <div className="mt-6">
             <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-black text-slate-900">Conversation history</h3><span className="text-xs text-slate-500">{current.messages.length} email{current.messages.length===1?'':'s'}</span></div>
             <div className="mt-3 divide-y border-t">
@@ -208,7 +205,7 @@ function Communications() {
                     </div><ChevronDown size={18} className={'mt-1 shrink-0 text-slate-500 transition-transform ' + (expanded ? 'rotate-180' : '')} />
                   </button>
                   {expanded && <div className="px-3 pb-4 sm:px-4">
-                    <p className="text-xs text-slate-500">{m.source === 'gmail' ? 'Connected Gmail' : m.source === 'rltnl' ? 'Sent through RLTNL' : 'Manually logged'}{m.direction==='received'&&m.senderEmail?' · '+m.senderEmail:''}</p>
+                    {m.direction==='received'&&m.senderEmail&&<p className="text-xs text-slate-500">{m.senderEmail}</p>}
                     {m.direction === 'received' && m.actionRequired && !resolved && <div className={'mt-3 rounded-lg p-3 text-xs leading-5 ' + (repliedLater ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 text-amber-900')}><b>{repliedLater ? 'A later email was sent · confirm any remaining next step' : m.reviewed ? 'Reviewed by athlete · suggested next step' : 'Awaiting athlete review'}</b><p>{m.nextAction || 'Review and decide the next step.'}</p></div>}
                     <RecruitingEmailReader key={m.id} body={m.body} summary={m.summary} attachments={m.attachments} attachmentMetadataChecked={m.attachmentMetadataChecked} embedded />
                   </div>}
