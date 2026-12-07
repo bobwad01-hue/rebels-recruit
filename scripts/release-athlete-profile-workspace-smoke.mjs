@@ -19,8 +19,8 @@ console.log('Athlete Profile workspace: tabs, sidebar, legacy routes, onboarding
 const detailFields=read('components/QuestionnaireDetailsFields.tsx');
 for(const group of ['Academics','Athletic','Links & eligibility'])assert.ok(profile.includes('group="'+group+'"'));
 for(const key of ['profile-essentials','academic-information','athletic-information','recruiting-contacts','high-school-team','questionnaire-details'])assert.ok(profile.includes('id="'+key+'"'));
-assert.ok(profile.includes('First name *')&&profile.includes('Last name *')&&!profile.includes('Name for questionnaires')&&!profile.includes('Full name *')&&!profile.includes('Use profile name')&&profile.includes('Use weighted GPA')&&profile.includes('Use unweighted GPA'));
-assert.ok(profile.includes('athlete_questionnaire_details')&&profile.includes('detailPayload(nextDetails)')&&detailFields.includes('f.group===group'));
+assert.ok(profile.includes('First name *')&&profile.includes('Last name *')&&!profile.includes('Name for questionnaires')&&!profile.includes('Full name *')&&!profile.includes('Use profile name'));
+assert.ok(profile.includes('athlete_questionnaire_details')&&profile.includes('detailPayload({...nextDetails,weighted_gpa:"",unweighted_gpa:""})')&&detailFields.includes('f.group===group'));
 assert.ok(profile.includes('sticky bottom-3')&&!profile.includes('War Room'));
 assert.ok(fit.includes('!editing?')&&fit.includes('setEditing(false)')&&fit.includes('saved.current')&&fit.includes('learned.length>0&&')&&fit.includes('Suggested Preference Updates'));
 for(const k of ['religious_affiliation_preferences','competition_preferences','city_access_preferences','school_types','weather_preferences','campus_experience'])assert.ok(fit.includes('fit.'+k+'.join'));
@@ -28,13 +28,15 @@ assert.ok(quick.includes('Open QuickFill Companion')&&quick.includes('Show unans
 assert.ok(header.includes('sticky top-0')&&header.includes('beforeunload'));
 console.log('Profile grouped fields, explicit identity reuse, private questionnaire storage, preference modes and QuickFill polish contracts passed.');
 
-assert.ok(profile.includes('My GPA is weighted')&&profile.includes('My GPA is unweighted'));
+assert.ok(!profile.includes('My GPA is weighted')&&!profile.includes('My GPA is unweighted')&&!profile.includes('Use weighted GPA')&&!profile.includes('Use unweighted GPA'));
 assert.ok(read('app/discover/page.tsx').includes('/fit-profile?edit=1')&&read('app/colleges/[id]/page.tsx').includes('/fit-profile?edit=1'));
 
 assert.ok(profile.includes('full_name: name.trim()')&&profile.includes('profileDisplayName(firstName,lastName')&&profile.includes('originalName.current')&&profile.includes('setDetails(nextDetails)'));
 
 const academic=profile.slice(profile.indexOf('<section id="academic-information"'),profile.indexOf('<section id="athletic-information"'));
 assert.ok(academic.includes('>GPA *</b>')&&!academic.includes('>Profile GPA *</b>'));
-const gpaFields=academic.indexOf('keys={["weighted_gpa","unweighted_gpa"]}'),majorField=academic.indexOf('Academic interests / possible majors'),testFields=academic.indexOf('keys={["act_score","sat_score"]}');
-assert.ok(gpaFields>=0&&gpaFields<majorField&&majorField<testFields,'GPA fields, academic interests and optional tests must appear in that order');
+const gpaField=academic.indexOf('>GPA *</b>'),majorField=academic.indexOf('Academic interests / possible majors'),testFields=academic.indexOf('keys={["act_score","sat_score"]}');
+assert.ok(gpaField>=0&&gpaField<majorField&&majorField<testFields,'GPA, academic interests and tests must appear in that order');
+assert.doesNotMatch(academic,/weighted_gpa|unweighted_gpa|Leave blank|Optional questionnaire GPA|Your GPA is used/);
+assert.ok(profile.includes('delete extra.weighted_gpa;delete extra.unweighted_gpa'),'Retired GPA values must not be overwritten by profile saves');
 assert.ok(detailFields.includes('keys.includes(f.key)'));
