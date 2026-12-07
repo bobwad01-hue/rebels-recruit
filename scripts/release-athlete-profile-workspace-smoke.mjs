@@ -17,10 +17,10 @@ assert.ok(read('app/colleges/[id]/page.tsx').includes('/recruiting-quickfill?sch
 console.log('Athlete Profile workspace: tabs, sidebar, legacy routes, onboarding and QuickFill companion contracts passed.');
 
 const detailFields=read('components/QuestionnaireDetailsFields.tsx');
-for(const group of ['Personal','Academics','Athletic','Links & eligibility'])assert.ok(profile.includes('group="'+group+'"'));
+for(const group of ['Academics','Athletic','Links & eligibility'])assert.ok(profile.includes('group="'+group+'"'));
 for(const key of ['profile-essentials','academic-information','athletic-information','recruiting-contacts','high-school-team','questionnaire-details'])assert.ok(profile.includes('id="'+key+'"'));
-assert.ok(profile.includes('Use profile name')&&profile.includes('Use these names as my full name')&&profile.includes('Use weighted GPA')&&profile.includes('Use unweighted GPA'));
-assert.ok(profile.includes('athlete_questionnaire_details')&&profile.includes('detailPayload(details)')&&detailFields.includes('f.group===group'));
+assert.ok(profile.includes('First name *')&&profile.includes('Last name *')&&!profile.includes('Name for questionnaires')&&!profile.includes('Full name *')&&!profile.includes('Use profile name')&&profile.includes('Use weighted GPA')&&profile.includes('Use unweighted GPA'));
+assert.ok(profile.includes('athlete_questionnaire_details')&&profile.includes('detailPayload(nextDetails)')&&detailFields.includes('f.group===group'));
 assert.ok(profile.includes('sticky bottom-3')&&!profile.includes('War Room'));
 assert.ok(fit.includes('!editing?')&&fit.includes('setEditing(false)')&&fit.includes('saved.current')&&fit.includes('learned.length>0&&')&&fit.includes('Suggested Preference Updates'));
 for(const k of ['religious_affiliation_preferences','competition_preferences','city_access_preferences','school_types','weather_preferences','campus_experience'])assert.ok(fit.includes('fit.'+k+'.join'));
@@ -30,3 +30,5 @@ console.log('Profile grouped fields, explicit identity reuse, private questionna
 
 assert.ok(profile.includes('My profile GPA is weighted')&&profile.includes('My profile GPA is unweighted'));
 assert.ok(read('app/discover/page.tsx').includes('/fit-profile?edit=1')&&read('app/colleges/[id]/page.tsx').includes('/fit-profile?edit=1'));
+
+assert.ok(profile.includes('full_name: name.trim()')&&profile.includes('profileDisplayName(firstName,lastName')&&profile.includes('originalName.current')&&profile.includes('setDetails(nextDetails)'));

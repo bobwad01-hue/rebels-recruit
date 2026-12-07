@@ -7,5 +7,20 @@ assert.throws(()=>h.detailPayload({...details,act_score:'37'}));assert.throws(()
 assert.equal(h.handedness('R/L (Slap)').bats,'Left');assert.equal(h.handedness('R/L (Slap)').style,'Slapper');assert.equal(h.safeWebsite('javascript:alert(1)'),'');
 const groups=h.quickFillGroups({full_name:'Test Athlete'},{gpa:4.1,positions:['2B','OF']},{throwBat:'R/L (Slap)'},{},details,'test@example.com');
 assert.equal(groups.flatMap(g=>g.fields).find(f=>f.label==='Unweighted GPA').value,'');assert.equal(groups.flatMap(g=>g.fields).find(f=>f.label==='Secondary positions').value,'OF');assert(h.filterQuickFill(groups,'coach email',true).length===2);
-const p=read('app/recruiting-quickfill/page.tsx'),profile=read('app/profile/page.tsx'),migration=read('supabase/migrations/20261206040923_private_questionnaire_details_and_submission.sql');assert(p.includes("window.confirm(")&&p.includes("rpc('record_questionnaire_submission'")&&p.includes("Visit School Website"));assert(profile.includes('QuestionnaireDetailsFields')&&profile.includes('detailPayload(details)'));assert(migration.includes('enable row level security')&&migration.includes('security invoker')&&migration.includes('pg_advisory_xact_lock')&&migration.includes('if existing is not null then return existing'));
+const p=read('app/recruiting-quickfill/page.tsx'),profile=read('app/profile/page.tsx'),migration=read('supabase/migrations/20261206040923_private_questionnaire_details_and_submission.sql');assert(p.includes("window.confirm(")&&p.includes("rpc('record_questionnaire_submission'")&&p.includes("Visit School Website"));assert(profile.includes('QuestionnaireDetailsFields')&&profile.includes('detailPayload(nextDetails)'));assert(migration.includes('enable row level security')&&migration.includes('security invoker')&&migration.includes('pg_advisory_xact_lock')&&migration.includes('if existing is not null then return existing'));
 console.log('QuickFill search, private optional answers, GPA semantics and questionnaire safeguards passed.');
+
+const parts=(full,detail)=>JSON.stringify(h.profileNameParts(full,detail));
+assert.equal(parts('Test Athlete',{}),JSON.stringify({first:'Test',last:'Athlete'}));
+assert.equal(parts('Mary Ann Smith',{first_name:'Mary Ann',last_name:'Smith'}),JSON.stringify({first:'Mary Ann',last:'Smith'}));
+assert.equal(parts('Mary Ann Smith',{first_name:'Mary',middle_name:'Ann',last_name:'Smith'}),JSON.stringify({first:'Mary',last:'Smith'}));
+assert.equal(parts('Test Athlete',{first_name:'Private',last_name:'Different'}),JSON.stringify({first:'Test',last:'Athlete'}));
+assert.equal(parts('Ana de la Cruz',{}),JSON.stringify({first:'Ana',last:'de la Cruz'}));
+assert.equal(h.profileDisplayName('Mary','Smith','Mary Ann Smith',{first:'Mary',last:'Smith'}),'Mary Ann Smith');
+assert.equal(h.profileDisplayName('Mary','Jones','Mary Ann Smith',{first:'Mary',last:'Smith'}),'Mary Jones');
+const names=groups[0].fields;
+assert.equal(names.find(f=>f.label==='First name').value,'Test');
+assert.equal(names.find(f=>f.label==='Last name').value,'Athlete');
+assert.equal(names.find(f=>f.label==='Full name').value,'Test Athlete');
+assert.ok(!names.some(f=>f.label==='Middle name'));
+console.log('Unified profile names, legacy name preservation, private-field separation and QuickFill name reuse passed.');
