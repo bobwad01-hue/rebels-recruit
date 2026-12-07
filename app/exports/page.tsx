@@ -48,7 +48,18 @@ type Dataset =
   | "teams";
 const INTERACTION_LIMIT = 10000;
 const one = (v: any) => (Array.isArray(v) ? v[0] : v);
-const today = () => new Date().toISOString().slice(0, 10);
+type DateRange = "all" | "7" | "30" | "90" | "ytd" | "custom";
+const localDate = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function reportDateBounds(range: DateRange, from: string, through: string, now = new Date()) {
+  if (range === "all") return { dateFrom: "", dateTo: "" };
+  if (range === "custom") return { dateFrom: from, dateTo: through };
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (range === "ytd") start.setMonth(0, 1);
+  else start.setDate(start.getDate() - (Number(range) - 1));
+  return { dateFrom: localDate(start), dateTo: localDate(now) };
+}
+const today = () => localDate(new Date());
 const safe = (s: string) =>
   s
     .toLowerCase()
@@ -70,7 +81,7 @@ const REPORTS: Report[] = [
     id: "weekly",
     title: "Weekly Recruiting Action Report",
     description:
-      "Players needing attention, overdue Next Steps, open tasks and recruiting priorities.",
+      "Current recruiting priorities, open Next Steps and players needing attention for weekly check-ins.",
     icon: CheckSquare,
   },
   {
@@ -118,7 +129,7 @@ const REPORTS: Report[] = [
   {
     id: "archived",
     title: "Archived / All-Time Relationships",
-    description: "Stopped-pursuing schools with preserved recruiting history.",
+    description: "Stopped-pursuing schools with preserved history, regardless of Relationship Scope.",
     icon: History,
   },
   {
@@ -235,8 +246,12 @@ export default function Exports() {
     [activityFilter, setActivityFilter] = useState("all"),
     [eventStatusFilter, setEventStatusFilter] = useState("all"),
     [scope, setScope] = useState<"current" | "all">("current"),
-    [dateFrom, setDateFrom] = useState(""),
-    [dateTo, setDateTo] = useState("");
+    [dateRange, setDateRange] = useState<DateRange>("all"),
+    [customFrom, setCustomFrom] = useState(""),
+    [customTo, setCustomTo] = useState("");
+  const { dateFrom, dateTo } = reportDateBounds(dateRange, customFrom, customTo);
+  const invalidDates = Boolean(dateFrom && dateTo && dateFrom > dateTo);
+  const filtersActive = [teamFilter, playerFilter, yearFilter, divisionFilter, stageFilter, activityFilter, eventStatusFilter, dateRange].some(v => v !== "all") || scope !== "current";
   const [preview, setPreview] = useState<{
       report: Report;
       sheets: Sheet[];
@@ -728,7 +743,7 @@ export default function Exports() {
   }
   function archivedRows() {
     return colleges
-      .filter((x) => idset.has(String(x.athlete_user_id)) && x.archived_at)
+      .filter((x) => idset.has(String(x.athlete_user_id)) && x.archived_at && inDate(x.archived_at) && (divisionFilter === "all" || String(one(x.colleges)?.division || "") === divisionFilter) && (stageFilter === "all" || normalizeJourneyStage(x.status) === stageFilter))
       .map((x) => ({
         Player: name(String(x.athlete_user_id)),
         Team: team(String(x.athlete_user_id)),
@@ -925,7 +940,8 @@ export default function Exports() {
   ];
   async function run(kind: string, format: "xlsx" | "csv") {
     const report = REPORTS.find((r) => r.id === kind);
-    if (!report) return;
+    if (!report || (report.ownerOnly && !owner)) return;
+    if (readOnlyPreview || invalidDates) return;
     const missing = unavailable(report);
     if (missing.length) {
       setMsg(
@@ -999,8 +1015,9 @@ export default function Exports() {
     setActivityFilter("all");
     setEventStatusFilter("all");
     setScope("current");
-    setDateFrom("");
-    setDateTo("");
+    setDateRange("all");
+    setCustomFrom("");
+    setCustomTo("");
   };
 
   return (
@@ -1071,7 +1088,7 @@ export default function Exports() {
                 <h2 className="font-black text-lg">Report Filters</h2>
               </div>
               <p className="muted text-sm mt-1">
-                Choose the players, timeframe and recruiting context you want included. Filters apply to every report where that data is relevant.
+                Choose the players, timeframe and recruiting context you want included. Date Range filters activity, due dates, events and archive dates; current-state summaries remain snapshots.
               </p>
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
                 <Select
@@ -1148,29 +1165,39 @@ export default function Exports() {
                     ["all", "All-Time"],
                   ]}
                 />
-                <label className="text-sm font-bold">
-                  From
-                  <input
-                    type="date"
-                    className="input mt-1"
-                    value={dateFrom}
-                    onChange={(e) => setDateFrom(e.target.value)}
-                  />
-                </label>
-                <label className="text-sm font-bold">
-                  Through
-                  <input
-                    type="date"
-                    className="input mt-1"
-                    value={dateTo}
-                    onChange={(e) => setDateTo(e.target.value)}
-                  />
-                </label>
+                <Select
+                  label="Date Range"
+                  value={dateRange}
+                  set={(v) => setDateRange(v as DateRange)}
+                  options={[
+                    ["all", "All Time"],
+                    ["7", "Last 7 Days"],
+                    ["30", "Last 30 Days"],
+                    ["90", "Last 90 Days"],
+                    ["ytd", "Year to Date"],
+                    ["custom", "Custom Range"],
+                  ]}
+                />
+                {dateRange === "custom" && (
+                  <>
+                    <label className="text-sm font-bold">
+                      From
+                      <input type="date" className="input mt-1" value={customFrom}
+                        onChange={(e) => setCustomFrom(e.target.value)} />
+                    </label>
+                    <label className="text-sm font-bold">
+                      Through
+                      <input type="date" className="input mt-1" value={customTo}
+                        onChange={(e) => setCustomTo(e.target.value)} />
+                    </label>
+                  </>
+                )}
                 <div className="flex items-end">
-                  <button className="btn w-full" onClick={reset}>
+                  <button className="btn disabled:opacity-50 disabled:cursor-not-allowed" disabled={!filtersActive} onClick={reset}>
                     Reset Filters
                   </button>
                 </div>
+                {invalidDates && <p role="alert" className="text-sm font-semibold text-red-700 sm:col-span-2 lg:col-span-4">From must be on or before Through.</p>}
               </div>
             </section>
             {msg && (
@@ -1191,8 +1218,8 @@ export default function Exports() {
                     key={r.id}
                     className={`card p-5 flex flex-col ${r.multi ? "md:col-span-2" : ""} ${blocked ? "opacity-75" : ""}`}
                   >
-                    <div className="flex gap-3">
-                      <div className="h-10 w-10 rounded-xl bg-slate-100 flex items-center justify-center">
+                    <div className="flex gap-3 flex-1">
+                      <div className="h-10 w-10 shrink-0 rounded-xl bg-slate-100 flex items-center justify-center">
                         <I size={20} />
                       </div>
                       <div>
@@ -1212,10 +1239,10 @@ export default function Exports() {
                         )}
                       </div>
                     </div>
-                    <div className="mt-5 flex gap-2 flex-wrap">
+                    <div className="mt-auto pt-5 flex gap-2 flex-wrap">
                       <button
                         className="btn"
-                        disabled={blocked}
+                        disabled={blocked || invalidDates}
                         onClick={() => {
                           setSheetIndex(0);
                           setPreview({ report: r, sheets: sheets(r.id) });
@@ -1226,7 +1253,7 @@ export default function Exports() {
                       </button>
                       <button
                         className={`btn ${readOnlyPreview?"opacity-50 cursor-not-allowed":"btn-red"}`}
-                        disabled={readOnlyPreview || !!busy || blocked}
+                        disabled={readOnlyPreview || !!busy || blocked || invalidDates}
                         title={readOnlyPreview?"Downloads are unavailable in read-only preview":undefined}
                         onClick={() => run(r.id, "xlsx")}
                       >
@@ -1238,7 +1265,7 @@ export default function Exports() {
                       {!r.multi && (
                         <button
                           className={`btn ${readOnlyPreview?"opacity-50 cursor-not-allowed":""}`}
-                          disabled={readOnlyPreview || !!busy || blocked}
+                          disabled={readOnlyPreview || !!busy || blocked || invalidDates}
                           title={readOnlyPreview?"Downloads are unavailable in read-only preview":undefined}
                           onClick={() => run(r.id, "csv")}
                         >
@@ -1318,7 +1345,7 @@ export default function Exports() {
               <div className="flex gap-2">
                 <button
                   className="btn btn-red"
-                  disabled={!!busy}
+                  disabled={readOnlyPreview || !!busy || invalidDates}
                   onClick={() => run(preview.report.id, "xlsx")}
                 >
                   Download Excel
@@ -1326,7 +1353,7 @@ export default function Exports() {
                 {!preview.report.multi && (
                   <button
                     className="btn"
-                    disabled={!!busy}
+                    disabled={readOnlyPreview || !!busy || invalidDates}
                     onClick={() => run(preview.report.id, "csv")}
                   >
                     Download CSV
