@@ -51,3 +51,10 @@ const priorityRow=home.slice(home.indexOf('<section aria-label="Your recruiting 
 assert.ok(!home.includes('RECRUITING OVERVIEW')&&!home.includes('stageCopy')&&!priorityRow.includes('className="card ')&&priorityRow.includes('<HomeNextMove')&&priorityRow.includes('<RecruitingHealthScore'),'Home priority and health cards stand alone without redundant heading or surrounding card');
 assert.ok(priorityRow.includes('grid items-stretch gap-3')&&priorityRow.includes('lg:grid-cols-[minmax(0,1fr)_minmax(180px,24%)]'),'Standalone cards retain responsive alignment');
 console.log('Standalone Home priority and health cards checked.');
+
+const homeActionClass='className="btn shrink-0 max-w-full text-xs sm:!min-h-9 !px-3 !py-2"';
+assert.ok(rankings.includes(homeActionClass+'>Manage Target Rankings')&&workspace.includes(homeActionClass+'>View Game Plan')&&home.includes(homeActionClass+'>View Events'),'All Home tabs use the same outlined secondary action');
+assert.ok(workspace.includes('<ListChecks size={18} aria-hidden="true"/>Recommended Actions')&&home.includes('<CalendarDays size={18} aria-hidden="true"/>Your Recruiting Events')&&!home.includes('>RECRUITING EVENTS</div>'),'Home section headings have consistent icons without a redundant eyebrow');
+assert.ok(reminders.includes('{!items.length&&<button')&&reminders.includes('>No reminders yet.</button>')&&!reminders.includes('Add one here or use Quick Add.'),'Empty reminder copy is concise and only shown for empty items');
+assert.ok(home.includes('reminders.error?<div role="alert"')&&home.includes('<ReminderStickyBoard initial={reminders.data || []}'),'Reminder query failures remain distinct from an empty board');
+console.log('Home tab heading, secondary actions and reminder empty state checks passed.');
