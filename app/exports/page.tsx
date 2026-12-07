@@ -1,4 +1,6 @@
 "use client";
+import { loadAdvisorTeamScope, matchesTeamFilter, UNASSIGNED_TEAM } from "@/lib/advisor-team-scope";
+
 
 import { useEffect, useMemo, useState } from "react";
 import AppShell from "@/components/AppShell";
@@ -317,6 +319,7 @@ export default function Exports() {
         ),
       ];
       setAccessibleIds(athleteIds);
+      if(me.role==="advisor"){const scoped=await loadAdvisorTeamScope(c,user.id,athleteIds,me.organization_id,Boolean(me.preview));setTeams(scoped.teams);setTeamMembers(scoped.members.map(m=>({team_id:m.team_id,athlete_user_id:m.user_id})));}
       if (!athleteIds.length) {
         setProfiles([]);
         setAthleteProfiles([]);
@@ -412,7 +415,7 @@ export default function Exports() {
       setReminders(r6.error ? [] : r6.data || []);
       setTasks(r7.error ? [] : r7.data || []);
       setEvents(r8.error ? [] : r8.data || []);
-      try {
+      if(me.role!=="advisor")try {
         const tr = await fetch("/api/profile/team/organization", {
           cache: "no-store",
         });
@@ -455,15 +458,13 @@ export default function Exports() {
   );
   const tm = useMemo(() => new Map(teams.map((t) => [t.id, t.name])), [teams]);
   const atm = useMemo(() => {
-    const m = new Map<string, string>();
-    teamMembers.forEach((x) =>
-      m.set(String(x.athlete_user_id), tm.get(x.team_id) || ""),
-    );
+    const m = new Map<string, string[]>();
+    teamMembers.forEach((x) => {const id=String(x.athlete_user_id);if(tm.has(x.team_id)){const list=m.get(id)||[];if(!list.includes(String(x.team_id)))m.set(id,[...list,String(x.team_id)]);}});
     return m;
   }, [teamMembers, tm]);
   const name = (id: string) =>
     pm.get(id)?.full_name || pm.get(id)?.email || `Player ${id.slice(0, 6)}`;
-  const team = (id: string) => atm.get(id) || "Unassigned";
+  const team = (id: string) => (atm.get(id)||[]).map(tid=>tm.get(tid)).filter(Boolean).join(" · ") || "Unassigned";
   const years = [
     ...new Set(
       athleteProfiles.map((a) => String(a.class_year || "")).filter(Boolean),
@@ -483,7 +484,7 @@ export default function Exports() {
     () =>
       accessibleIds.filter(
         (id) =>
-          (teamFilter === "all" || team(id) === teamFilter) &&
+          matchesTeamFilter(teamFilter,atm.get(id)||[]) &&
           (playerFilter === "all" || id === playerFilter) &&
           (yearFilter === "all" ||
             String(am.get(id)?.class_year || "") === yearFilter),
@@ -1097,7 +1098,8 @@ export default function Exports() {
                   set={setTeamFilter}
                   options={[
                     ["all", "All Teams"],
-                    ...teams.map((t) => [t.name, t.name]),
+                    ...(accessibleIds.some(id=>!(atm.get(id)||[]).length)?[[UNASSIGNED_TEAM,"Unassigned"]]:[]),
+                    ...teams.map((t) => [String(t.id), t.name]),
                   ]}
                 />
                 <Select

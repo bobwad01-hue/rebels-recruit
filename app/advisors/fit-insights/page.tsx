@@ -1,4 +1,8 @@
 'use client';
+import { loadAdvisorTeamScope, matchesTeamFilter, UNASSIGNED_TEAM } from "@/lib/advisor-team-scope";
+import {resolveStaffOrganizationContext} from '@/lib/owner-preview';
+import {resolveStaffAthleteScope} from '@/lib/staff-athlete-scope';
+
 
 import Link from 'next/link';
 import {useEffect,useMemo,useState} from 'react';
@@ -23,18 +27,17 @@ export default function FitInsights(){
   setLoading(true);setError('');
   try{
    const {data:{user},error:authError}=await c.auth.getUser();if(authError)throw authError;if(!user){setError('Sign in to view School Fit Insights.');return}
-   const {data:membership,error:membershipError}=await c.from('organization_members').select('organization_id,role,organization_view_access,status').eq('user_id',user.id).eq('status','active').maybeSingle();if(membershipError)throw membershipError;if(!membership){setError('We could not find an active organization membership for this account.');return}
-   const orgId=membership.organization_id;let athleteIds:string[]=[];
-   if(membership.role==='owner'||membership.role==='admin'||membership.organization_view_access){const {data:members,error:e}=await c.from('organization_members').select('user_id').eq('organization_id',orgId).eq('role','athlete').eq('status','active');if(e)throw e;athleteIds=(members||[]).map((x:any)=>x.user_id)}
-   else{const {data:assignments,error:e}=await c.from('athlete_advisor_assignments').select('athlete_user_id').eq('advisor_user_id',user.id).eq('organization_id',orgId).eq('status','active');if(e)throw e;athleteIds=(assignments||[]).map((x:any)=>x.athlete_user_id)}
-   const [{data:t,error:teamError},{data:tm,error:memberError}]=await Promise.all([c.from('teams').select('id,name,age_group').eq('organization_id',orgId).order('name'),c.from('team_members').select('team_id,user_id')]);if(teamError)throw teamError;if(memberError)throw memberError;setTeams(t||[]);
+   const params=new URLSearchParams(window.location.search),membership=await resolveStaffOrganizationContext(c,user.id,params);if(membership?.error)throw membership.error;if(!membership?.organization_id||params.has('previewRole')&&!membership.preview)throw Error('Organization access unavailable.');
+   const orgId=membership.organization_id,scope=await resolveStaffAthleteScope(c,user.id,membership,window.localStorage.getItem('rr-active-view')),athleteIds=scope.ids;
+   const advisorScope=scope.role==='advisor'?await loadAdvisorTeamScope(c,user.id,athleteIds,orgId,Boolean(membership.preview)):null;
+   const [{data:t,error:teamError},{data:tm,error:memberError}]=await Promise.all([advisorScope?Promise.resolve({data:advisorScope.teams,error:null}):c.from('teams').select('id,name,age_group').eq('organization_id',orgId).is('archived_at',null).order('name'),advisorScope?Promise.resolve({data:advisorScope.members,error:null}):athleteIds.length?c.from('team_members').select('team_id,user_id').in('user_id',athleteIds):Promise.resolve({data:[],error:null})]);if(teamError)throw teamError;if(memberError)throw memberError;setTeams(t||[]);
    if(!athleteIds.length){setPlayers([]);return}
    const [{data:profiles,error:profileError},{data:athleteProfiles,error:athleteError},{data:fits,error:fitError}]=await Promise.all([c.from('profiles').select('id,full_name').in('id',athleteIds),c.from('athlete_profiles').select('user_id,class_year').in('user_id',athleteIds),c.from('college_fit_profiles').select('*').in('user_id',athleteIds)]);if(profileError)throw profileError;if(athleteError)throw athleteError;if(fitError)throw fitError;
    const pm=new Map((profiles||[]).map((x:any)=>[x.id,x]));const am=new Map((athleteProfiles||[]).map((x:any)=>[x.user_id,x]));const fm=new Map((fits||[]).map((x:any)=>[x.user_id,x]));const teamMap=new Map((t||[]).map((x:any)=>[x.id,x]));
    setPlayers(athleteIds.map(id=>{const tids=(tm||[]).filter((x:any)=>x.user_id===id).map((x:any)=>x.team_id);return {id,name:(pm.get(id) as any)?.full_name||'Player',classYear:(am.get(id) as any)?.class_year,teamIds:tids,ageGroups:[...new Set(tids.map((tid:string)=>(teamMap.get(tid) as any)?.age_group).filter(Boolean))] as string[],fit:fm.get(id)||null}}).sort((a,b)=>a.name.localeCompare(b.name)));
   }catch(e:any){console.error('School Fit Insights load failed',e);setError('We could not load School Fit Insights. Your recruiting data has not been changed. Check your connection and try again.')}finally{setLoading(false)}
  }
- const filtered=useMemo(()=>players.filter(p=>(team==='all'||p.teamIds.includes(team))&&(age==='all'||p.ageGroups.includes(age))&&(player==='all'||p.id===player)),[players,team,age,player]);
+ const filtered=useMemo(()=>players.filter(p=>matchesTeamFilter(team,p.teamIds)&&(age==='all'||p.ageGroups.includes(age))&&(player==='all'||p.id===player)),[players,team,age,player]);
  const completed=filtered.filter(p=>p.fit);const total=filtered.length;
  const count=(key:string,value:string)=>completed.filter(p=>arr(p.fit?.[key]).includes(value)).length;
  const priorities=useMemo(()=>{const m=new Map<string,number>();completed.forEach(p=>arr(p.fit?.top_priorities).forEach((v:string)=>m.set(v,(m.get(v)||0)+1)));return [...m.entries()].sort((a,b)=>b[1]-a[1]).slice(0,8)},[completed]);
@@ -48,7 +51,7 @@ export default function FitInsights(){
   ) : (
    <>
     <div className="rounded-xl border bg-slate-50 px-4 py-3 text-sm text-slate-700 mt-5"><b>Why this matters:</b> Fit is personal. These answers help you understand what each player values so your advice can match their goals, priorities and real-life constraints.</div>
-    <FilterBar><select className="input" value={team} onChange={e=>{setTeam(e.target.value);setPlayer('all')}}><option value="all">All teams</option>{teams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select><select className="input" value={age} onChange={e=>{setAge(e.target.value);setPlayer('all')}}><option value="all">All age groups</option><option value="14U">14U</option><option value="16U">16U</option><option value="18U">18U</option></select><select className="input" value={player} onChange={e=>setPlayer(e.target.value)}><option value="all">All players in this view</option>{players.filter(p=>(team==='all'||p.teamIds.includes(team))&&(age==='all'||p.ageGroups.includes(age))).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></FilterBar>
+    <FilterBar><select className="input" value={team} onChange={e=>{setTeam(e.target.value);setPlayer('all')}}><option value="all">All Teams</option>{players.some(p=>!p.teamIds.length)&&<option value={UNASSIGNED_TEAM}>Unassigned</option>}{teams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select><select className="input" value={age} onChange={e=>{setAge(e.target.value);setPlayer('all')}}><option value="all">All age groups</option><option value="14U">14U</option><option value="16U">16U</option><option value="18U">18U</option></select><select className="input" value={player} onChange={e=>setPlayer(e.target.value)}><option value="all">All players in this view</option>{players.filter(p=>matchesTeamFilter(team,p.teamIds)&&(age==='all'||p.ageGroups.includes(age))).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></FilterBar>
     {!filtered.length ? (
      <div className="mt-5"><EmptyState title="No players match these filters" description="Your access is working, but this team, age group and player combination has no matches. Change a filter to broaden the view."/></div>
     ) : (

@@ -1,4 +1,6 @@
 'use client';
+import { loadAdvisorTeamScope, matchesTeamFilter, UNASSIGNED_TEAM } from "@/lib/advisor-team-scope";
+
 import {useEffect,useState} from 'react';
 import Link from 'next/link';
 import {CalendarDays,Search,History,ChevronDown,ChevronUp,ExternalLink,Edit3,Trash2} from 'lucide-react';
@@ -28,16 +30,16 @@ export default function AdvisorEvents({events,today,actor,organizationId,preview
  const c=createClient(),{data:{user},error:authError}=await c.auth.getUser();if(authError||!user)throw Error('Sign in again.');
  const params=new URLSearchParams(window.location.search),ctx=await resolveStaffOrganizationContext(c,user.id,params);if(params.has('previewRole')&&!ctx?.preview)throw Error('Preview access unavailable.');
  const scope=await resolveStaffAthleteScope(c,user.id,ctx,'advisor');if(scope.role!=='advisor')throw Error('Advisor access unavailable.');
- const ids=scope.ids;if(!ids.length){if(live)setRoster([]);return}
+ const ids=scope.ids;const advisorScope=await loadAdvisorTeamScope(c,user.id,ids,ctx?.organization_id,Boolean(ctx?.preview));if(!ids.length){if(live){setRoster([]);setTeams(advisorScope.teams)}return}
  const [profiles,tm,attendance,debriefs,preps,reminders]=await Promise.all([
  allRows(()=>c.from('profiles').select('id,full_name').in('id',ids).order('id')),
- allRows(()=>c.from('team_members').select('team_id,user_id').in('user_id',ids).order('team_id').order('user_id')),
+ Promise.resolve(advisorScope.members),
  allRows(()=>c.from('athlete_events').select('id,athlete_user_id,event_id,status,events(id,name,date,type,location,college_id,registration_url,colleges(id,name,division,logo_url,website))').in('athlete_user_id',ids).order('id')),
  allRows(()=>c.from('event_debriefs').select('athlete_user_id,'+DEBRIEF_FIELDS).in('athlete_user_id',ids).order('id')),
  allRows(()=>c.from('event_preparations').select('athlete_user_id,event_id,conversation_reviewed,video_ready,target_coach_ids,questions,personal_goal').in('athlete_user_id',ids).order('athlete_user_id').order('event_id')),
  allRows(()=>c.from('reminders').select('athlete_user_id,'+EVENT_REMINDER_FIELDS).in('athlete_user_id',ids).not('event_id','is',null).order('id'))
  ]);
- const tids=[...new Set(tm.map(r=>String(r.team_id)))],teamRows=tids.length?await allRows(()=>c.from('teams').select('id,name').in('id',tids).is('archived_at',null).order('id')):[];
+ const teamRows=advisorScope.teams;
  const known=new Set(attendance.map(r=>r.athlete_user_id+':'+r.event_id)),extraIds=[...new Set(debriefs.filter(d=>!known.has(d.athlete_user_id+':'+d.event_id)).map(d=>String(d.event_id)))];
  const extra=extraIds.length?await allRows(()=>c.from('events').select('id,name,date,type,location,college_id,registration_url,colleges(id,name,division,logo_url,website)').in('id',extraIds).order('id')):[];
  const extraMap=new Map(extra.map(e=>[e.id,e]));
@@ -48,7 +50,7 @@ export default function AdvisorEvents({events,today,actor,organizationId,preview
  if(live){setRoster(ids.map(id=>profiles.find(p=>p.id===id)||{id,full_name:'Athlete'}).sort((a,b)=>String(a.full_name).localeCompare(String(b.full_name))));setTeams(teamRows.sort((a,b)=>String(a.name).localeCompare(String(b.name))));setMembers(tm);setEntries(mapped);if(attendance.some(r=>!one(r.events))||extraIds.some(id=>!extraMap.has(id))||Object.keys(history.links||{}).some(key=>!mapped.some(p=>participantKey(p)===key)))setWarning('Some linked event details are unavailable under your current access.')}
  }catch{if(live)setError('Athlete events could not be loaded. Try again before treating this as an empty roster.')}finally{if(live)setLoading(false)}})();return()=>{live=false}},[retry]);
  useEffect(()=>{const handler=()=>setRetry(v=>v+1);window.addEventListener('rr:data-changed',handler);return()=>window.removeEventListener('rr:data-changed',handler)},[]);
- const scopedRoster=roster.filter(p=>team==='all'||members.some(m=>m.user_id===p.id&&m.team_id===team));
+ const scopedRoster=roster.filter(p=>matchesTeamFilter(team,members.filter(m=>m.user_id===p.id).map(m=>m.team_id)));
  const allowedIds=new Set(scopedRoster.filter(p=>athlete==='all'||p.id===athlete).map(p=>p.id));
  const scoped=entries.filter(p=>allowedIds.has(p.athleteId));
  const upcoming=scoped.filter(p=>!eventIsPast(p.event,today)&&p.status==='going'),past=scoped.filter(p=>eventIsPast(p.event,today)&&personalPastEvent(p.status,p.debrief)),unfinished=past.filter(followNeeded);
@@ -67,7 +69,7 @@ export default function AdvisorEvents({events,today,actor,organizationId,preview
  return <WorkspaceTabs tabs={tabOptions} value={tab} onChange={changeTab} label="Advisor Events views">
  {loading?<div className="card p-8 text-center muted">Loading athlete events…</div>:error?<div role="alert" className="card p-5"><p>{error}</p><button className="btn mt-3" onClick={()=>setRetry(v=>v+1)}>Try Again</button></div>:<>
  {warning&&<p role="status" className="mb-4 text-sm text-amber-800">{warning}</p>}{sourceWarning&&tab==='find'&&<p role="status" className="mb-4 text-sm text-amber-800">{sourceWarning}</p>}
- {tab!=='find'&&<div className="flex flex-wrap gap-3 mb-5"><label className="flex items-center gap-2 text-sm font-medium">Team<select className="input !w-auto min-w-[135px]" value={team} onChange={e=>{setTeam(e.target.value);setAthlete('all');setExpanded('');setLimit(5)}}><option value="all">All teams</option>{teams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label><label className="flex items-center gap-2 text-sm font-medium">Athlete<select className="input !w-auto min-w-[160px]" value={athlete} onChange={e=>{setAthlete(e.target.value);setExpanded('');setLimit(5)}}><option value="all">All athletes</option>{scopedRoster.map(p=><option key={p.id} value={p.id}>{p.full_name||'Athlete'}</option>)}</select></label></div>}
+ {tab!=='find'&&<div className="flex flex-wrap gap-3 mb-5"><label className="flex items-center gap-2 text-sm font-medium">Team<select className="input !w-auto min-w-[135px]" value={team} onChange={e=>{setTeam(e.target.value);setAthlete('all');setExpanded('');setLimit(5)}}><option value="all">All Teams</option>{roster.some(p=>!members.some(m=>m.user_id===p.id))&&<option value={UNASSIGNED_TEAM}>Unassigned</option>}{teams.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select></label><label className="flex items-center gap-2 text-sm font-medium">Athlete<select className="input !w-auto min-w-[160px]" value={athlete} onChange={e=>{setAthlete(e.target.value);setExpanded('');setLimit(5)}}><option value="all">All athletes</option>{scopedRoster.map(p=><option key={p.id} value={p.id}>{p.full_name||'Athlete'}</option>)}</select></label></div>}
  <section className="card p-4 sm:p-5"><div className="flex justify-between items-center gap-3 mb-4"><h2 className="font-black text-lg">{tab==='mine'?'Upcoming Events':tab==='past'?'Past Events':'Recruiting Opportunities'} <span className="pill">{tab==='find'?directory.length:groups.length}</span></h2>{tab!=='past'&&!previewReadOnly&&<button className="btn btn-red" onClick={()=>{changeTab('find');onAdd()}}>+ Add Event</button>}</div>
  {tab==='mine'&&<div className="mb-4" data-event-filters="upcoming"><EventFilters values={filters} onChange={(key,value)=>{setFilters(v=>({...v,[key]:value}));setLimit(5)}} onClear={()=>{setFilters(EMPTY_EVENT_FILTERS);setLimit(5)}} past={false}/></div>}
  {tab==='find'&&<div className="mb-4" data-event-filters="find"><EventFilters values={filters} onChange={(key,value)=>{setFilters(v=>({...v,[key]:value}));setLimit(5)}} onClear={()=>{setFilters(EMPTY_EVENT_FILTERS);setLimit(5)}} past={false}/></div>}

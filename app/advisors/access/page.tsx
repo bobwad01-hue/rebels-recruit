@@ -1,4 +1,6 @@
 "use client";
+import { loadAdvisorTeamScope, matchesTeamFilter, UNASSIGNED_TEAM } from "@/lib/advisor-team-scope";
+
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -38,7 +40,7 @@ export default function AdvisorAccessPage() {
     [viewerRole, setViewerRole] = useState(""),
     [viewerId, setViewerId] = useState(""),
     [players, setPlayers] = useState<any[]>([]),
-    [assignments, setAssignments] = useState<any[]>([]), [teams,setTeams]=useState<any[]>([]), [teamMembers,setTeamMembers]=useState<any[]>([]), [selectedTeam,setSelectedTeam]=useState("all");
+    [assignments, setAssignments] = useState<any[]>([]), [teams,setTeams]=useState<any[]>([]), [teamMembers,setTeamMembers]=useState<any[]>([]), [selectedTeam,setSelectedTeam]=useState("all"),[advisorFilterTeams,setAdvisorFilterTeams]=useState<any[]|null>(null);
   const [accessFilter,setAccessFilter]=useState<AccessFilter>("all");
   const [requestOpen,setRequestOpen]=useState(false),[emailError,setEmailError]=useState("");
   const requestDialog=useRef<HTMLDialogElement>(null);
@@ -69,7 +71,7 @@ export default function AdvisorAccessPage() {
       return;
     }
     setViewerId(user.id);
-    setIndependent(false);
+    setIndependent(false);setAdvisorFilterTeams(null);
     const activeView=window.localStorage.getItem('rr-active-view');
     if(activeView!=='advisor'){
       const [{data:teamGrants,error:teamGrantError},{data:orgAdmins,error:orgAdminError}]=await Promise.all([
@@ -139,7 +141,8 @@ export default function AdvisorAccessPage() {
     const profiles = profileResult.data || [];
     const teamResult=athleteIds.length?await c.from("team_members").select("team_id,user_id").in("user_id",athleteIds):{data:[] as any[],error:null};
     if(teamResult.error){setLoadError("Player team assignments could not be loaded.");setLoading(false);return}
-    setTeams(teamsResult.data||[]);setTeamMembers(teamResult.data||[]);
+    if(me.role==="advisor"||activeView==="advisor"){try{const approved=as.filter((x:any)=>x.status==="active").map((x:any)=>String(x.athlete_user_id));const scoped=await loadAdvisorTeamScope(c,user.id,me.preview&&me.previewAthleteId?[String(me.previewAthleteId)]:approved,me.organization_id,Boolean(me.preview));setAdvisorFilterTeams(scoped.teams);setTeamMembers([...teamResult.data||[],...scoped.members]);}catch{setLoadError("Your team filters could not be verified.");setLoading(false);return}}else setTeamMembers(teamResult.data||[]);
+    setTeams(teamsResult.data||[]);
     setPlayers(
       (profiles || []).sort((a: any, b: any) =>
         text(a.full_name || a.email).localeCompare(
@@ -154,7 +157,7 @@ export default function AdvisorAccessPage() {
     () => new Map(assignments.map((a) => [String(a.athlete_user_id), a])),
     [assignments],
   );
-  const teamAthleteIds=useMemo(()=>selectedTeam==="all"?null:new Set(teamMembers.filter((m:any)=>String(m.team_id)===selectedTeam).map((m:any)=>String(m.user_id))),[teamMembers,selectedTeam]);
+  const teamAthleteIds=useMemo(()=>selectedTeam==="all"?null:new Set(players.filter(p=>matchesTeamFilter(selectedTeam,teamMembers.filter(m=>String(m.user_id)===String(p.id)).map(m=>String(m.team_id)))).map(p=>String(p.id))),[teamMembers,selectedTeam,players]);
   const scopedPlayers=players.filter((p:any)=>!teamAthleteIds||teamAthleteIds.has(String(p.id)));
   const filtered = scopedPlayers.filter(p =>
     matchesAccessFilter(byAthlete.get(String(p.id))?.status || "none",accessFilter) &&
@@ -265,7 +268,7 @@ export default function AdvisorAccessPage() {
                 <h2 className="font-black text-lg">{independent?"My Athletes":"Players in Your Organization"}</h2>
                 <div className="flex flex-col sm:flex-row gap-2">
                   <label className="flex min-w-0 flex-1 items-center gap-2 rounded-lg border px-3 focus-within:ring-2 focus-within:ring-red-200"><Search size={16} className="shrink-0 text-slate-500"/><input className="min-w-0 w-full bg-transparent py-2.5 text-sm outline-none" aria-label="Search players" placeholder="Search players..." value={search} onChange={e=>setSearch(e.target.value)}/></label>
-                  {!independent&&teams.length>0&&<select aria-label="Filter by team" className="input sm:!w-auto sm:min-w-[180px] sm:max-w-[260px]" value={selectedTeam} onChange={e=>setSelectedTeam(e.target.value)}><option value="all">All teams</option>{teams.map(t=><option key={t.id} value={String(t.id)}>{t.name}{t.age_group?` · ${t.age_group}`:""}</option>)}</select>}
+                  {!independent&&teams.length>0&&<select aria-label="Filter by team" className="input sm:!w-auto sm:min-w-[180px] sm:max-w-[260px]" value={selectedTeam} onChange={e=>setSelectedTeam(e.target.value)}><option value="all">All Teams</option>{players.some(p=>!teamMembers.some(m=>String(m.user_id)===String(p.id)))&&<option value={UNASSIGNED_TEAM}>Unassigned</option>}{(advisorFilterTeams??teams).map(t=><option key={t.id} value={String(t.id)}>{t.name}{t.age_group?` · ${t.age_group}`:""}</option>)}</select>}
                 </div>
                 <div aria-label="Access status filters" className="flex flex-wrap gap-x-5 gap-y-0">
                   {filters.filter(f=>!independent||f.value==="all"||f.value==="active").map(f=><button key={f.value} type="button" aria-pressed={accessFilter===f.value} onClick={()=>setAccessFilter(f.value)} className={"border-b-2 py-2.5 text-sm font-semibold "+(accessFilter===f.value?"border-red-600 text-red-700":"border-transparent text-slate-600 hover:text-slate-900")}>{f.label} ({f.count})</button>)}
