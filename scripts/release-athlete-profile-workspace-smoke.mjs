@@ -27,3 +27,6 @@ for(const k of ['religious_affiliation_preferences','competition_preferences','c
 assert.ok(quick.includes('Open QuickFill Companion')&&quick.includes('Show unanswered fields only')&&quick.includes('copy(field.value,key)')&&!quick.includes('>Missing</span>'));
 assert.ok(header.includes('sticky top-0')&&header.includes('beforeunload'));
 console.log('Profile grouped fields, explicit identity reuse, private questionnaire storage, preference modes and QuickFill polish contracts passed.');
+
+assert.ok(profile.includes('My profile GPA is weighted')&&profile.includes('My profile GPA is unweighted'));
+assert.ok(read('app/discover/page.tsx').includes('/fit-profile?edit=1')&&read('app/colleges/[id]/page.tsx').includes('/fit-profile?edit=1'));
