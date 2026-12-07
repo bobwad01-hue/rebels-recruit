@@ -6,7 +6,7 @@ import {localCalendarDay} from '@/lib/recruiting-planning';
 import CalendarAttendanceModal from '@/components/CalendarAttendanceModal';
 import {EventIdentity,EVENT_CARD_CLASS} from '@/components/EventCardUI';
 import EventFilters,{EMPTY_EVENT_FILTERS} from '@/components/EventFilters';
-import {eventCategory,eventDivision,matchesEventFilters,matchEventSchool} from '@/lib/event-workspace';
+import {eventCategoryLabels,eventDivision,matchesEventFilters,matchEventSchool} from '@/lib/event-workspace';
 import {createClient} from '@/lib/supabase-browser';
 
 type EventRow={
@@ -96,7 +96,7 @@ export default function ParentSubscribedEvents({athleteId,preview,timezone='Amer
      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div className="min-w-0 flex-1"><EventIdentity date={event.date} school={event._college}>
        <button type="button" onClick={()=>void openEvent(event)} className="block text-left text-sm font-black leading-5 text-slate-900 hover:text-red-700 hover:underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600">{event.name}</button>
-       <p className="mt-1 text-xs leading-5 text-slate-600">{fmt(event.date)}{event.location?' · '+event.location:''}</p><div className="mt-2 flex flex-wrap gap-1.5"><span className="pill">{eventCategory(event)==='Other'?event.type:eventCategory(event)}</span>{eventDivision(event)&&<span className="pill">{eventDivision(event)}</span>}{statuses[event.id]==='going'&&<span className="pill bg-green-50 text-green-700">Going</span>}{statuses[event.id]==='not_going'&&<span className="pill bg-red-50 text-red-700">Not Going</span>}</div>
+       <p className="mt-1 text-xs leading-5 text-slate-600">{fmt(event.date)}{event.location?' · '+event.location:''}</p><div className="mt-2 flex flex-wrap gap-1.5">{eventCategoryLabels(event).map(label=><span key={label} className="pill">{label}</span>)}{eventDivision(event)&&<span className="pill">{eventDivision(event)}</span>}{statuses[event.id]==='going'&&<span className="pill bg-green-50 text-green-700">Going</span>}{statuses[event.id]==='not_going'&&<span className="pill bg-red-50 text-red-700">Not Going</span>}</div>
        <p className="mt-0.5 text-xs text-slate-500">From {event.calendarName||'Shared Calendar'} · {event.allTeams?'All organization teams':event.teamNames?.join(', ')||'Team event'}</p>
        <button type="button" onClick={()=>void openEvent(event)} className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-red-700 hover:underline"><Users size={13}/>{count===undefined?'View Team Attendance':`${count} ${count===1?'Player':'Players'} Going`} · See Teams</button></EventIdentity>
       </div>
