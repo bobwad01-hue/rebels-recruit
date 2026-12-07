@@ -161,3 +161,76 @@ assert(communications.includes('View Journey')&&communications.includes('/adviso
 assert(communications.includes('window.setInterval(refresh, 60000)')&&communications.includes('setPlayers([]); setMessages([])')&&communications.includes('lg:overflow-y-auto'));
 assert(reader.includes('embedded ? "mt-3 max-w-prose"')&&api.includes(".eq('advisor_user_id', user.id).eq('status', 'active')"));
 console.log('Advisor communications workspace, scoped metric filters, concise recorded-email labeling and safe refresh checks passed.');
+
+// Exercise the real manual-save and advisor GET paths together without writing
+// test emails into production or requiring Google inbox authorization.
+const athleteId='10000000-0000-4000-8000-000000000001';
+const advisorId='10000000-0000-4000-8000-000000000002';
+const unrelatedId='10000000-0000-4000-8000-000000000003';
+const dbRows={
+  athlete_advisor_assignments:[{athlete_user_id:athleteId,advisor_user_id:advisorId,status:'active'},{athlete_user_id:unrelatedId,advisor_user_id:advisorId,status:'revoked'}],
+  profiles:[{id:athleteId,full_name:'Test Athlete'},{id:unrelatedId,full_name:'Unapproved Athlete'}],
+  notification_preferences:[],
+  college_coaches:[{id:'coach-1',college_id:'school-1',first_name:'Test',last_name:'Coach'}],
+  colleges:[{id:'school-1',name:'Test University'}],
+  interactions:[{id:'unapproved-email',athlete_user_id:unrelatedId,type:'Email Received',note:'Private',created_at:'2026-12-06T12:00:00Z'}],
+  gmail_recruiting_messages:[],
+  reminders:[],
+};
+let activeUser=athleteId;
+const mockDb={
+  auth:{getUser:async()=>({data:{user:{id:activeUser}},error:null})},
+  from(table){
+    let rows=dbRows[table], predicates=[], maximum=Infinity, orderField=null;
+    const result=()=>({data:rows.filter(row=>predicates.every(fn=>fn(row))).sort((a,b)=>orderField?String(b[orderField]||'').localeCompare(String(a[orderField]||'')):0).slice(0,maximum),error:null});
+    const q={
+      select(){return q},
+      eq(key,value){predicates.push(row=>row[key]===value);return q},
+      in(key,values){predicates.push(row=>values.includes(row[key]));return q},
+      order(key){orderField=key;return q},
+      limit(n){maximum=n;return q},
+      insert(payload){const row={...payload,id:'manual-'+table+'-'+dbRows[table].length,created_at:'2026-12-06T12:00:00Z'};dbRows[table].push(row);rows=[row];return q},
+      async single(){return {data:result().data[0]||null,error:null}},
+      async maybeSingle(){return q.single()},
+      then(resolve,reject){return Promise.resolve(result()).then(resolve,reject)},
+    };
+    return q;
+  },
+};
+function loadWithMocks(relativePath,modules){
+  const code=fs.readFileSync(new URL(relativePath,import.meta.url),'utf8');
+  const js=ts.transpileModule(code,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
+  const scope={exports:{},require(name){if(!(name in modules))throw Error('Unexpected dependency '+name);return modules[name]}};
+  vm.runInNewContext(js,scope);return scope.exports;
+}
+const {saveManualInteraction}=loadWithMocks('../lib/save-manual-interaction.ts',{'@/lib/interaction-workspace':{possibleDuplicateEmail:()=>false}});
+const logged=await saveManualInteraction(mockDb,{athlete_user_id:athleteId,actor_user_id:athleteId,college_id:'school-1',coach_id:'coach-1',type:'Email Received',initiated_by:'Coach',date:'2026-12-06',date_precision:'exact',date_year:2026,date_month:12,note:'Coach invited me to a campus visit.'},'2026-12-10',()=>{throw Error('Unexpected sent email duplicate check')});
+assert.ok(logged.interaction.id);
+assert.equal(dbRows.interactions[1].source,'manual');
+assert.equal(logged.reminder.status,'open');
+activeUser=advisorId;
+const {GET}=loadWithMocks('../app/api/advisors/communications/route.ts',{
+  'next/server':{NextResponse:{json:(data,options)=>({data,status:options?.status||200})}},
+  '@/lib/supabase-server':{createClient:async()=>mockDb},
+  '@/lib/recruiting-email-display':{safeAttachmentMetadata},
+});
+const response=await GET();
+assert.equal(response.status,200);
+assert.equal(response.data.players.length,1,'Revoked assignment must not appear');
+assert.equal(response.data.messages.length,1,'Manual email appears without Gmail; revoked athlete email excluded');
+const manual= response.data.messages[0];
+assert.equal(manual.id,logged.interaction.id);
+assert.equal(manual.direction,'received');
+assert.equal(manual.source,'manual');
+assert.equal(manual.body,null,'Notes are not the original email body');
+assert.equal(manual.summary,'Coach invited me to a campus visit.');
+assert.equal(manual.gmailMessageId,null);
+const manualThreads=groupAdvisorCommunications(response.data.messages);
+assert.equal(manualThreads.length,1);
+assert.equal(manualThreads[0].receivedCount,1);
+assert.equal(manualThreads[0].needsAttention,false,'Manual reminder is not an invented Gmail suggestion');
+dbRows.athlete_advisor_assignments[0].status='revoked';
+const revoked=await GET();
+assert.equal(revoked.data.messages.length,0,'Revoked advisor access must remove email records');
+assert.equal(revoked.data.players.length,0);
+console.log('Manual incoming email save-to-Advisor-Communications regression passed without Gmail access.');
