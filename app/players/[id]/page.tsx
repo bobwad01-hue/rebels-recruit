@@ -394,6 +394,31 @@ function Player360Content() {
   const localToday=localCalendarDay(player?.timezone||"America/Chicago");
   const openWork=[...tasks.filter(t=>t.status!=="completed").map(t=>({...t,source:t.created_by_user_id===t.athlete_user_id?"Athlete-created Next Step":t.created_by_user_id?"Staff-assigned Next Step":"Saved Next Step"})),...reminders.filter(r=>["open","snoozed","overdue"].includes(r.status)).map(r=>({...r,source:"Athlete reminder"}))].sort((a,b)=>String(a.due_date||"9999").localeCompare(String(b.due_date||"9999"))||String(a.title||"").localeCompare(String(b.title||"")));
   const taskHref=ph(`/messages?tab=tasks&player=${id}`);
+  // Advisor guidance is distinct from the athlete-facing assignment text.
+  const advisorPriorityTitle=(m:any)=>{
+    const coach=m.coach?.name||"this coach",school=m.college?.name||"this school";
+    switch(m.kind){
+      case "offer_review": return "Help evaluate the athlete's offers";
+      case "offer_deadline": return "Review the athlete's decision deadline"+(m.college?.name?" for "+school:"");
+      case "stale": return "Review the athlete's follow-up with "+coach;
+      case "reply": return "Review the athlete's response needs"+(m.coach?.name?" for "+coach:"");
+      case "introduction": return "Help the athlete plan an introduction to "+coach;
+      case "missing_coach": return "Help the athlete identify a coach at "+school;
+      case "event": return "Review the athlete's event preparation";
+      case "event_followup": return "Review the athlete's post-event follow-through";
+      case "task": return "Review the athlete's Next Step";
+      case "advisor_request": return "Review the athlete's access request";
+      default: return "Review the athlete's recruiting progress";
+    }
+  };
+  const advisorPriorityDetail=(m:any)=>{
+    if(m.kind==="offer_review")return String(m.detail).replace("Confirm financial terms, school fit and decision timelines.","Help the athlete confirm financial terms, school fit and decision timelines.");
+    if(m.kind==="offer_deadline")return String(m.detail).replace("confirm the current status.","review the current status with the athlete.");
+    if(m.kind==="missing_coach")return schoolStageDetail(m.detail)+" · No coach relationship recorded for this school.";
+    if(m.kind==="reply")return (m.college?.name||"School")+" · Review the recorded coach contact with the athlete and determine whether a response is needed.";
+    return m.detail;
+  };
+  const schoolStageDetail=(detail:string)=>String(detail||"").split(" · ")[0];
   const priorityHref=(m:any)=>m.kind==="offer_review"?"#active-schools":m.kind==="offer_deadline"?(m.college?.id?staffHref(`/colleges/${m.college.id}`):"#active-schools"):m.kind==="missing_coach"?"#active-schools":m.kind==="event"||m.kind==="event_followup"?"#planned-events":staffHref(m.href);
   const priorityAction=(m:any)=>m.kind==="offer_review"?"Review offer-stage schools":m.kind==="offer_deadline"?"Review school relationship":m.kind==="missing_coach"?"Review school connections":m.kind==="event"||m.kind==="event_followup"?"Review planned events":"Review coach relationship";
   const priorityAssign=(m:any)=>ph(`/messages?tab=tasks&player=${id}&assign=1&title=${encodeURIComponent(m.title)}&description=${encodeURIComponent(m.detail)}`);
@@ -464,7 +489,7 @@ function Player360Content() {
                   {advisor?"Advisor Priorities":"What matters right now"}
                 </h2>
                 <p className="muted text-sm mt-1">
-                  {advisor?"Recommendations based on recorded relationships, offers and upcoming events. Verify recent contact before assigning follow-up.":"Signals surface what deserves attention and why, based on relationships, recruiting activity, open work and upcoming events."}
+                  {advisor?"Review where the athlete may need guidance, based on recorded relationships, offers and upcoming events. Confirm recent contact with the athlete before assigning follow-up.":"Signals surface what deserves attention and why, based on relationships, recruiting activity, open work and upcoming events."}
                 </p>
               </div>
               <Target size={22} />
@@ -472,7 +497,7 @@ function Player360Content() {
             {advisor?<div className="mt-4 space-y-3">
               {offersUnavailable&&<p className="text-xs text-amber-700">Recorded offer details could not be loaded. Offer-stage schools are still shown.</p>}
               {!advisorPriorities.length&&<p className="muted text-sm">No additional recommendations from recorded activity right now.</p>}
-              {advisorPriorities.slice(0,5).map((m,i)=><div key={m.id} className={i===0?"rr-priority-card p-4":"border-b last:border-b-0 py-3"}><div className="font-bold text-sm">{m.title}</div><p className="muted text-xs mt-1">{m.detail}</p><div className="flex flex-wrap gap-x-4 gap-y-2 mt-2"><Link href={priorityHref(m)} className="text-xs font-bold hover:underline">{priorityAction(m)} →</Link>{!preview.active&&<Link href={priorityAssign(m)} className="text-xs font-bold text-red-700 hover:underline">Assign Next Step →</Link>}</div></div>)}
+              {advisorPriorities.slice(0,5).map((m,i)=><div key={m.id} className={i===0?"rr-priority-card p-4":"border-b last:border-b-0 py-3"}><div className="font-bold text-sm">{advisorPriorityTitle(m)}</div><p className="muted text-xs mt-1">{advisorPriorityDetail(m)}</p><div className="flex flex-wrap gap-x-4 gap-y-2 mt-2"><Link href={priorityHref(m)} className="text-xs font-bold hover:underline">{priorityAction(m)} →</Link>{!preview.active&&<Link href={priorityAssign(m)} className="text-xs font-bold text-red-700 hover:underline">Assign Next Step →</Link>}</div></div>)}
               <details id="health-details" className="rounded-xl border p-3 scroll-mt-24"><summary className="cursor-pointer text-sm font-bold">Recruiting Health breakdown</summary><div className="mt-3 space-y-2">{intelligence.categories.map(c=><div key={c.id} className="flex justify-between gap-3 text-sm"><span>{c.label}</span><b>{c.score}/{c.max}</b></div>)}</div></details>
             </div>:parent?<div className="mt-4 space-y-3">{parentPlan?<><div className="rr-priority-card p-4"><h3 className="font-black">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.title}</h3><p className="text-sm mt-2">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.detail}</p><Link href={parentHref(PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.href||"/parent/goals")} className="text-sm font-bold text-red-700 mt-3 inline-block">{PARENT_FOCUS[parentPlan.stage as keyof typeof PARENT_FOCUS]?.action||"Review Next Steps"} →</Link></div>{moves.filter((m:any)=>m.kind!=="task").slice(0,4).map((m:any)=><Link key={m.id} href={parentHref(m.kind==="offer_deadline"?"/parent/offers?view=deadlines":m.href)} className="flex items-center gap-3 border rounded-xl p-3 rr-interactive-card"><div className="flex-1 min-w-0"><b className="text-sm">{m.kind==="offer_review"?"Review recorded offer details":m.title}</b><p className="muted text-xs mt-1">{m.detail}</p></div><ChevronRight size={16} className="text-slate-500 shrink-0"/></Link>)}</>:<p className="muted text-sm">Shared recommendations unavailable.</p>}</div>:<>{intelligence.topPriority ? (
               <div className="mt-4 rr-priority-card p-4">
