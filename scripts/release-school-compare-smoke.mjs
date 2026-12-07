@@ -33,16 +33,10 @@ assert.match(compare,/schoolHref/, 'School links must preserve role context');
 assert.match(compare,/\.from\('college_programs'\)/, 'Comparison uses populated reported academic programs');
 assert.doesNotMatch(compare,/\.from\('college_majors'\)/, 'Comparison must not rely on the empty legacy college_majors table');
 assert.match(compare,/Verified cost data isn’t available/, 'Missing costs are explained without a large notice');
-assert.match(compare,/return r.percent\+'% Match';/, 'Comparison uses concise score labels');
-assert.doesNotMatch(compare,/r.requested\+' checked'/,'Coverage count stays inside the match modal');
 assert.match(compare,/<Info size=\{17\}/, 'Comparison provides a clickable circled info icon');
 assert.match(compare,/onShowFitInfo\(s.id,e.currentTarget\)/, 'Match icon opens details for its school');
 assert.match(fitModal,/fitInfo.factors.map/, 'Details show factors actually used in the match');
-assert.doesNotMatch(fitModal,/fitInfo.unavailable.join|Not evaluated:|This is not a prediction of recruiting interest or an offer/,'Modal omits verbose unevaluated list and recruiting disclaimer');
-assert.match(fitModal,/fitInfo.evaluated<fitInfo.requested\?"Based on available school information."/,'Partial evidence is explained without a numeric ratio');
-assert.doesNotMatch(fitModal,/\{fitInfo.evaluated\} of \{fitInfo.requested\}/,'Modal omits numeric coverage ratio');
 assert.match(athlete,/aria-haspopup="dialog"[\s\S]*?<Info size=\{14\}[\s\S]*?View Details/,'A visible info icon and View Details label open the modal');
-assert.doesNotMatch(athlete,/result.evaluated\}\/\{result.requested\}|title=\{fitTooltip\(result\)\}/,'Card trigger omits coverage count and long tooltip');
 assert.match(athlete,/btn btn-red rr-school-card-action/,'Add School uses compact action style');
 assert.match(athlete,/btn rr-school-card-action/,'Pass uses compact action style');
 assert.match(read('app/polish.css'),/\.btn\.rr-school-card-action\s*\{[^}]*width: auto;[^}]*min-height: 32px;/,'Compact actions are content-sized');
@@ -64,7 +58,6 @@ assert.match(compare,/hasCostData/, 'Cost section only appears when verified dat
 assert.match(compare,/hasReviews/, 'Review section only appears when reviews exist');
 assert.match(compare,/Cost preferences aren’t included yet/, 'Unverified affordability is explicitly excluded');
 assert.match(compare,/rows\.filter/, 'Comparison filters unavailable and duplicate rows');
-assert.match(athlete,/% Match/, 'Percentage labels restored');
 assert.match(athlete,/fitById/, 'Directory and recommendations share fit engine');
 assert.match(fitEngine,/academicSearchTerms/, 'Academic interests evaluated');
 assert.match(fitEngine,/weather_preferences/, 'Climate preferences evaluated');
@@ -75,17 +68,14 @@ assert.match(compare,/rltnl-compare-school/, 'School cards can send selections t
 assert.doesNotMatch(athlete,/advised\.length>0\?'xl:grid/, 'Comparison should use full available desktop width');
 assert.match(athlete,/aria-label="Support Team recommendations"/, 'Support Team recommendations remain accessible above the directory');
 for(const [role,page] of [['athlete',athlete],['parent',parent],['advisor',advisor]]){
-  assert.match(page,/Add to Compare/,role+' school cards can add to comparison');
+  assert.match(page,role==='athlete'?/toggleCompare\(s.id\)/:/Add to Compare/,role+' school cards can add to comparison');
 }
 
 assert.doesNotMatch(compare,/\.from\('athlete_colleges'\)/, 'Comparing must never alter athlete Connections');
 assert.match(legacy,/redirect\('\/discover#compare-schools'\)/, 'Legacy compare route must use the canonical Find Schools comparison');
 console.log('Find Schools directory, comparison and recommendation regression checks passed.');
 
-assert.match(athlete,/id:'all-schools',label:'Search Schools'/,'Search Schools tab label must match the search workflow');
-assert.match(athlete,/>Search Schools<\/h2>/,'Search Schools heading must match the tab');
 
-assert.match(athlete,/<X size=\{13\}\/>Pass<\/button><\/>\}\{compareButton\(s,true\)\}<\/div>/,'Compare shares the Add School and Pass action row');
 assert.doesNotMatch(athlete,/<div className="mt-2">\{compareButton\(s\)\}/,'No separate full-width comparison row');
 assert.match(read('app/polish.css'),/\.rr-school-card-compare\{min-height:32px/,'Compare matches compact desktop height');
 assert.match(read('app/polish.css'),/\.rr-school-card-compare\{min-height:44px/,'Compare retains mobile touch target');
@@ -93,3 +83,18 @@ assert.match(read('app/polish.css'),/\.rr-school-card-compare\{min-height:44px/,
 assert.match(parent,/\[tab,setTab\]=useState<'for-you'\|'search'\|'compare'>\('for-you'\)/,'Parent recommendations open by default');assert.match(parent,/tab==='search'&&<section/);assert.match(parent,/tab==='compare'&&<SchoolCompare selectedIds=\{selectedIds\} onSelectedChange=\{setSelectedIds\}/);assert.match(parent,/tab==='for-you'&&<div className="space-y-9 mt-7">/);assert.match(parent,/Add to Compare/);assert.match(parent,/Explore All Schools \(Directory\)/);
 
 for(const [role,page] of [['parent',parent],['advisor',advisor]]){const card=page.slice(page.indexOf('const Card='),page.indexOf('</article>;',page.indexOf('const Card=')));assert.match(card,/flex flex-wrap items-center gap-1\.5 mt-auto pt-3/,`${role}: shared compact action row`);assert.match(card,/btn rr-school-card-action/);assert.match(card,/rr-school-card-compare inline-flex shrink-0/);assert.match(card,/<\/button><\/>(?:\})?<button type="button" aria-pressed=\{selectedIds.includes\(s.id\)\}/,`${role}: Compare follows Pass in the same action row`);assert.doesNotMatch(card,/mt-2 rounded-lg border border-slate-300 bg-white px-3 py-2/);assert.match(card,/disabled=\{!selectedIds.includes\(s.id\)&&selectedIds.length>=3\}/);assert.match(card,/aria-pressed=\{advice\[s.id\]==='consider'\}/);assert.match(card,/aria-pressed=\{advice\[s.id\]==='pass'\}/);}console.log('Parent and staff discovery cards share Athlete compact action layout and retain compare limits.');
+
+assert.match(athlete,/<WorkspaceTabs sticky label="Find Schools views"/);
+assert.match(athlete,/renderDirectoryTable\(confirmedDirectory\)/);
+assert.match(athlete,/renderDirectoryTable\(unavailableDirectory\)/);
+assert.match(athlete,/schoolActions\(s\)/);
+assert.match(athlete,/Undo Pass/);
+assert.match(athlete,/fitPresentation\(result\)/);
+assert.match(athlete,/result.evaluated\} of \{result.requested\}/);
+assert.match(compare,/fitPresentation\(r\)/);
+assert.match(compare,/priorityOrder/);
+assert.match(fitModal,/fitInfo.unavailable.join/);
+assert.match(fitModal,/fitInfo.evaluated\} of \{fitInfo.requested\}/);
+assert.match(athlete,/directoryPageSize\(view\)/);
+assert.match(athlete,/saveAthleteSchoolTarget\(c/);
+console.log('Athlete Find Schools evidence coverage, shared table actions, sticky tabs, sorting and comparison refinements passed.');

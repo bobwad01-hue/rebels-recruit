@@ -49,7 +49,7 @@ export function evaluateCollegeFit(s:CollegeFitSchool,fit:any,drive:CollegeFitDr
   }
   const levels=chosen(fit.divisions);
   const schoolLevel=divisionLabel(s.division);
-  check('division','Softball level',levels.length>0,!!schoolLevel,levels.some(x=>divisionChoice(x)===schoolLevel),schoolLevel?(levels.some(x=>divisionChoice(x)===schoolLevel)?'Matches: ':'Outside selected levels: ')+schoolLevel:'');
+  check('division','Softball level',levels.length>0,['D1','D2','D3','NAIA','JUCO'].includes(schoolLevel),levels.some(x=>divisionChoice(x)===schoolLevel),schoolLevel?(levels.some(x=>divisionChoice(x)===schoolLevel)?'Matches: ':'Outside selected levels: ')+schoolLevel:'');
   const types=chosen(fit.school_types);
   check('school_type','School type',types.length>0,!!s.school_type,types.some(x=>norm(s.school_type)===norm(x)),s.school_type?(types.some(x=>norm(s.school_type)===norm(x))?'Matches: ':'Outside selected types: ')+s.school_type:'');
   const max=Number(fit.max_drive_minutes||0),distanceActive=max>0&&max<99999&&fit.distance_importance!=='Doesn’t matter';
@@ -80,3 +80,14 @@ export function evaluateCollegeFit(s:CollegeFitSchool,fit:any,drive:CollegeFitDr
 }
 export function factorFor(result:FitResult|null|undefined,key:FitFactorKey){return result?.factors.find(f=>f.key===key)}
 export function fitTooltip(result:FitResult|null|undefined){if(!result||result.percent==null)return 'Not enough verified information to calculate a match';return result.percent+'% Match across '+result.evaluated+' checked factor'+(result.evaluated===1?'':'s')+'. '+(result.unavailable.length?'Not yet evaluated: '+result.unavailable.join(', ')+'. ':'')+'This does not measure a coach’s recruiting interest.'}
+
+export function fitPresentation(result:FitResult|null|undefined){
+ if(!result)return {label:'Fit not set',tone:'text-slate-500',score:null};
+ if(result.pending)return {label:'Checking fit…',tone:'text-slate-500',score:null};
+ if(result.percent==null||result.evaluated<2||result.coverage<0.5)return {label:'Limited Data',tone:'text-slate-600',score:null};
+ const partial=result.evaluated<result.requested;
+ const tone=result.percent>=80&&!partial?'text-emerald-700':result.percent>=50?'text-amber-700':'text-slate-600';
+ return {label:result.percent+'% Match'+(partial?' · Partial data':''),tone,score:result.percent};
+}
+export function fitRank(result:FitResult|null|undefined){if(!result||result.pending||result.percent==null)return -1;const requiredMismatch=result.factors.some(f=>!f.matched&&f.weight>=3);return result.percent*result.coverage-(requiredMismatch?100:0);}
+export function displayDivision(value:unknown){const d=divisionLabel(value);return ({D1:'NCAA DI',D2:'NCAA DII',D3:'NCAA DIII'} as Record<string,string>)[d]||d||'Not available';}

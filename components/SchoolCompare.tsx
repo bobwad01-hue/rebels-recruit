@@ -5,13 +5,14 @@ import Link from 'next/link';
 import {Info,Plus,Search,X} from 'lucide-react';
 import SchoolFitDetailsModal from '@/components/SchoolFitDetailsModal';
 import {createClient} from '@/lib/supabase-browser';
-import {factorFor,FitResult} from '@/lib/college-fit';
+import {factorFor,fitPresentation,displayDivision,FitResult} from '@/lib/college-fit';
 
 type School={id:string;name:string;city?:string|null;state?:string|null;division?:string|null;conference?:string|null;school_type?:string|null;logo_url?:string|null;search_aliases?:string[]|null};
 type Drive={minutes:number;distanceMiles?:number};
 type Suggestion={title:string;ids:string[]};
 type Props={
   schools:School[];
+  connectionIds?:ReadonlySet<string>;
   fit?:any;
   fitById?:Record<string,FitResult|null>;
   times?:Record<string,Drive>;
@@ -45,7 +46,7 @@ function readable(v:any){
   if(Array.isArray(v))return v.filter(Boolean).join(', ')||unavailable;
   return v===null||v===undefined||v===''?unavailable:String(v);
 }
-export default function SchoolCompare({schools,fit,fitById={},times={},suggestions=[],schoolHref,selectedIds,onSelectedChange}:Props){
+export default function SchoolCompare({schools,fit,fitById={},times={},suggestions=[],schoolHref,selectedIds,onSelectedChange,connectionIds}:Props){
   const c=useMemo(()=>createClient(),[]);
   const [localSelected,setLocalSelected]=useState<string[]>([]);
   const selected=selectedIds??localSelected;
@@ -120,7 +121,7 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
     const r=fitById[s.id];
     if(!r||r.percent==null)return unavailable;
     if(r.pending)return 'Calculating academic fit…';
-    return r.percent+'% Match';
+    return fitPresentation(r).label;
   }
   function driveAndPreference(s:School){
     const d=driveLabel(s);
@@ -136,31 +137,38 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
   const groups:{id:string;title:string;rows:Row[]}[]=[
     {id:'overview',title:'Overview',rows:[
       {label:'Location',value:s=>readable([s.city,s.state].filter(Boolean).join(', '))},
-      {label:'Division',value:s=>level(s.division)},
+      {label:'Division',value:s=>displayDivision(s.division)},
       {label:'Conference',value:s=>readable(s.conference)},
       {label:'School type',value:s=>readable(s.school_type)},
     ]},
     {id:'fit',title:'College Fit',rows:[
       {label:'College Fit match',value:fitSummary},
+      {label:'Preferences evaluated',value:s=>{const r=fitById[s.id];return r?r.evaluated+' of '+r.requested:unavailable}},
       {label:'Academic interests',value:s=>factor(s,'academics')},
       {label:'Climate preference',value:s=>factor(s,'climate')},
       {label:'Competitive level',value:s=>factor(s,'division')},
       {label:'School type preference',value:s=>factor(s,'school_type')},
       {label:'Estimated drive from home',value:driveAndPreference},
     ]},
-    {id:'campus',title:'Academics & Campus',rows:[
+    {id:'academics',title:'Academics',rows:[
+      {label:'Related academic programs',value:s=>factor(s,'academics')},
+      {label:'Programs with reported completions',value:s=>majors[s.id]?.length?majors[s.id].length+' reported programs':unavailable},
+      {label:'Examples of reported programs',value:s=>majors[s.id]?.length?majors[s.id].slice(0,4).join(' · '):unavailable},
+    ]},
+    {id:'campus',title:'Campus Life',rows:[
       {label:'Undergraduate enrollment',value:s=>number(enrichment[s.id]?.undergraduate_enrollment??enrichment[s.id]?.enrollment_total)},
       {label:'Campus setting',value:s=>readable(enrichment[s.id]?.campus_setting)},
-      {label:'Programs with reported completions',value:s=>majors[s.id]?.length?majors[s.id].length+' academic programs (2025)':unavailable},
-      {label:'Examples of reported programs',value:s=>majors[s.id]?.length?majors[s.id].slice(0,4).join(' · '):unavailable},
       {label:'Religious affiliation',value:s=>readable(enrichment[s.id]?.religious_affiliation)},
       {label:'Climate',value:s=>readable(enrichment[s.id]?.climate_profile)},
     ]},
-    {id:'cost',title:'Cost',rows:[
+    {id:'cost',title:'Published Costs (before personalized aid)',rows:[
       {label:'In-state total cost',value:s=>dollars(enrichment[s.id]?.total_cost_in_state)},
       {label:'Out-of-state total cost',value:s=>dollars(enrichment[s.id]?.total_cost_out_of_state)},
       {label:'Room & board',value:s=>dollars(enrichment[s.id]?.room_board)},
     ]},
+    {id:'softball',title:'Softball',rows:[{label:'Division',value:s=>displayDivision(s.division)},{label:'Conference',value:s=>readable(s.conference)}]},
+    {id:'location',title:'Location',rows:[{label:'Estimated drive from home',value:driveLabel},{label:'Climate',value:s=>readable(enrichment[s.id]?.climate_profile)}]},
+    ...(connectionIds?[{id:'recruiting',title:'Recruiting',rows:[{label:'Connections',value:(s:School)=>connectionIds.has(s.id)?'In Connections':'Not added'}]}]:[]),
     {id:'reviews',title:'RLTNL Reviews',rows:[
       {label:'Athlete recruiting experiences',value:review},
     ]},
@@ -168,9 +176,12 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
   const hasCostData=chosen.some(s=>[enrichment[s.id]?.total_cost_in_state,enrichment[s.id]?.total_cost_out_of_state,enrichment[s.id]?.room_board].some(v=>dollars(v)!==unavailable));
   const hasReviews=chosen.some(s=>Number(reviews[s.id]?.response_count||0)>0&&Number(reviews[s.id]?.overall_experience)>0);
   const costPreferenceSet=!!fit&&(fit.max_annual_cost!=null||!!fit.cost_importance||!!fit.athletic_aid_required||(fit.top_priorities||[]).includes('Cost'));
-  const visibleGroups=(fit?groups:groups.filter(g=>g.id!=='fit'))
-    .filter(g=>(g.id!=='cost'||hasCostData)&&(g.id!=='reviews'||hasReviews))
-    .map(g=>({...g,rows:g.rows.filter(r=>chosen.some(s=>r.value(s)!==unavailable))
+  const priorityGroups:Record<string,string>={'Academics':'academics','Cost':'cost','Campus life':'campus','Campus setting':'campus','School size':'campus','Softball level':'softball','Playing opportunity':'softball','Distance from home':'location','Weather':'location','Location / city access':'location'};
+  const priorityOrder=['overview','fit',...(fit?.top_priorities||[]).map((v:string)=>priorityGroups[v]).filter(Boolean)];
+  const priorityIndex=(id:string)=>{const i=priorityOrder.indexOf(id);return i<0?99:i};
+  const visibleGroups=(fit?groups:groups.filter(g=>g.id!=='fit')).sort((a,b)=>priorityIndex(a.id)-priorityIndex(b.id))
+    .filter(g=>(g.id!=='cost'||hasCostData||costPreferenceSet)&&(g.id!=='reviews'||hasReviews))
+    .map(g=>({...g,rows:g.rows.filter(r=>g.id==='cost'&&costPreferenceSet||chosen.some(s=>r.value(s)!==unavailable))
       .filter(r=>!hideSimilar||chosen.length<2||!chosen.every(s=>r.value(s)===r.value(chosen[0])))}))
     .filter(g=>g.rows.length>0);
   const href=(id:string)=>schoolHref?schoolHref(id):'/colleges/'+id;
@@ -178,22 +189,22 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
   return <section id="compare-schools" className="mb-10 scroll-mt-24 min-w-0 w-full">
     <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
       <div><div className="rr-eyebrow">COMPARE</div><h2 className="text-xl font-black mt-1">Compare Schools Side-by-Side</h2><p className="muted text-sm mt-1">Choose up to three schools to compare.</p></div>
-      <span className="rounded-full border bg-white px-3 py-2 text-xs font-black">{selected.length} of 3 selected</span>
+      <div className="flex items-center gap-3"><span className="text-xs font-semibold text-slate-600">{selected.length} of 3 selected</span>{selected.length>0&&<button type="button" className="text-xs font-semibold text-slate-600 hover:underline" onClick={()=>setSelected([])}>Clear Comparison</button>}</div>
     </div>
-    {presets.length>0&&<div className="flex flex-wrap items-center gap-2 mb-4"><span className="text-xs font-bold text-slate-600">Quick compare:</span>{presets.map(g=><button key={g.title} type="button" onClick={()=>setSelected(g.ids)} className="rounded-full border bg-white px-3 py-2 text-xs font-bold hover:border-red-400 hover:text-red-700">{g.title} ({g.ids.length})</button>)}</div>}
+    {presets.length>0&&<div className="flex flex-wrap items-center gap-2 mb-4"><span className="text-xs font-bold text-slate-600">Quick compare:</span>{presets.map(g=><button key={g.title} type="button" onClick={()=>setSelected(g.ids)} className="rounded-full border bg-white px-3 py-2 text-xs font-bold hover:border-red-400 hover:text-red-700">{g.title}</button>)}</div>}
     <div className="grid grid-cols-3 gap-2 sm:gap-4">
       {[0,1,2].map(i=>{
         const s=chosen[i];
         return <div key={i} className="min-w-0 rounded-xl border bg-white p-2.5 sm:p-4 min-h-[112px] sm:min-h-[126px] shadow-sm">
           {s?<div className="flex h-full flex-col justify-between gap-2">
             <div className="flex items-start justify-between gap-1"><span className="font-black text-xs sm:text-base leading-snug break-words">{s.name}</span><button type="button" aria-label={'Remove '+s.name} onClick={()=>setSelected(v=>v.filter(id=>id!==s.id))} className="shrink-0 rounded-md p-1 text-slate-500 hover:bg-slate-100"><X size={15}/></button></div>
-            <button type="button" onClick={()=>{setPickerSlot(i);setQuery('')}} className="text-left text-xs font-bold text-red-700 hover:underline">Change school</button>
+            <button type="button" onClick={()=>{setPickerSlot(i);setQuery('')}} className="text-left text-xs font-bold text-red-700 hover:underline">Replace</button>
           </div>:<button type="button" onClick={()=>{setPickerSlot(i);setQuery('')}} className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-1 text-xs font-bold text-slate-600 hover:border-red-400 hover:text-red-700"><Plus size={18}/><span>Add school</span></button>}
         </div>;
       })}
     </div>
     {selectionNotice&&<p role="status" className="mt-3 text-sm font-medium text-slate-600">{selectionNotice}</p>}
-    {chosen.length<2?<div className="mt-3 rounded-xl border border-dashed bg-slate-50 p-4 text-sm text-slate-600">Select at least two schools to see the comparison. You can replace any school without starting over.</div>:<>
+    {chosen.length<2?<div className="mt-3 rounded-xl border border-dashed bg-slate-50 p-4 text-sm text-slate-600">Select at least two schools to start comparing.</div>:<>
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">{visibleGroups.map(g=><a key={g.id} href={'#compare-'+g.id} className="rounded-full border bg-white px-3 py-2 text-xs font-bold hover:border-red-400 hover:text-red-700">{g.title}</a>)}</div>
         <label className="flex cursor-pointer items-center gap-2 text-sm font-bold"><input type="checkbox" checked={hideSimilar} onChange={e=>setHideSimilar(e.target.checked)} className="h-4 w-4 accent-red-600"/>Hide similarities</label>
@@ -210,7 +221,7 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
         </table>
       </div>
       {hideSimilar&&visibleGroups.length===0&&<p className="mt-3 rounded-xl border bg-white p-4 text-sm text-slate-600">All available details are the same for these schools. Turn off Hide similarities to review them.</p>}
-      {!loading&&!hasCostData&&<p className="mt-3 text-xs text-slate-500" role="note">{costPreferenceSet?'Cost preferences aren’t included yet; verified cost data is unavailable for these schools.':'Verified cost data isn’t available for these schools yet.'}</p>}
+      {!loading&&!hasCostData&&<p className="mt-3 text-xs text-slate-500" role="note">{costPreferenceSet?'Cost preferences aren’t included yet; verified cost data is unavailable for these schools. Published costs are not personalized scholarship offers.':'Verified cost data isn’t available for these schools yet.'}</p>}
       
     </>}
     {fitInfoSchool&&fitInfo&&<SchoolFitDetailsModal schoolName={fitInfoSchool.name} fitInfo={fitInfo} onClose={closeFitInfo}/>}

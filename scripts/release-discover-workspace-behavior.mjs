@@ -21,3 +21,17 @@ check(toggleCompareSelection(['a','b','c'],'b',available),['a','c']);
 check(toggleCompareSelection(['a'],'gone',available),['a']);
 assert.notEqual(compareStorageKey('one'),compareStorageKey('two'));
 console.log('Find Schools workspace navigation and comparison selection behavior passed.');
+
+const {directoryPageSize,directoryOrder}=module.exports;
+assert.equal(directoryPageSize('cards'),12);assert.equal(directoryPageSize('list'),25);
+const schools=[{name:'B',fit:20,minutes:10},{name:'A',fit:90},{name:'C',fit:10,minutes:5}];
+check([...schools].sort((a,b)=>directoryOrder(a,b,'name')).map(x=>x.name),['A','B','C']);
+check([...schools].sort((a,b)=>directoryOrder(a,b,'fit')).map(x=>x.name),['A','B','C']);
+check([...schools].sort((a,b)=>directoryOrder(a,b,'distance')).map(x=>x.name),['C','B','A']);
+const fm={exports:{}};vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../lib/college-fit.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:fm,exports:fm.exports,Set});
+const {evaluateCollegeFit,fitPresentation,fitRank}=fm.exports;
+const result=evaluateCollegeFit({id:'a',division:'D2'},{divisions:['NCAA DII'],max_drive_minutes:360,top_priorities:['Academics','Cost','Campus life'],academic_interests:['Film'],max_annual_cost:35000,school_sizes:['Medium'],campus_experience:['Traditional residential campus']},{minutes:20},{known:new Set(),matches:{},pending:false});
+assert.equal(result.percent,100);assert.equal(fitPresentation(result).label,'Limited Data');assert.ok(result.unavailable.includes('Cost / affordability'));assert.ok(result.evaluated<result.requested);
+assert.ok(fitRank({...result,coverage:1})>fitRank(result));
+const required=evaluateCollegeFit({id:'b',division:'D2'},{divisions:['NCAA DII'],max_drive_minutes:60,distance_importance:'Must-have'},{minutes:90},{known:new Set(),matches:{},pending:false});assert.ok(fitRank(required)<0);
+console.log('Directory ordering, data coverage, and must-have distance behavior passed.');

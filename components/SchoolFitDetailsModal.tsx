@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useId,useRef} from 'react';
 import {CheckCircle2,X,XCircle} from 'lucide-react';
-import type {FitResult} from '@/lib/college-fit';
+import {fitPresentation,type FitResult} from '@/lib/college-fit';
 
 export default function SchoolFitDetailsModal({schoolName,fitInfo,onClose}:{schoolName:string;fitInfo:FitResult;onClose:()=>void}){
  const titleId=useId();
@@ -20,9 +20,9 @@ export default function SchoolFitDetailsModal({schoolName,fitInfo,onClose}:{scho
     <div><p className="text-xs font-black uppercase tracking-wide text-red-600">College Fit Match</p><h3 id={titleId} className="mt-1 text-lg font-black">{schoolName}</h3></div>
     <button ref={closeRef} type="button" aria-label="Close match details" onClick={onClose} className="shrink-0 rounded-lg border p-2 text-slate-600 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600"><X size={18}/></button>
    </div>
-   <p className="mt-4 text-xl font-black">{fitInfo.pending?'Checking fit…':fitInfo.percent==null?'Fit not yet verified':fitInfo.percent+'% Match'}</p>
+   <p className="mt-4 text-xl font-black">{fitPresentation(fitInfo).label}</p>
    {fitInfo.requested>0&&<p className="mt-1 text-sm text-slate-600">{fitInfo.pending?"Checking available school information.":fitInfo.evaluated===0?"Not enough school information to calculate a match.":fitInfo.evaluated<fitInfo.requested?"Based on available school information.":"Based on all your selected preferences."}</p>}
-   {fitInfo.factors.length>0&&<><h4 className="mt-5 text-sm font-black">Factors used in this match</h4>
+   {fitInfo.requested>0&&<p className="mt-2 text-sm font-semibold">{fitInfo.evaluated} of {fitInfo.requested} preferences evaluated</p>}{fitInfo.unavailable.length>0&&<div className="mt-3 rounded-lg bg-slate-50 p-3 text-xs text-slate-600"><b>Not evaluated</b><p className="mt-1">{fitInfo.unavailable.join(", ")}</p></div>}{fitInfo.factors.length>0&&<><h4 className="mt-5 text-sm font-black">Factors used in this match</h4>
    <ul className="mt-3 space-y-2">
     {fitInfo.factors.map(f=><li key={f.key} className="flex items-start gap-3 rounded-xl border border-slate-200 p-3">
      {f.matched?<CheckCircle2 size={19} className="mt-0.5 shrink-0 text-green-600" aria-label="Matches preference"/>:<XCircle size={19} className="mt-0.5 shrink-0 text-red-600" aria-label="Does not match preference"/>}
@@ -30,6 +30,7 @@ export default function SchoolFitDetailsModal({schoolName,fitInfo,onClose}:{scho
     </li>)}
    </ul></>}
    {fitInfo.requested===0&&<p className="mt-4 text-sm text-slate-600">Add Fit Preferences to receive a personalized match.</p>}
+   <p className="mt-4 text-xs text-slate-500">School Fit reflects available preference data, not recruiting interest or an offer.</p>
   </div>
  </dialog>
 }

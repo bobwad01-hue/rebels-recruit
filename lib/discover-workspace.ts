@@ -14,3 +14,7 @@ export function toggleCompareSelection(current:string[],id:string,available:Read
  return current.length<3?[...current,id]:current;
 }
 export function compareStorageKey(userId:string){return 'rltnl-discover-compare:'+userId;}
+
+export type DirectorySort='name'|'fit'|'distance';
+export function directoryPageSize(view:'cards'|'list'){return view==='cards'?12:25;}
+export function directoryOrder(a:{name:string;fit:number;minutes?:number},b:{name:string;fit:number;minutes?:number},sort:DirectorySort){const name=(s:string)=>s.replace(/^the\\s+/i,'').replace(/^university\\s+of\\s+/i,'').trim();return (sort==='fit'?b.fit-a.fit:sort==='distance'?(a.minutes??Infinity)-(b.minutes??Infinity):0)||name(a.name).localeCompare(name(b.name));}
