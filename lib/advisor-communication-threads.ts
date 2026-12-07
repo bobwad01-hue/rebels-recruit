@@ -75,7 +75,49 @@ function canAttach(message: AdvisorMessage, group: AdvisorMessage[]) {
     && group.some(existing => normalizedSubject(existing.subject) === subject && closeInTime(existing, message));
 }
 
-export function groupAdvisorCommunications(items: AdvisorMessage[]): AdvisorThread[] {
+/**
+ * A narrow, read-only correction for obviously non-actionable acknowledgments.
+ * Never infer completion from a summary, missing body, age, or a mere "thanks"
+ * embedded in a longer request. Explicit reminders are tracked separately.
+ */
+export function isAcknowledgmentOnly(message: AdvisorMessage): boolean {
+  if (message.direction !== 'received' || !message.body || message.attachments?.some(a=>!a.inline)) return false;
+  if (/^(accepted|scheduled|assigned|reminder_created|task_created)$/i.test(message.actionDecision||'')) return false;
+  const normalize=(s:string)=>s.trim().replace(/\s+/g,' ').toLowerCase();
+  const lines=message.body.replace(/\r\n?/g,'\n').split('\n').map(s=>s.trim()).filter(Boolean);
+  const body:string[]=[];
+  let signature=false;
+  const coach=normalize(message.coachName),school=normalize(message.schoolName);
+  for(const line of lines){
+    if (/^(?:On .{1,300} wrote:|[-_]{5,}\s*Original Message\s*[-_]*|>)/i.test(line)) break;
+    const clean=normalize(line);
+    if(!signature && body.length && coach!=='college coach' && clean===coach){signature=true;continue;}
+    if(signature){
+      if(clean===school || /^(?:(?:head|assistant|associate|interim|volunteer)\s+)?(?:softball\s+coach|coach|recruiting coordinator)$/i.test(line) ||
+        /^(?:(?:office|cell|phone|mobile|fax|o|c)\s*[:.]?\s*)?\+?[\d(). -]{7,25}(?:\s*\((?:office|cell|mobile|fax)\))?$/i.test(line) ||
+        /^(?:https?:\/\/\S+|[^\s@]+@[^\s@]+\.[^\s@]+|\[(?:image|cid)(?::[^\]]*)?\])$/i.test(line) ||
+        (clean.startsWith(school+' ') && /(?:softball|athletics)\s*(?:[—–|-]\s*)?https?:\/\/\S+$/i.test(line)) ||
+        /^(?:kwu|[a-z]{2,8}) softball\s*[—–|-]\s*https?:\/\/\S+$/i.test(line)) continue;
+      // Unknown text after a signature could contain a real request.
+      return false;
+    }
+    body.push(line);
+  }
+  const text=body.join(' ').replace(/^(?:hi|hello|hey)\s+[a-z][a-z '-]{0,40}[,!]\s*/i,'').trim();
+  if(!text || /[?]/.test(text)) return false;
+  const sentences=text.split(/[.!]+(?:\s+|$)/).map(normalize).filter(Boolean);
+  const thanks=/^(?:thanks|thank you)(?: so much| very much| a lot)?(?: for (?:the |your )?(?:update(?: from you)?|information|email|message|letting (?:me|us) know|sharing(?: this)?|reaching out))?$/i;
+  const positive=/^(?:they went (?:really |very )?(?:good|well)|(?:it|that|things) (?:went|sounds?) (?:really |very )?(?:good|well|great)|sounds (?:good|great)|great to hear|good to hear|glad to hear (?:it|that)|got it|received it|noted|you're welcome|you are welcome)$/i;
+  return sentences.length>0 && sentences.every(s=>thanks.test(s)||positive.test(s));
+}
+
+export function preferredConversationMessage(thread: AdvisorThread|undefined, mode:'all'|'sent'|'received'|'follow'): string|undefined {
+  if(!thread)return undefined;
+  if(mode==='sent'||mode==='received') return [...thread.messages].reverse().find(m=>m.direction===mode)?.id || thread.latest.id;
+  return thread.latest.id;
+}
+
+export function groupAdvisorCommunications(items: AdvisorMessage[], options:{ignoreAcknowledgments?:boolean}={}): AdvisorThread[] {
   const byGmail = new Map<string, AdvisorMessage[]>();
   const groups: { id: string; messages: AdvisorMessage[] }[] = [];
   const withoutThread: AdvisorMessage[] = [];
@@ -118,6 +160,7 @@ export function groupAdvisorCommunications(items: AdvisorMessage[]): AdvisorThre
     const latest = chronological[chronological.length - 1];
     const outstanding = chronological.filter(m => {
       if (m.direction !== 'received' || !m.actionRequired || resolvedStates.has((m.actionState || '').toLowerCase())) return false;
+      if(options.ignoreAcknowledgments && isAcknowledgmentOnly(m)) return false;
       // A later outbound message in this conversation is evidence of a
       // response, not proof that every future task is completed. We keep the
       // suggestion visible on the original message, but do not count it as an

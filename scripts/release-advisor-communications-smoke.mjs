@@ -278,4 +278,37 @@ assert(workspace.includes('!readOnly&&')&&workspace.includes('journeyEmailMessag
 assert(!workspace.includes('.from(')&&!workspace.includes('fetch('));
 console.log('Cross-role recorded coach email views and actual-date regression checks passed.');
 
-assert(workspace.includes("inEmailWorkspace&&(mode==='sent'||mode==='received')")&&workspace.includes('find(m=>m.direction===mode)'),'Athlete filtered conversations expand the latest matching email direction');
+assert(workspace.includes("preferredConversationMessage(current,inEmailWorkspace?mode:'all')"),'Athlete filtered conversations expand the latest matching email direction');
+const {preferredConversationMessage,isAcknowledgmentOnly}=context.exports;
+const directionThread=groupAdvisorCommunications([
+  msg('coach-first',{timestamp:'2026-10-10T10:00:00Z'}),
+  msg('coach-latest',{timestamp:'2026-10-10T11:00:00Z',gmailMessageId:'second'}),
+  msg('athlete-latest',{timestamp:'2026-10-10T12:00:00Z',gmailMessageId:'third',direction:'sent',actionRequired:false})
+])[0];
+assert.equal(preferredConversationMessage(directionThread,'received'),'coach-latest');
+assert.equal(preferredConversationMessage(directionThread,'sent'),'athlete-latest');
+assert.equal(preferredConversationMessage(directionThread,'all'),'athlete-latest');
+assert.equal(directionThread.messages.length,3,'Never hide the rest of a conversation');
+const ack=msg('ack',{body:'They went really good! Thanks for the update from you!\n\nTest Coach\n\nHead Softball Coach\nTest University\n785-833-4407 (Office)\n805-501-2702 (Cell)\nTest University Softball — https://example.edu/softball\n[image]',nextAction:'Confirm event details'});
+assert.equal(isAcknowledgmentOnly(ack),true);
+const athleteThread=groupAdvisorCommunications([ack],{ignoreAcknowledgments:true})[0];
+assert.equal(athleteThread.needsAttention,false);
+assert.equal(athleteThread.suggestedNextAction,null);
+assert.equal(athleteThread.messages.length,1,'Keep acknowledged email in history');
+for(const body of [
+  'Thanks for the update! Can you send your schedule?',
+  'Thanks for the update. Please send your schedule.',
+  'Thanks for the update! We need to confirm your visit.',
+  'Thanks for the update!\n\nTest Coach\nP.S. Please send your schedule.',
+  'Thanks for the update. I have attached a flyer.'
+]){
+  const m=msg('request',{body});
+  assert.equal(isAcknowledgmentOnly(m),false,body);
+  assert.equal(groupAdvisorCommunications([m],{ignoreAcknowledgments:true})[0].needsAttention,true);
+}
+assert.equal(isAcknowledgmentOnly(msg('summary-only',{body:null,summary:'Thanks for the update!'})),false);
+assert.equal(isAcknowledgmentOnly({...ack,actionDecision:'accepted'}),false);
+assert.equal(isAcknowledgmentOnly({...ack,attachments:[{name:'flyer.pdf',inline:false}]}),false);
+assert.equal(isAcknowledgmentOnly({...ack,body:'Thanks for the update!'}),true);
+assert(workspace.includes("ignoreAcknowledgments:inEmailWorkspace")&&workspace.includes("t.needsAttention||t.messages.some(m=>!!due(m))"),'Preserve explicit reminders even when a suggested action is suppressed');
+console.log('Athlete received-message selection and conservative acknowledgment follow-up checks passed.');

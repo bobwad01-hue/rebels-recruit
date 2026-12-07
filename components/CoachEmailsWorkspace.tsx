@@ -3,7 +3,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import Link from 'next/link';
 import {ArrowRight,Mail,Search,Plus,ChevronDown} from 'lucide-react';
 import RecruitingEmailReader from '@/components/RecruitingEmailReader';
-import {groupAdvisorCommunications,journeyEmailMessages,communicationDateLabel,communicationInRange,type AdvisorMessage,type JourneyEmailMessage} from '@/lib/advisor-communication-threads';
+import {groupAdvisorCommunications,preferredConversationMessage,journeyEmailMessages,communicationDateLabel,communicationInRange,type AdvisorMessage,type JourneyEmailMessage} from '@/lib/advisor-communication-threads';
 import {safeAttachmentMetadata} from '@/lib/recruiting-email-display';
 
 type Mode='all'|'sent'|'received'|'follow';
@@ -15,12 +15,12 @@ export default function CoachEmailsWorkspace({rows,readOnly,parentView=false,inE
  const emails=useMemo(()=>journeyEmailMessages(rows),[rows]);
  const byId=useMemo(()=>new Map(emails.map(m=>[m.id,m])),[emails]);
  const rawById=useMemo(()=>new Map(rows.map(r=>[String(r.id),r])),[rows]);
- const threads=useMemo(()=>groupAdvisorCommunications(emails),[emails]);
+ const threads=useMemo(()=>groupAdvisorCommunications(emails,{ignoreAcknowledgments:inEmailWorkspace}),[emails,inEmailWorkspace]);
  const due=(m:AdvisorMessage)=>byId.get(m.id)?.followUpDue;
  const hasFollow=(t:typeof threads[number])=>t.needsAttention||t.messages.some(m=>!!due(m));
  const visible=threads.filter(t=>communicationInRange(t.lastActivity,range)&&(mode==='all'||(mode==='follow'?hasFollow(t):t.messages.some(m=>m.direction===mode)))&&(!query.trim()||t.messages.some(m=>[m.schoolName,m.coachName,m.subject,m.body,m.summary].some(v=>String(v||'').toLowerCase().includes(query.trim().toLowerCase())))));
  const current=visible.find(t=>t.id===selected)||visible[0];
- const defaultOpen=inEmailWorkspace&&(mode==='sent'||mode==='received')?[...(current?.messages||[])].reverse().find(m=>m.direction===mode)?.id:current?.latest.id;
+ const defaultOpen=preferredConversationMessage(current,inEmailWorkspace?mode:'all');
  const openId=open&&current?.messages.some(m=>m.id===open)?open:open==='closed'?'':defaultOpen||current?.latest.id;
  useEffect(()=>{setOpen('');reader.current?.scrollTo({top:0});},[current?.id,mode]);
  const date=(s:string)=>communicationDateLabel(s,timezone);
