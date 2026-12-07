@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const home=read('app/dashboard/page.tsx'),shell=read('components/AppShell.tsx'),reminders=read('components/ReminderStickyBoard.tsx'),refresh=read('components/AthleteHomeRefresh.tsx'),rankings=read('components/HomeWhereWeStand.tsx'),alerts=read('components/CoachEmailAlerts.tsx');
-assert.ok(home.includes('label="Open Next Steps"')&&home.includes('(openTaskCount.count??0)+(openReminderCount.count??0)')&&home.includes('["open","snoozed"]'));
+assert.ok(!home.includes('<SnapshotMetric')&&!home.includes('label="Open Next Steps"'),'Home omits dashboard metrics');
+assert.ok(home.includes('savedTasks')&&home.includes('openReminders')&&home.includes('["open","snoozed"]'));
 assert.ok(home.includes('<AthleteHomeRefresh/>')&&refresh.includes('DATA_CHANGED_EVENT')&&refresh.includes('router.refresh()')&&reminders.includes('setItems(initial)'));
 assert.ok(home.includes('290px')&&reminders.includes('Comic Sans MS')&&reminders.includes('draggable={editable}'));
 assert.ok(home.includes('Your Recruiting Events')&&home.includes('No upcoming events planned')&&rankings.includes('<CollegeLogo'));
@@ -15,3 +16,12 @@ console.log('Athlete Home consistency, refresh, reminder styling, navigation and
 assert.ok(home.includes('.in("status", ["open", "snoozed"])'));
 assert.ok(!/\.in\("status",\s*\[[^\]]*"overdue"/.test(home),'Dashboard must not query an invalid reminder enum value');
 assert.ok(home.includes('Reminders could not be loaded. Refresh to try again.'));
+
+const workspace=read('components/AthleteHomeWorkspace.tsx');
+assert.ok(workspace.includes("label:'My Schools'")&&workspace.includes("label:'Next Steps'")&&workspace.includes("label:'Upcoming Events'")&&workspace.includes("useState<Tab>('schools')"));
+assert.ok(workspace.includes('<WorkspaceTabs')&&workspace.includes('visibleRecruitingMoves(moves,hidden)'));
+assert.ok(home.indexOf('<HomeNextMove')<home.indexOf('<AthleteHomeWorkspace')&&home.indexOf('aria-label="Recruiting actions needing attention"')<home.indexOf('<AthleteHomeWorkspace')&&home.indexOf('id="my-reminders"')<home.indexOf('<AthleteHomeWorkspace'));
+assert.ok(home.includes('hasOverdueTask')&&home.includes('urgentDeadline')&&home.includes('eventFollowups.length>0')&&home.includes('hasOverdueReminder'));
+assert.ok(home.includes('!preview.active')&&home.includes('editable={!preview.active}')&&home.includes('preview={preview.active}'));
+assert.ok(home.includes('Some saved Next Steps are unavailable')&&workspace.includes('Recommendations are temporarily unavailable'));
+console.log('Athlete Home tabs, persistent priorities, reminders and urgent links checked.');

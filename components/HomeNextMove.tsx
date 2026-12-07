@@ -4,9 +4,13 @@ import Link from 'next/link';
 import {Target,ArrowRight} from 'lucide-react';
 import type {Move} from '@/components/SmartNextMoves';
 import {visibleRecruitingMoves,type HiddenMoves} from '@/lib/recruiting-planning';
-export default function HomeNextMove({moves,athleteId,preview,unavailable,composeHref}:{moves:Move[];athleteId:string;preview:boolean;unavailable?:boolean;composeHref:string}){
+export function useHomeHiddenMoves(athleteId:string,preview:boolean){
  const [hidden,setHidden]=useState<HiddenMoves>({}),[ready,setReady]=useState(false);
  useEffect(()=>{function read(){try{setHidden(preview?{}:JSON.parse(localStorage.getItem('rltnl-next-moves:'+athleteId)||'{}')||{})}catch{setHidden({})}setReady(true)}read();window.addEventListener('storage',read);window.addEventListener('focus',read);return()=>{window.removeEventListener('storage',read);window.removeEventListener('focus',read)}},[athleteId,preview]);
+ return {hidden,ready};
+}
+export default function HomeNextMove({moves,athleteId,preview,unavailable,composeHref}:{moves:Move[];athleteId:string;preview:boolean;unavailable?:boolean;composeHref:string}){
+ const {hidden,ready}=useHomeHiddenMoves(athleteId,preview);
  if(unavailable)return <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm">Recommendations are temporarily unavailable. Your saved recruiting records are unchanged.</div>;
  if(!ready)return <div className="mt-5 rounded-xl border p-4 text-sm muted">Loading next step…</div>;
  const m=visibleRecruitingMoves(moves,hidden)[0];

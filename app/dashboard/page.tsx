@@ -21,6 +21,8 @@ import SmartNextMoves, {
 } from "@/components/SmartNextMoves";
 import HomeTopTargets from "@/components/HomeTopTargets";
 import HomeNextMove from "@/components/HomeNextMove";
+import AthleteHomeWorkspace from "@/components/AthleteHomeWorkspace";
+import {addCalendarDays} from "@/lib/recruiting-planning";
 import {planningOutcome,PLANNING_COPY} from "@/lib/recruiting-planning";
 import {loadOwnRecruitingPlan} from "@/lib/load-own-recruiting-plan";
 import QuickAddMenu from "@/components/QuickAddMenu";
@@ -186,14 +188,14 @@ export default async function Dashboard({
       : (Promise.resolve({ data: [] }) as any),
     supabase.from("college_fit_profiles").select("completed_at").eq("user_id", uid).maybeSingle(),
     supabase.from("athlete_profiles").select("class_year").eq("user_id", uid).maybeSingle(),
-    supabase.from("advisor_tasks").select("id",{count:"exact",head:true}).eq("athlete_user_id",uid).neq("status","completed"),
+    supabase.from("advisor_tasks").select("id,title,due_date,status",{count:"exact"}).eq("athlete_user_id",uid).neq("status","completed").order("due_date",{ascending:true,nullsFirst:false}).limit(5),
     supabase.from("reminders").select("id",{count:"exact",head:true}).eq("athlete_user_id",uid).in("status",["open","snoozed"]),
   ]);
   const sourceIssues = [
     colleges.error && "school relationships",
     interactions.error && "recruiting activity",
     reminders.error && "reminders",
-    (openTaskCount.error||openReminderCount.error)&&"open Next Step totals",
+    (openTaskCount.error||openReminderCount.error)&&"open Next Steps",
     profile.error && "profile details",
     coachRelationships.error && "coach relationships",
     tasks.error && "advisor-assigned Next Steps",
@@ -319,6 +321,11 @@ export default async function Dashboard({
   const eventToday=eventCalendarDay(timezone),upcomingEventCards=eventRows.filter((e:any)=>e.rsvp==="going"&&e.date>=eventToday).sort((a:any,b:any)=>String(a.date).localeCompare(String(b.date))).slice(0,3);
   const eventDebriefIds=new Set((eventDebriefs.data||[]).map((e:any)=>e.event_id));
   const eventFollowups=eventRows.filter((e:any)=>e.rsvp==="going"&&e.date<eventToday&&!eventDebriefIds.has(e.id)&&/camp|visit|showcase|prospect|recruit/i.test(e.name+" "+e.type));
+  const savedTasks=(openTaskCount.data||[]).filter(t=>t.status!=="completed");
+  const openReminders=(reminders.data||[]).filter(r=>["open","snoozed"].includes(r.status));
+  const hasOverdueTask=savedTasks.some(t=>t.due_date&&String(t.due_date).slice(0,10)<eventToday);
+  const hasOverdueReminder=openReminders.some(r=>r.status==="open"&&r.due_date&&String(r.due_date).slice(0,10)<eventToday);
+  const urgentDeadline=!outcome.committed&&outcome.offers.some(o=>o.decision_deadline&&String(o.decision_deadline).slice(0,10)<=addCalendarDays(eventToday,14));
   const greeting = getGreetingForTimezone(timezone);
   const recent = interactionRows.slice(0, 6);
   const milestoneData = (milestoneRows.data || []).map((m: any) => ({
@@ -386,8 +393,8 @@ export default async function Dashboard({
         {pendingParentRequests.length > 0 && <PendingParentApprovals requests={pendingParentRequests} />}
         {!preview.active && <AthleteFirstRun athleteId={uid} fitComplete={!!fitProfile.data?.completed_at} hasSchools={intelligence.activeSchools > 0} />}
         {!preview.active&&<AthleteHomeRefresh/>}
-        <div className="grid xl:grid-cols-[minmax(0,1fr)_290px] gap-6 items-start"><div className="min-w-0">
-        <section className="card w-full min-w-0 p-4 sm:p-5 mb-6">
+        <div className="grid xl:grid-cols-[minmax(0,1fr)_290px] xl:grid-rows-[auto_1fr] gap-6 items-start"><div className="min-w-0 xl:col-start-1 xl:row-start-1">
+        <section className="card w-full min-w-0 p-4 sm:p-5">
           <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 min-w-0">
             <div className="min-w-0">
               <div className="rr-eyebrow">RECRUITING OVERVIEW</div>
@@ -405,60 +412,39 @@ export default async function Dashboard({
               </div>
             </Link>)}
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-3 mt-5 min-w-0 rounded-xl border bg-slate-50/60 divide-x divide-y md:divide-y-0 overflow-hidden">
-            <SnapshotMetric
-              label="Active Schools"
-              value={intelligence.activeSchools}
-              href={ph("/connections")}
-            />
-            <SnapshotMetric
-              label={recruitingStage==="decide"?"Offer-Stage Schools":"Needs Follow-Up"}
-              value={recruitingStage==="decide"?(ownPlan?.offerCount??outcome.offerCount):needsFollowUp}
-              href={ph(recruitingStage==="decide"?"/offers":"/connections")}
-            />
-            <SnapshotMetric
-              label="Open Next Steps"
-              value={openTaskCount.error||openReminderCount.error?"—":(openTaskCount.count??0)+(openReminderCount.count??0)}
-              detail={openTaskCount.error||openReminderCount.error?undefined:`${openTaskCount.count??0} saved · ${openReminderCount.count??0} reminders`}
-              href={ph("/game-plan#next-moves")}
-            />
-          </div>
           <HomeNextMove moves={smartMoves.map(m=>({...m,href:ph(m.href)}))} athleteId={uid||''} preview={preview.active} unavailable={!preview.active&&!ownPlan} composeHref={ph("/compose-email")}/>
         </section>
         {!fitProfile.data?.completed_at && intelligence.activeSchools > 0 && (
-          <section className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 sm:px-5">
+          <section className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-4 sm:px-5">
             <div className="flex flex-col sm:flex-row sm:items-center gap-3"><div className="flex-1 min-w-0">
-              <div className="rr-eyebrow">COLLEGE FIT SURVEY</div><div className="font-black text-lg mt-1">Tell us what matters to you in a college.</div>
+              <div className="rr-eyebrow">SCHOOL FIT</div><div className="font-black text-lg mt-1">Tell us what matters to you in a college.</div>
               <p className="text-sm text-slate-700 mt-1">Your answers help shape school discovery and other recommendations throughout your recruiting journey.</p>
-            </div><Link href={ph("/fit-profile")} className="btn shrink-0">Complete College Fit Survey <ArrowRight size={15} /></Link></div>
+            </div><Link href={ph("/fit-profile")} className="btn shrink-0">Complete School Fit <ArrowRight size={15} /></Link></div>
           </section>
         )}
-        {<section className="card mb-6 p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><div className="rr-eyebrow">RECRUITING EVENTS</div><h2 className="font-black text-lg">Your Recruiting Events</h2></div><Link href={ph("/events")} className="text-xs font-bold text-red-700 hover:underline">View Events <ArrowRight size={12} className="inline"/></Link></div><div className="mt-3 divide-y">{upcomingEventCards.length===0&&<div className="flex items-start gap-3 py-2 text-sm"><CalendarDays size={18} className="mt-0.5 shrink-0 text-slate-500"/><div><b>{athleteEvents.error?"Upcoming events unavailable":"No upcoming events planned"}</b><p className="muted text-xs mt-1">{athleteEvents.error?"Refresh to try again.":"Explore camps, showcases and campus visits."}</p></div></div>}{upcomingEventCards.map((e:any)=><Link key={e.id} href={ph("/events/"+e.id+"/prep")} className="flex items-center justify-between gap-3 py-3 hover:text-red-700"><div><b className="text-sm">{e.name}</b><p className="muted text-xs">{new Date(e.date+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})} · {e.location||e.type}</p></div><span className="shrink-0 text-xs font-bold text-orange-700">Event Prep →</span></Link>)}</div>{eventFollowups.length>0&&<Link href={ph("/events?tab=mine")} className="mt-2 block rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm font-bold text-orange-800">{eventFollowups.length} past {eventFollowups.length===1?"event needs":"events need"} a debrief →</Link>}</section>}
-        <HomeWhereWeStand athleteId={uid} preview={preview.active} summaries={schoolSummaries}/>
-        </div><div id="my-reminders" className="min-w-0 px-2 mb-6 scroll-mt-24 xl:px-0 xl:sticky xl:top-5 xl:scroll-mt-6">{reminders.error?<div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Reminders could not be loaded. Refresh to try again.</div>:<ReminderStickyBoard initial={reminders.data || []} athleteId={uid} editable={!preview.active}/>}</div></div>
+        {(hasOverdueTask||hasOverdueReminder||urgentDeadline||eventFollowups.length>0)&&<section aria-label="Recruiting actions needing attention" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm"><div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          {urgentDeadline&&<Link href={ph("/offers")} className="font-semibold text-amber-900 hover:underline">Review recorded decision deadlines →</Link>}
+          {hasOverdueTask&&<Link href={ph("/game-plan#next-moves")} className="font-semibold text-amber-900 hover:underline">Overdue Next Steps →</Link>}
+          {hasOverdueReminder&&<a href="#my-reminders" className="font-semibold text-amber-900 hover:underline">Overdue reminders →</a>}
+          {eventFollowups.length>0&&<Link href={ph("/events?tab=mine")} className="font-semibold text-amber-900 hover:underline">{eventFollowups.length} past {eventFollowups.length===1?"event needs":"events need"} a debrief →</Link>}
+        </div></section>}
+        </div>
+        <div id="my-reminders" className="min-w-0 px-2 scroll-mt-24 xl:px-0 xl:sticky xl:top-5 xl:scroll-mt-6 xl:col-start-2 xl:row-start-1 xl:row-span-2">{reminders.error?<div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Reminders could not be loaded. Refresh to try again.</div>:<ReminderStickyBoard initial={reminders.data || []} athleteId={uid} editable={!preview.active}/>}</div>
+        <div className="min-w-0 xl:col-start-1 xl:row-start-2">
+          <AthleteHomeWorkspace athleteId={uid||''} preview={preview.active} unavailable={!preview.active&&!ownPlan} moves={smartMoves.map(m=>({...m,href:ph(m.href)}))} gamePlanHref={ph("/game-plan#next-moves")}
+            schools={<HomeWhereWeStand athleteId={uid} preview={preview.active} summaries={schoolSummaries}/>}
+            nextSteps={<section className="card p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-2"><div><h2 className="font-black text-lg">Your Next Steps</h2><p className="muted text-xs mt-1">Your saved tasks and reminders.</p></div><Link href={ph("/game-plan#next-moves")} className="text-xs font-bold text-red-700 hover:underline">View Game Plan <ArrowRight size={12} className="inline"/></Link></div>
+          {(openTaskCount.error||reminders.error||openReminderCount.error)&&<p role="alert" className="mt-3 text-sm text-amber-800">Some saved Next Steps are unavailable. Refresh to try again.</p>}
+          {!openTaskCount.error&&savedTasks.length>0&&<div className="mt-4"><h3 className="text-xs font-bold text-slate-600">Saved Next Steps</h3><div className="mt-2 divide-y">{savedTasks.map(task=><Link key={task.id} href={ph("/game-plan#next-moves")} className="flex items-start gap-2 py-2.5 text-sm hover:text-red-700"><CheckCircle2 size={16} className="mt-0.5 shrink-0 text-slate-500"/><div className="min-w-0"><div className="font-semibold break-words">{task.title}</div>{task.due_date&&<p className={"text-xs mt-1 "+(String(task.due_date).slice(0,10)<eventToday?"text-red-700":"text-slate-500")}>{String(task.due_date).slice(0,10)<eventToday?"Overdue":"Due"} {fmt(task.due_date)}</p>}</div></Link>)}</div>{(openTaskCount.count??0)>savedTasks.length&&<Link href={ph("/game-plan#next-moves")} className="text-xs font-bold text-red-700">View remaining Next Steps →</Link>}</div>}
+          {!reminders.error&&openReminders.length>0&&<div className="mt-4"><h3 className="text-xs font-bold text-slate-600">My Reminders</h3><div className="mt-2 divide-y">{openReminders.slice(0,3).map(r=><a key={r.id} href="#my-reminders" className="flex items-start gap-2 py-2.5 text-sm hover:text-red-700"><Clock3 size={16} className="mt-0.5 shrink-0 text-slate-500"/><div className="min-w-0"><div className="font-semibold break-words">{r.title}</div><p className="muted text-xs mt-1">{[r.status==="snoozed"?"Snoozed":r.due_date?fmt(r.due_date):"",one(r.colleges)?.name].filter(Boolean).join(" · ")}</p></div></a>)}</div>{(openReminderCount.count??0)>3&&<a href="#my-reminders" className="text-xs font-bold text-red-700">View reminders →</a>}</div>}
+          {!openTaskCount.error&&!reminders.error&&!openReminderCount.error&&!savedTasks.length&&!openReminders.length&&<p className="mt-4 rounded-lg bg-slate-50 p-3 text-sm muted">No saved Next Steps or reminders.</p>}
+        </section>}
+            events={<section className="card p-4 sm:p-5"><div className="flex flex-wrap items-center justify-between gap-2"><div><div className="rr-eyebrow">RECRUITING EVENTS</div><h2 className="font-black text-lg">Your Recruiting Events</h2></div><Link href={ph("/events")} className="text-xs font-bold text-red-700 hover:underline">View Events <ArrowRight size={12} className="inline"/></Link></div><div className="mt-3 divide-y">{upcomingEventCards.length===0&&<div className="flex items-start gap-3 py-2 text-sm"><CalendarDays size={18} className="mt-0.5 shrink-0 text-slate-500"/><div><b>{athleteEvents.error?"Upcoming events unavailable":"No upcoming events planned"}</b><p className="muted text-xs mt-1">{athleteEvents.error?"Refresh to try again.":"Explore camps, showcases and campus visits."}</p></div></div>}{upcomingEventCards.map((e:any)=><Link key={e.id} href={ph("/events/"+e.id+"/prep")} className="flex items-center justify-between gap-3 py-3 hover:text-red-700"><div><b className="text-sm">{e.name}</b><p className="muted text-xs">{new Date(e.date+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})} · {e.location||e.type}</p></div><span className="shrink-0 text-xs font-bold text-orange-700">Event Prep →</span></Link>)}</div>{eventFollowups.length>0&&<Link href={ph("/events?tab=mine")} className="mt-2 block rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm font-bold text-orange-800">{eventFollowups.length} past {eventFollowups.length===1?"event needs":"events need"} a debrief →</Link>}</section>}
+          />
+        </div></div>
      </div>
     </AppShell>
-  );
-}
-function SnapshotMetric({
-  label,
-  value,
-  href,
-  detail,
-}: {
-  label: string;
-  value: any;
-  href: string;
-  detail?:string;
-}) {
-  return (
-    <Link
-      href={href}
-      className="px-4 py-4 min-w-0 hover:bg-white transition-colors"
-    >
-      <div className="rr-metric-value !text-2xl">{value}</div>
-      <div className="rr-metric-label break-words mt-1">{label}</div>{detail&&<div className="mt-1 text-xs text-slate-500">{detail}</div>}
-    </Link>
   );
 }
 function Empty({ text }: { text: string }) {
