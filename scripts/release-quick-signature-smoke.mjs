@@ -37,7 +37,7 @@ assert(escaped.bodyHtml.includes('A&amp;B &lt;C&gt;'),'Custom signature must be 
 assert(!escaped.bodyHtml.includes('A&B <C>'));
 const quick=read('components/RecruitingQuickComposer.tsx');
 const home=read('app/dashboard/page.tsx'),compose=read('app/compose-email/page.tsx');
-assert(home.includes('<HomeWhereWeStand')&&home.includes('ph("/compose-email")')&&compose.includes('<RecruitingQuickComposer'), 'Home must show ranked recruiting snapshot while Compose retains signature-aware composer');
+assert(home.includes('<HomeWhereWeStand')&&home.includes('ph("/compose-email")')&&compose.includes('<AthleteEmailWorkspace/>')&&read('components/AthleteEmailWorkspace.tsx').includes('<RecruitingQuickComposer workspaceHeader'), 'Home must show ranked recruiting snapshot while Compose retains signature-aware composer');
 const presentation=read('components/EmailComposerPresentation.tsx');
 assert(quick.includes('<SignatureSummary')&&presentation.includes('aria-label="Email signature preview"'), 'Signature must be expandable before sending');
 assert(presentation.includes('Automatically included when sent'));
