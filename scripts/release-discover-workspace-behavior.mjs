@@ -35,3 +35,20 @@ assert.equal(result.percent,100);assert.equal(fitPresentation(result).label,'Lim
 assert.ok(fitRank({...result,coverage:1})>fitRank(result));
 const required=evaluateCollegeFit({id:'b',division:'D2'},{divisions:['NCAA DII'],max_drive_minutes:60,distance_importance:'Must-have'},{minutes:90},{known:new Set(),matches:{},pending:false});assert.ok(fitRank(required)<0);
 console.log('Directory ordering, data coverage, and must-have distance behavior passed.');
+
+// Enrichment is evaluated by the same engine in every role.
+const enriched={id:'a',division:'D2',enrichment:{undergraduate_enrollment:2500,campus_setting:'Town',total_cost_in_state:30000,total_cost_out_of_state:32000,source_year:2023}};
+const prefs={school_sizes:['Medium'],settings:['College town'],max_annual_cost:35000,cost_importance:'Must-have',top_priorities:['Cost']};
+const emptyPrograms={known:new Set(),matches:{},pending:false};
+const full=evaluateCollegeFit(enriched,prefs,undefined,emptyPrograms);
+assert.equal(full.percent,100);assert.equal(full.evaluated,3);assert.equal(full.requested,3);
+assert.match(full.factors.find(f=>f.key==='cost').detail,/2023–24, before aid/);
+assert.equal(fm.exports.schoolSize(2499),'Small');assert.equal(fm.exports.schoolSize(2500),'Medium');assert.equal(fm.exports.schoolSize(9999),'Medium');assert.equal(fm.exports.schoolSize(10000),'Large');assert.equal(fm.exports.schoolSize(null),null);
+const mixed=evaluateCollegeFit({...enriched,enrichment:{...enriched.enrichment,total_cost_out_of_state:50000}},prefs,undefined,emptyPrograms);
+assert.ok(mixed.unavailable.includes('Cost / affordability'));assert.equal(mixed.evaluated,2);
+const over=evaluateCollegeFit({...enriched,enrichment:{...enriched.enrichment,total_cost_in_state:40000,total_cost_out_of_state:50000}},prefs,undefined,emptyPrograms);
+assert.equal(over.factors.find(f=>f.key==='cost').matched,false);assert.ok(fitRank(over)>=0,'Sticker price is not a must-have exclusion before aid');
+const missing=evaluateCollegeFit({id:'a',enrichment:{undergraduate_enrollment:null,campus_setting:null,total_cost_in_state:20000,total_cost_out_of_state:20000}},prefs,undefined,emptyPrograms);
+assert.equal(missing.evaluated,0);assert.equal(missing.requested,3);
+for(const p of ['app/discover/page.tsx','app/parent/discover/page.tsx','app/advisors/discover/page.tsx','components/SchoolFitCompatibility.tsx']){const content=readFileSync(new URL('../'+p,import.meta.url),'utf8');assert.match(content,/undergraduate_enrollment,campus_setting,locale_code,total_cost_in_state,total_cost_out_of_state,source_year/);}
+console.log('School Fit enrichment, size boundaries, missing evidence and historical cost behavior passed.');

@@ -10,7 +10,7 @@ export default function SchoolFitCompatibility({athleteId,school,staffView}:{ath
  const c=useMemo(()=>createClient(),[]),[fit,setFit]=useState<any>(null),[drive,setDrive]=useState<{minutes:number}|undefined>(),[enrichment,setEnrichment]=useState<any>(null),[loaded,setLoaded]=useState(false),[details,setDetails]=useState(false);
  const programs=useCollegeFitPrograms(fit);
  useEffect(()=>{let active=true;setLoaded(false);setFit(null);setDrive(undefined);setEnrichment(null);setDetails(false);
- (async()=>{const [prefs,schoolData]=await Promise.all([c.from('college_fit_profiles').select('*').eq('user_id',athleteId).maybeSingle(),c.from('college_enrichment').select('climate_profile').eq('college_id',school?.id).maybeSingle()]);
+ (async()=>{const [prefs,schoolData]=await Promise.all([c.from('college_fit_profiles').select('*').eq('user_id',athleteId).maybeSingle(),c.from('college_enrichment').select('climate_profile,undergraduate_enrollment,campus_setting,locale_code,total_cost_in_state,total_cost_out_of_state,source_year').eq('college_id',school?.id).maybeSingle()]);
  if(!active)return;setFit(prefs.error?null:prefs.data);setEnrichment(schoolData.error?null:schoolData.data);
  const location=[school?.city,school?.state].filter(Boolean).join(', ');
  if(location&&prefs.data?.max_drive_minutes){try{const r=await fetch('/api/maps/driving-times',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({locations:[location],athleteId,...(staffView?{staffView}:{})})});const j=r.ok?await r.json():{};if(active)setDrive(j.times?.[location])}catch{}}

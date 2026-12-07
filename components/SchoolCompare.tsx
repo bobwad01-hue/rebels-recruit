@@ -7,7 +7,7 @@ import SchoolFitDetailsModal from '@/components/SchoolFitDetailsModal';
 import {CollegeLogo} from '@/components/RebelsRecruitUI';
 import {normalizeJourneyStage} from '@/lib/recruiting-journey';
 import {createClient} from '@/lib/supabase-browser';
-import {factorFor,fitPresentation,displayDivision,FitResult} from '@/lib/college-fit';
+import {factorFor,fitPresentation,displayDivision,FitResult,FitFactorKey,schoolSize,publishedCostYear} from '@/lib/college-fit';
 
 type School={id:string;name:string;city?:string|null;state?:string|null;division?:string|null;conference?:string|null;school_type?:string|null;logo_url?:string|null;website?:string|null;search_aliases?:string[]|null};
 type Drive={minutes:number;distanceMiles?:number};
@@ -119,7 +119,7 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
   },[byId,selected,onSelectedChange]);
   function drive(s:School){return times[[s.city,s.state].filter(Boolean).join(', ')];}
   function driveLabel(s:School){const d=drive(s);if(!d)return unavailable;const minutes=Math.round(d.minutes);return minutes<60?'≈ '+minutes+' min':'≈ '+Math.floor(minutes/60)+' hr '+String(minutes%60).padStart(2,'0')+' min';}
-  function factor(s:School,key:'division'|'school_type'|'distance'|'climate'|'academics'){return factorFor(fitById[s.id],key)?.detail||unavailable;}
+  function factor(s:School,key:FitFactorKey){return factorFor(fitById[s.id],key)?.detail||unavailable;}
   function fitSummary(s:School){
     const r=fitById[s.id];
     if(!r)return unavailable;
@@ -151,6 +151,9 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
       {label:'Climate preference',value:s=>factor(s,'climate')},
       {label:'Competitive level',value:s=>factor(s,'division')},
       {label:'School type preference',value:s=>factor(s,'school_type')},
+      {label:'School size preference',value:s=>factor(s,'school_size')},
+      {label:'Campus setting preference',value:s=>factor(s,'campus_setting')},
+      {label:'Published cost preference',value:s=>factor(s,'cost')},
       {label:'Estimated drive from home',value:driveAndPreference},
     ]},
     {id:'academics',title:'Academics',rows:[
@@ -159,7 +162,8 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
       {label:'Examples of reported programs',value:s=>majors[s.id]?.length?majors[s.id].slice(0,4).join(' · '):unavailable},
     ]},
     {id:'campus',title:'Campus Life',rows:[
-      {label:'Undergraduate enrollment',value:s=>number(enrichment[s.id]?.undergraduate_enrollment??enrichment[s.id]?.enrollment_total)},
+      {label:'Undergraduate enrollment',value:s=>number(enrichment[s.id]?.undergraduate_enrollment)},
+      {label:'School size',value:s=>schoolSize(enrichment[s.id]?.undergraduate_enrollment)||unavailable},
       {label:'Campus setting',value:s=>readable(enrichment[s.id]?.campus_setting)},
       {label:'Religious affiliation',value:s=>readable(enrichment[s.id]?.religious_affiliation)},
       {label:'Climate',value:s=>readable(enrichment[s.id]?.climate_profile)},
@@ -168,6 +172,7 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
       {label:'In-state total cost',value:s=>dollars(enrichment[s.id]?.total_cost_in_state)},
       {label:'Out-of-state total cost',value:s=>dollars(enrichment[s.id]?.total_cost_out_of_state)},
       {label:'Room & board',value:s=>dollars(enrichment[s.id]?.room_board)},
+      {label:'Cost academic year',value:s=>publishedCostYear(enrichment[s.id]?.source_year)||unavailable},
     ]},
     {id:'softball',title:'Softball',rows:[{label:'Division',value:s=>displayDivision(s.division)},{label:'Conference',value:s=>readable(s.conference)}]},
     {id:'location',title:'Location',rows:[{label:'Estimated drive from home',value:driveLabel},{label:'Climate',value:s=>readable(enrichment[s.id]?.climate_profile)}]},
