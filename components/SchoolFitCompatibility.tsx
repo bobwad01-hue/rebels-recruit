@@ -1,18 +1,24 @@
 'use client';
 import {useEffect,useMemo,useState} from 'react';
-import Link from 'next/link';
-import {Check,X} from 'lucide-react';
+import {Check,X,Info} from 'lucide-react';
 import {createClient} from '@/lib/supabase-browser';
+import {evaluateCollegeFit,fitPresentation} from '@/lib/college-fit';
+import {useCollegeFitPrograms} from '@/lib/use-college-fit-programs';
+import SchoolFitDetailsModal from '@/components/SchoolFitDetailsModal';
 
-const norm=(v:any)=>String(v||'').toLowerCase();
-function division(v:any){const d=norm(v).replace(/[^a-z0-9]/g,'');if(d.includes('d1')||d.includes('division1'))return'D1';if(d.includes('d2')||d.includes('division2'))return'D2';if(d.includes('d3')||d.includes('division3'))return'D3';if(d.includes('naia'))return'NAIA';if(d==='jc'||d.includes('juco')||d.includes('njcaa')||d.includes('junior'))return'JUCO';return String(v||'Other')}
-function divFit(v:any,a:string[]=[]){if(!a.length||a.includes('No preference'))return false;const d=division(v);return a.some(x=>(x==='NCAA DI'&&d==='D1')||(x==='NCAA DII'&&d==='D2')||(x==='NCAA DIII'&&d==='D3')||x===d)}
-
-export default function SchoolFitCompatibility({athleteId,school}:{athleteId:string;school:any}){
- const c=createClient();const[fit,setFit]=useState<any>(null),[drive,setDrive]=useState<any>(null),[loaded,setLoaded]=useState(false);
- useEffect(()=>{let stop=false;(async()=>{const{data}=await c.from('college_fit_profiles').select('divisions,school_types,max_drive_minutes').eq('user_id',athleteId).maybeSingle();if(stop)return;setFit(data||null);const location=[school?.city,school?.state].filter(Boolean).join(', ');if(location&&data?.max_drive_minutes){try{const r=await fetch('/api/maps/driving-times',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({locations:[location]})});const j=r.ok?await r.json():{};if(!stop)setDrive(j.times?.[location]||null)}catch{}}if(!stop)setLoaded(true)})();return()=>{stop=true}},[athleteId,school?.city,school?.state]);
- const result=useMemo(()=>{if(!fit)return null;const checks:{label:string;match:boolean}[]=[];const levels=(fit.divisions||[]).filter((x:string)=>x!=='No preference');if(levels.length)checks.push({label:`${division(school?.division)} competitive level`,match:divFit(school?.division,fit.divisions||[])});const types=(fit.school_types||[]).filter((x:string)=>x!=='No preference');if(types.length&&school?.school_type)checks.push({label:`${school.school_type} school type`,match:types.some((x:string)=>norm(school.school_type).includes(norm(x)))});if(fit.max_drive_minutes&&drive)checks.push({label:`Within your selected distance from home`,match:drive.minutes<=fit.max_drive_minutes});if(!checks.length)return null;return{percent:Math.round(checks.filter(x=>x.match).length/checks.length*100),checks}},[fit,drive,school]);
- if(!loaded)return <div className="mt-4 text-sm muted">Calculating match…</div>;
- if(!result)return <><div className="mt-4 text-2xl font-black">Not enough data yet</div><p className="muted text-sm mt-1">Add Fit Profile preferences to calculate how well this school matches what matters to you.</p><Link href="/fit-profile" className="text-sm font-black text-red-700 inline-block mt-4">Edit Fit Profile →</Link></>;
- return <><div className="mt-4 text-3xl font-black">{result.percent}% Match</div><p className="muted text-sm mt-1">Based on the Fit Profile preferences RLTNL can compare with this school.</p><div className="mt-4 space-y-2">{result.checks.map(x=><div key={x.label} className="text-xs font-bold flex items-center gap-2">{x.match?<Check size={14} className="text-emerald-700"/>:<X size={14} className="text-slate-400"/>}{x.label}</div>)}</div><Link href="/fit-profile" className="text-xs font-black text-red-700 inline-block mt-4">Edit Fit Profile →</Link></>
+export default function SchoolFitCompatibility({athleteId,school,staffView}:{athleteId:string;school:any;staffView?:'advisor'|'admin'}){
+ const c=useMemo(()=>createClient(),[]),[fit,setFit]=useState<any>(null),[drive,setDrive]=useState<{minutes:number}|undefined>(),[enrichment,setEnrichment]=useState<any>(null),[loaded,setLoaded]=useState(false),[details,setDetails]=useState(false);
+ const programs=useCollegeFitPrograms(fit);
+ useEffect(()=>{let active=true;setLoaded(false);setFit(null);setDrive(undefined);setEnrichment(null);setDetails(false);
+ (async()=>{const [prefs,schoolData]=await Promise.all([c.from('college_fit_profiles').select('*').eq('user_id',athleteId).maybeSingle(),c.from('college_enrichment').select('climate_profile').eq('college_id',school?.id).maybeSingle()]);
+ if(!active)return;setFit(prefs.error?null:prefs.data);setEnrichment(schoolData.error?null:schoolData.data);
+ const location=[school?.city,school?.state].filter(Boolean).join(', ');
+ if(location&&prefs.data?.max_drive_minutes){try{const r=await fetch('/api/maps/driving-times',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({locations:[location],athleteId,...(staffView?{staffView}:{})})});const j=r.ok?await r.json():{};if(active)setDrive(j.times?.[location])}catch{}}
+ if(active)setLoaded(true);
+ })().catch(()=>{if(active)setLoaded(true)});return()=>{active=false}},[c,athleteId,school?.id,school?.city,school?.state,staffView]);
+ const result=useMemo(()=>school?evaluateCollegeFit({...school,enrichment},fit,drive,programs):null,[school,enrichment,fit,drive,programs.known,programs.matches,programs.pending]);
+ if(!loaded)return <div className="mt-4 text-sm muted">Checking fit…</div>;
+ if(!result)return <div className="mt-4 text-sm text-slate-600">School Fit not available.</div>;
+ const display=fitPresentation(result);
+ return <><div className={'mt-4 text-xl font-black '+display.tone}>{display.label}</div><p className="muted text-xs mt-1">{result.evaluated} of {result.requested} preferences evaluated</p><div className="mt-4 space-y-2">{result.factors.map(f=><div key={f.key} className="text-xs flex items-start gap-2">{f.matched?<Check size={14} className="text-emerald-700 shrink-0"/>:<X size={14} className="text-slate-500 shrink-0"/>}<span>{f.detail}</span></div>)}</div><button type="button" aria-haspopup="dialog" className="mt-3 text-xs font-semibold text-slate-700 inline-flex items-center gap-1 hover:underline" onClick={()=>setDetails(true)}><Info size={14}/>View match details</button>{details&&<SchoolFitDetailsModal schoolName={school.name} fitInfo={result} onClose={()=>setDetails(false)}/>}</>;
 }

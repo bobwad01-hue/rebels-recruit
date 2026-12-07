@@ -4,15 +4,18 @@ import {useEffect,useMemo,useRef,useState,type Dispatch,type SetStateAction} fro
 import Link from 'next/link';
 import {Info,Plus,Search,X} from 'lucide-react';
 import SchoolFitDetailsModal from '@/components/SchoolFitDetailsModal';
+import {CollegeLogo} from '@/components/RebelsRecruitUI';
+import {normalizeJourneyStage} from '@/lib/recruiting-journey';
 import {createClient} from '@/lib/supabase-browser';
 import {factorFor,fitPresentation,displayDivision,FitResult} from '@/lib/college-fit';
 
-type School={id:string;name:string;city?:string|null;state?:string|null;division?:string|null;conference?:string|null;school_type?:string|null;logo_url?:string|null;search_aliases?:string[]|null};
+type School={id:string;name:string;city?:string|null;state?:string|null;division?:string|null;conference?:string|null;school_type?:string|null;logo_url?:string|null;website?:string|null;search_aliases?:string[]|null};
 type Drive={minutes:number;distanceMiles?:number};
 type Suggestion={title:string;ids:string[]};
 type Props={
   schools:School[];
   connectionIds?:ReadonlySet<string>;
+  connectionStages?:Record<string,string>;
   fit?:any;
   fitById?:Record<string,FitResult|null>;
   times?:Record<string,Drive>;
@@ -46,7 +49,7 @@ function readable(v:any){
   if(Array.isArray(v))return v.filter(Boolean).join(', ')||unavailable;
   return v===null||v===undefined||v===''?unavailable:String(v);
 }
-export default function SchoolCompare({schools,fit,fitById={},times={},suggestions=[],schoolHref,selectedIds,onSelectedChange,connectionIds}:Props){
+export default function SchoolCompare({schools,fit,fitById={},times={},suggestions=[],schoolHref,selectedIds,onSelectedChange,connectionIds,connectionStages={}}:Props){
   const c=useMemo(()=>createClient(),[]);
   const [localSelected,setLocalSelected]=useState<string[]>([]);
   const selected=selectedIds??localSelected;
@@ -168,7 +171,7 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
     ]},
     {id:'softball',title:'Softball',rows:[{label:'Division',value:s=>displayDivision(s.division)},{label:'Conference',value:s=>readable(s.conference)}]},
     {id:'location',title:'Location',rows:[{label:'Estimated drive from home',value:driveLabel},{label:'Climate',value:s=>readable(enrichment[s.id]?.climate_profile)}]},
-    ...(connectionIds?[{id:'recruiting',title:'Recruiting',rows:[{label:'Connections',value:(s:School)=>connectionIds.has(s.id)?'In Connections':'Not added'}]}]:[]),
+    ...(connectionIds?[{id:'recruiting',title:'Recruiting',rows:[{label:'Connections',value:(s:School)=>connectionIds.has(s.id)?'In Connections':'Not added'},{label:'Recorded recruiting stage',value:(s:School)=>connectionIds.has(s.id)&&connectionStages[s.id]?normalizeJourneyStage(connectionStages[s.id]):unavailable}]}]:[]),
     {id:'reviews',title:'RLTNL Reviews',rows:[
       {label:'Athlete recruiting experiences',value:review},
     ]},
@@ -197,7 +200,7 @@ export default function SchoolCompare({schools,fit,fitById={},times={},suggestio
         const s=chosen[i];
         return <div key={i} className="min-w-0 rounded-xl border bg-white p-2.5 sm:p-4 min-h-[112px] sm:min-h-[126px] shadow-sm">
           {s?<div className="flex h-full flex-col justify-between gap-2">
-            <div className="flex items-start justify-between gap-1"><span className="font-black text-xs sm:text-base leading-snug break-words">{s.name}</span><button type="button" aria-label={'Remove '+s.name} onClick={()=>setSelected(v=>v.filter(id=>id!==s.id))} className="shrink-0 rounded-md p-1 text-slate-500 hover:bg-slate-100"><X size={15}/></button></div>
+            <div className="flex items-start justify-between gap-1"><div className="flex items-center gap-2 min-w-0"><CollegeLogo name={s.name} logoUrl={s.logo_url} website={s.website} size="lg"/><Link href={href(s.id)} className="font-black text-xs sm:text-base leading-snug break-words hover:underline">{s.name}</Link></div><button type="button" aria-label={'Remove '+s.name} onClick={()=>setSelected(v=>v.filter(id=>id!==s.id))} className="shrink-0 rounded-md p-1 text-slate-500 hover:bg-slate-100"><X size={15}/></button></div>
             <button type="button" onClick={()=>{setPickerSlot(i);setQuery('')}} className="text-left text-xs font-bold text-red-700 hover:underline">Replace</button>
           </div>:<button type="button" onClick={()=>{setPickerSlot(i);setQuery('')}} className="flex h-full w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-1 text-xs font-bold text-slate-600 hover:border-red-400 hover:text-red-700"><Plus size={18}/><span>Add school</span></button>}
         </div>;

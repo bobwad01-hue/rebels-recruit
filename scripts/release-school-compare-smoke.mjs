@@ -100,3 +100,9 @@ assert.match(athlete,/saveAthleteSchoolTarget\(c/);
 console.log('Athlete Find Schools evidence coverage, shared table actions, sticky tabs, sorting and comparison refinements passed.');
 
 assert.match(athlete,/\.eq\('athlete_user_id',userId\)\.eq\('college_id',s.id\)\.eq\('decision','not_for_me'\)\.select\('college_id'\)/);
+
+assert.match(read('components/SchoolFitCompatibility.tsx'),/evaluateCollegeFit\(/);
+assert.match(read('components/SchoolFitCompatibility.tsx'),/locations:\[location\],athleteId/);
+for(const page of [parent,advisor])assert.match(page,/fitPresentation\(fitById\[s.id\]\)/);
+assert.match(compare,/Recorded recruiting stage/);
+assert.match(athlete,/connectionStages=\{connectionStages\}/);
