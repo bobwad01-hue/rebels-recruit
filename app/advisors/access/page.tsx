@@ -274,7 +274,7 @@ export default function AdvisorAccessPage() {
               <div className="overflow-x-auto border-t border-slate-200">
                 <table className={`w-full table-fixed min-w-[520px] text-left text-sm ${independent?"":"md:min-w-[720px]"}`}>
                   <thead className="bg-slate-50 text-xs font-semibold text-slate-600">
-                    <tr><th scope="col" className={`w-[42%] px-4 sm:px-5 py-3 ${independent?"":"md:w-[33%]"}`}>Player</th>{!independent&&<th scope="col" className="hidden md:table-cell md:w-[21%] px-3 py-3">Team</th>}<th scope="col" className={`w-[28%] px-3 py-3 ${independent?"":"md:w-[24%]"}`}>Access Status</th><th scope="col" className={`w-[30%] px-4 sm:px-5 py-3 text-right ${independent?"":"md:w-[22%]"}`}>Action</th></tr>
+                    <tr><th scope="col" className={`w-[42%] px-4 sm:px-5 py-3 ${independent?"":"md:w-[32%]"}`}>Player</th>{!independent&&<th scope="col" className="hidden md:table-cell md:w-[22%] px-3 py-3">Team</th>}<th scope="col" className={`w-[28%] px-3 py-3 ${independent?"":"md:w-[19%]"}`}>Access Status</th><th scope="col" className={`w-[30%] pl-3 pr-4 sm:pr-5 py-3 text-left ${independent?"":"md:w-[27%]"}`}>Action</th></tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {filtered.map(p=>{
@@ -283,7 +283,7 @@ export default function AdvisorAccessPage() {
                         <td className="px-4 sm:px-5 py-4 align-middle"><div className="flex items-center gap-3 min-w-0"><AthleteAvatar name={name} src={p.avatar_url||null}/><div className="min-w-0">{status==="active"?<Link href={`/players/${p.id}`} className="font-bold break-words hover:text-red-700">{name}</Link>:<span className="font-bold break-words">{name}</span>}{!independent&&team&&<div className="md:hidden mt-1 text-xs text-slate-500 break-words">{team}</div>}</div></div></td>
                         {!independent&&<td className="hidden md:table-cell px-3 py-4 align-middle break-words text-slate-600">{team||"—"}</td>}
                         <td className="px-3 py-4 align-middle"><Status status={status}/></td>
-                        <td className="px-4 sm:px-5 py-4 align-middle text-right whitespace-nowrap">
+                        <td className="pl-3 pr-4 sm:pr-5 py-4 align-middle text-left whitespace-nowrap">
                           {status==="active"?<Link href={`/players/${p.id}`} className="inline-flex items-center gap-1.5 text-sm font-semibold text-red-700 hover:underline">Player 360° <ArrowRight size={14}/></Link>:previewReadOnly?null:status==="pending"?<button type="button" disabled={Boolean(busy)} onClick={()=>cancelRequest(String(p.id))} className="text-sm font-semibold text-slate-600 hover:underline disabled:opacity-50">{busy===p.id?"Working...":"Cancel Request"}</button>:!independent?<button type="button" disabled={Boolean(busy)} onClick={()=>requestAccess(String(p.id))} className="inline-flex items-center gap-1.5 text-sm font-semibold text-red-700 hover:underline disabled:opacity-50">{busy===p.id?"Sending...":status==="declined"||status==="revoked"?"Request Again":"Request Access"}<ArrowRight size={14}/></button>:null}
                         </td>
                       </tr>

@@ -34,4 +34,6 @@ assert(access.includes('status==="revoked"?{label:"Inactive"')&&!access.includes
 assert(access.includes('<TeamAdminPlayerAccess/>')&&access.includes('<OwnerAdminPlayerAccess/>'));
 console.log('Advisor Player Access roster, filters and request modal source checks passed.');
 
-assert(access.includes('w-full table-fixed min-w-[520px]')&&['md:w-[33%]','md:w-[21%]','md:w-[24%]','md:w-[22%]'].every(width=>access.includes(width)),'Player Access column widths must remain fixed across populated and empty status tabs');
+assert(access.includes('w-full table-fixed min-w-[520px]')&&['md:w-[32%]','md:w-[22%]','md:w-[19%]','md:w-[27%]'].every(width=>access.includes(width)),'Player Access column widths must remain fixed across populated and empty status tabs');
+
+assert(access.includes('w-[30%] pl-3 pr-4 sm:pr-5 py-3 text-left')&&access.includes('pl-3 pr-4 sm:pr-5 py-4 align-middle text-left whitespace-nowrap'),'Player Access action heading and links must share left alignment');
