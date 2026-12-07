@@ -9,7 +9,7 @@ assert.equal(visibleMessageConversations(rows,info,'inbox','hello')[0].id,'a');a
 assert(conversationSearch(['RLTNL Support'],'support'));assert.notEqual(messageDraftKey('a','private','1'),messageDraftKey('b','private','1'));assert.notEqual(messageDraftKey('a','private','1'),messageDraftKey('a','support','1'));
 const page=read('app/messages/page.tsx'),support=read('components/usePlatformInbox.ts'),css=read('app/polish.css');
 assert(page.includes("rpc('start_parent_conversation'")&&page.includes("rpc('start_advisor_conversation'"));assert(page.includes("resolveStaffOrganizationContext")&&page.includes("resolveAthleteDataUserId"));
-assert(page.includes("!loading&&!parentPreview&&!!me")&&page.includes("if(!me||parentPreview||!online||archiveLock.current"));assert(page.includes('<StaffTaskCenter/>'));
+assert(page.includes("!loading&&!parentPreview&&!!me")&&page.includes("if(!me||parentPreview||!online||archiveLock.current"));assert(page.includes('<StaffTaskCenter assignOpen={assignOpen} onAssignOpen={setAssignOpen}/>'));
 assert(page.includes('aria-labelledby="new-message-title"')&&page.includes('rr-unified-inbox')&&page.includes('rr-inbox-back'));assert(css.includes('.rr-unified-inbox .rr-mobile-hidden{display:none}'));
 assert(support.includes("if(!enabled||!current?.unread)return")&&support.includes("if(!enabled||!current||!draft.trim()"));assert(page.includes('requestId.current')&&page.includes('sendLock.current'));assert(page.includes("messageDraftKey(me.id,'private',id)"));assert(!page.includes('<PlatformMessages/>'));
 console.log('Unified messaging workspace behavior and permission-preservation checks passed.');
@@ -29,3 +29,11 @@ assert(support.includes("method:'DELETE'")&&support.includes("old.filter(t=>t.id
 console.log('Support conversation deletion, inbox scoping and reply reopening checks passed.');
 
 assert(page.includes('title="Messages"')&&!page.includes('Family Message Center')&&!page.includes('Conversations and support messages')&&!page.includes('Select a message from your inbox, or start a new conversation.'));assert(page.includes('Private conversations with your athlete.')&&page.includes('No conversations yet.')&&page.includes('Choose your athlete.'));assert(page.includes('This conversation will include all')&&page.includes('Preview mode is read-only.')&&page.includes('You’re offline. Your draft will stay on this device.'));console.log('Shared Messages copy and retained recipient, offline and preview warnings checks passed.');
+
+const tasks=read('components/StaffTaskCenter.tsx'),legacyTasks=read('app/advisors/tasks/page.tsx');
+assert(page.includes('WorkspaceTabs<Tab>')&&page.includes("label:'Next Steps'")&&page.includes('Filter recipients by team'));
+assert(legacyTasks.includes("params.set('tab','tasks')")&&legacyTasks.includes("redirect('/messages?'"));
+assert(tasks.includes('aria-labelledby="assign-next-step-title"')&&tasks.includes("from('advisor_tasks').insert(rows)")&&tasks.includes("from('advisor_player_groups')")&&tasks.includes("from('reminders')"));
+assert(tasks.includes("['open','overdue','completed','all']")&&tasks.includes('Search Next Steps')&&tasks.includes("requestedStatus&&!requestedTitle")&&tasks.includes("if(requestedTitle)setTitle(requestedTitle)"));
+assert(tasks.includes(".in('id',ids).in('athlete_user_id',[...allowed])")&&tasks.includes("om.preview")&&tasks.includes("filter(id=>players.some"));
+console.log('Consolidated Next Steps workspace and legacy links smoke checks passed.');
