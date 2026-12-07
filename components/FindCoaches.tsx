@@ -127,7 +127,7 @@ export default function FindCoaches({athleteId,initialSearch='',collegeId=''}:{a
    <label htmlFor="find-coach-search" className="text-sm font-black text-slate-900">Search the coach directory</label>
    <div className="relative mt-2">
     <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500"/>
-    <input id="find-coach-search" autoComplete="off" className="input w-full pl-11 pr-10"
+    <input id="find-coach-search" autoComplete="off" className="input w-full !pl-11 !pr-10"
      placeholder="Coach name or school (e.g., Emma Ryan or William Jewell)"
      value={query} onChange={e=>{setQuery(e.target.value);setSuccess('');}}/>
     {query&&<button type="button" aria-label="Clear coach search" onClick={()=>setQuery('')}

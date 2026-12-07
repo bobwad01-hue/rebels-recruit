@@ -30,7 +30,7 @@ async function saveOffer(form:FormData){
  if(existing)values.status=existing.status;
  const {error}=await supabase.from('athlete_school_offers').upsert(values,{onConflict:'athlete_user_id,college_id'});
  if(error)throw Error('Could not save offer');
- revalidatePath('/offers');redirect('/offers?saved=1');
+ revalidatePath('/offers');revalidatePath('/connections');revalidatePath('/colleges/[id]','page');redirect('/offers?saved=1');
 }
 async function updateStatus(form:FormData){
  'use server';
@@ -39,7 +39,7 @@ async function updateStatus(form:FormData){
  if(!['received','considering','accepted','declined','withdrawn'].includes(status))throw Error('Invalid status');
  const {error}=await supabase.from('athlete_school_offers').update({status,updated_at:new Date().toISOString()}).eq('id',id).eq('athlete_user_id',user.id);
  if(error)throw Error('Could not update status');
- revalidatePath('/offers');redirect('/offers');
+ revalidatePath('/offers');revalidatePath('/connections');revalidatePath('/colleges/[id]','page');redirect('/offers');
 }
 async function deleteOffer(form:FormData){
  'use server';
@@ -50,7 +50,7 @@ async function deleteOffer(form:FormData){
  if(form.get('confirm_delete')!=='yes')throw Error('Confirm deletion before continuing');
  const {data:removed,error}=await supabase.from('athlete_school_offers').delete().eq('id',id).eq('athlete_user_id',user.id).select('id').maybeSingle();
  if(error||!removed)throw Error('Could not delete this offer');
- revalidatePath('/offers');revalidatePath('/dashboard');
+ revalidatePath('/offers');revalidatePath('/connections');revalidatePath('/colleges/[id]','page');revalidatePath('/dashboard');
  redirect('/offers?deleted=1');
 }
 export default async function Offers({searchParams}:{searchParams:Promise<{school?:string;saved?:string;deleted?:string}>}){
@@ -64,6 +64,8 @@ export default async function Offers({searchParams}:{searchParams:Promise<{schoo
  ]);
  const offers=(offersResult.data||[]) as any[];
  const tracked=(schoolsResult.data||[]).map((x:any)=>Array.isArray(x.colleges)?x.colleges[0]:x.colleges).filter(Boolean);
+ // Keep existing offer records editable even when the school relationship has been archived.
+ for(const offer of offers){const school=Array.isArray(offer.colleges)?offer.colleges[0]:offer.colleges;if(school&&!tracked.some((x:any)=>x.id===school.id))tracked.push(school);}
  const schoolIds=new Set(tracked.map((x:any)=>x.id));
  const selected=schoolIds.has(sp.school)?sp.school:tracked[0]?.id;
  const existing=offers.find(x=>x.college_id===selected);
@@ -75,7 +77,7 @@ export default async function Offers({searchParams}:{searchParams:Promise<{schoo
  {offersResult.error&&<div className="rounded-xl border border-red-200 p-4 text-red-700">Offers could not be loaded. Try again later.</div>}
  {!offersResult.error&&!schoolsResult.error&&<OfferComparison offers={offers} schools={schoolsResult.data||[]} today={localCalendarDay(profileResult.data?.timezone||'America/Chicago')} renderStatus={o=><form action={updateStatus} className="flex gap-1"><input type="hidden" name="id" value={o.id}/><select name="status" defaultValue={o.status} aria-label="Offer status" className="rounded border p-1 text-xs">{['received','considering','accepted','declined','withdrawn'].map(s=><option key={s} value={s}>{s}</option>)}</select><button className="rounded border px-2 text-xs" type="submit">Save</button></form>} renderManage={o=><div className="flex flex-col items-start gap-2"><Link href={`/offers?school=${o.college_id}#offer-editor`} className="rounded border border-slate-300 px-3 py-1.5 text-xs font-bold hover:bg-slate-50">Edit all details</Link><details className="group"><summary className="cursor-pointer text-xs font-bold text-red-700 hover:underline">Delete offer</summary><form action={deleteOffer} className="mt-2 w-56 rounded-lg border border-red-200 bg-red-50 p-3"><input type="hidden" name="id" value={o.id}/><p className="text-xs font-bold text-red-900">Permanently delete this offer?</p><p className="mt-1 text-xs text-red-800">The school and recruiting history will remain.</p><label className="mt-2 flex items-start gap-2 text-xs"><input type="checkbox" name="confirm_delete" value="yes" required/>Yes, delete this offer</label><button type="submit" className="mt-3 rounded bg-red-700 px-3 py-2 text-xs font-bold text-white">Confirm delete</button></form></details></div>}/>}
  {schoolsResult.error&&<div role="alert" className="text-sm text-red-700">School relationships could not be loaded.</div>}
- <section id="offer-editor" className="card scroll-mt-6 p-5"><h2 className="text-lg font-black">{existing?'Edit offer':'Record an offer'}</h2><p className="mt-1 text-sm text-slate-600">Only tracked schools appear here. Add a school in Connections first. Enter annual amounts; use $0 for a confirmed zero amount.</p>
+ <section id="offer-editor" className="card scroll-mt-6 p-5"><h2 className="text-lg font-black">{existing?'Edit offer':'Record an offer'}</h2><p className="mt-1 text-sm text-slate-600">Choose a tracked school or an existing offer. Enter annual amounts; use $0 for a confirmed zero amount.</p>
  {tracked.length===0?<Link href="/colleges/new" className="mt-4 inline-block font-bold text-red-600">Find Schools</Link>:<>
  <div className="mt-4"><OfferSchoolPicker key={selected} selected={selected} schools={tracked.map((s:any)=>({id:s.id,name:s.name}))}/></div>
  <form key={selected} action={saveOffer} className="mt-5 space-y-4"><input type="hidden" name="college_id" value={selected}/><div className="grid gap-4 sm:grid-cols-2">{[['offer_date','Offer date'],['decision_deadline','Decision deadline']].map(([k,l])=><label key={k} className="block text-sm font-bold">{l}<input name={k} type="date" defaultValue={existing?.[k]||''} className="input mt-1 w-full"/></label>)}</div><div className="grid gap-4 sm:grid-cols-2">{fields.map((k,i)=><label key={k} className="block text-sm font-bold">{labels[i]} ($ / year)<input name={k} type="number" min="0" max="10000000" step=".01" defaultValue={numeric(existing?.[k])} placeholder="Unknown" className="input mt-1 w-full"/></label>)}</div><p className="text-xs text-slate-500">Scholarships and grants only; do not include student loans. Unknown amounts are left blank; estimates require complete amounts.</p><div className="grid gap-4 sm:grid-cols-2">{[['athletic_opportunity','Athletic opportunity'],['academic_notes','Academic and campus fit'],['renewal_terms','Scholarship renewal conditions'],['notes','Other notes or questions']].map(([k,l])=><label key={k} className="block text-sm font-bold">{l}<textarea name={k} rows={3} maxLength={1500} defaultValue={existing?.[k]||''} className="input mt-1 w-full"/></label>)}</div><div className="flex flex-wrap items-center gap-3"><button type="submit" className="btn btn-red">{existing?'Save changes':'Save offer'}</button>{existing&&<Link href="/offers#offer-editor" className="text-sm font-bold text-slate-600 hover:underline">Cancel editing</Link>}</div></form></>}

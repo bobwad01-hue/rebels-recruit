@@ -44,3 +44,13 @@ assert(connections.includes('{!readOnly&&<div className={mode')&&connections.inc
 assert(connections.includes('{!readOnly&&<details')&&connections.includes('{!readOnly&&schoolId&&<ConnectionsReviewAction'));
 assert(parentConnections.includes("parentCan(ctx,'view_connections')")&&staffConnections.includes("This athlete is not available in your current Advisor or Admin view."));
 console.log('Shared Connections board, read-only controls, scoped staff selection and aggregate card styling checks passed.');
+
+const page=read('app/connections/page.tsx'),school=read('app/colleges/[id]/page.tsx'),offers=read('app/offers/page.tsx'),review=read('components/ConnectionsReviewAction.tsx'),find=read('components/FindCoaches.tsx');
+assert(page.includes("from('athlete_school_offers').select('id',{count:'exact',head:true}).eq('athlete_user_id',athleteId)")&&page.includes('!preview.active&&!offerCount.error&&(offerCount.count??0)>0')&&page.includes('action={offerAction}')&&!page.includes('Open Compare Offers'));
+assert(!page.includes('YOUR RECRUITING RELATIONSHIPS')&&page.includes('Manage your school and coach relationships.'));
+assert(connections.includes('aria-label="Relationship history"')&&connections.includes('border-red-600 text-red-700')&&connections.includes('aria-pressed={mode===\'current\'}'));
+assert(connections.includes('NCAA DI')&&connections.includes('NCAA DII')&&connections.includes('NCAA DIII')&&connections.includes('aria-label="Follow-through filters"'));
+assert(ranking.includes('Manage Target Rankings</button>')&&review.includes('border-slate-300 bg-white text-slate-800')&&find.includes('!pl-11 !pr-10'));
+assert(school.includes('ownOfferAccess')&&school.includes("role==='athlete'&&!viewingOther&&!staffMode")&&school.includes("ownOffer?.data?'View Offer Details'")&&school.includes("'Record Offer'")&&school.includes('#offer-editor'));
+assert(offers.includes("revalidatePath('/connections')")&&offers.includes('for(const offer of offers)'));
+console.log('Athlete Connections contextual offer access, first offer entry and UI consistency checks passed.');
