@@ -277,3 +277,5 @@ assert(parentJourney.includes('rows={rows} readOnly={true}')&&parentJourney.incl
 assert(workspace.includes('!readOnly&&')&&workspace.includes('journeyEmailMessages(rows)')&&workspace.includes('Log Coach Reply')&&workspace.includes('New Email'));
 assert(!workspace.includes('.from(')&&!workspace.includes('fetch('));
 console.log('Cross-role recorded coach email views and actual-date regression checks passed.');
+
+assert(workspace.includes("inEmailWorkspace&&(mode==='sent'||mode==='received')")&&workspace.includes('find(m=>m.direction===mode)'),'Athlete filtered conversations expand the latest matching email direction');

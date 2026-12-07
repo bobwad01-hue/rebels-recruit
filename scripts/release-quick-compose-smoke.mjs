@@ -28,7 +28,7 @@ assert(quick.includes('<SaveTemplateDialog')&&coach.includes('<SaveTemplateDialo
 for(const source of [quick,coach]){assert(source.includes('<StartingPoint')&&source.includes('<DiscardButton')&&source.includes('<DraftStatus'),'Consistent composer polish');
 assert(source.includes('savedTemplatesOpen||personalTemplateId')&&source.includes('setPersonalTemplateId(savedPersonalId)'),'Saved template origin must survive restoring a draft');
 assert(source.includes('Start a blank email? This clears the subject, message and attachments.'),'Switching from My Templates must confirm replacing the draft');}
-assert(quick.includes("setPersonalTemplateId(item.id)")&&quick.includes("if(id==='custom'){setSubject('');setBody('');setAttachments([]);return}"),'Quick composer must clear saved-template content, including attachments');
+assert(quick.includes("setPersonalTemplateId(item.id)")&&quick.includes("if(id==='custom'){resetOwnSubject();setBody('');setAttachments([]);return}"),'Quick composer must clear saved-template content, including attachments');
 assert(coach.includes('setPersonalTemplateId(selected.id)')&&coach.includes('resetOwnEmail()')&&coach.includes('setStarter("custom");setOpeningIndex(0);setSubject("");setBody("");setBodyHtml("");setAttachments([]);'),'Coach composer must reset to a truly blank email');
 assert(coach.includes('saved.blankOwnDraft===true')&&coach.includes('if(!meaningful&&!blankOwnDraft)'),'Explicit blank coach draft must not regenerate a template on reopen');
 assert(editor.includes('aria-expanded={personalizationOpen}')&&!editor.includes('<select aria-label="Insert Personalization"'),'Personalization must use custom menu');
@@ -67,8 +67,11 @@ assert(signature.includes('Manage Signature') && !signature.includes('My Email S
 assert(quick.indexOf('<EmailSubjectSettings')<quick.indexOf('<RichEmailEditor compact'), 'Manage Subject must be beside the Subject field');
 assert(quick.indexOf('<RichEmailEditor compact')<quick.indexOf('<EmailSignatureSettings'), 'Manage Signature must be below the Message editor');
 assert(coach.indexOf('<RichEmailEditor\n')<coach.indexOf('<EmailSignatureSettings'), 'Coach Manage Signature must be below the Message editor');
-assert(quick.includes("if(id==='custom'){setSubject('');setBody('');setAttachments([]);return}"), 'Switching back to Write My Own must clear the template subject, message and attachments');
-assert(quick.includes("if(restoreBlankCustom)setSubject('')"), 'A blank Write My Own subject must remain blank on reload');
+assert(quick.includes("if(id==='custom'){resetOwnSubject();setBody('');setAttachments([]);return}"), 'Switching back to Write My Own must clear the template subject, message and attachments');
+assert(quick.includes("if(restoreDefaultSubject)setSubject(writeMyOwnSubject(profileResponse,draftSchoolName))")&&quick.includes("buildRecruitingEmailSubject('[Subject]',"),'New Write My Own drafts must start with the saved subject format');
+assert(quick.includes("typeof d.subjectTouched==='boolean'?d.subjectTouched")&&quick.includes("restoreDefaultSubject=!touched")&&quick.includes('setSubject(e.target.value);setSubjectTouched(true)'),'Preserve edited and intentionally cleared subject drafts');
+assert(quick.includes('const meaningful=Boolean(subjectTouched||body.trim()||bodyHtml.trim())'),'An untouched generated subject must not falsely indicate a saved draft');
+assert(quick.includes("resetOwnSubject();setBody('');setBodyHtml('');setAttachments([])"),'Send and discard must restore the default and clear the message');
 assert(coach.includes('buildRecruitingEmailSubject("[Subject]", v, p?.signature)'), 'Coach Write My Own must use the same subject prompt');
 assert(quick.includes('hasUnresolvedRecruitingSubjectFields(subject)') && coach.includes('hasUnresolvedRecruitingSubjectFields(subject)'), 'Unreplaced subject placeholders must block sending');
 assert(subjectSettings.includes('this draft is unchanged'), 'Saving a subject preference must preserve the active draft');
@@ -96,6 +99,8 @@ assert.equal(buildRecruitingEmailSubject('Introduce Myself',sample,{subjectMode:
 assert.equal(buildRecruitingEmailSubject('Introduce Myself',sample,{subjectMode:'default',customSubjectTemplate:'{{name}}'}),'Introduce Myself | Sara Smith | 2028 | OF/RHH | 4.0 GPA');
 assert.equal(buildRecruitingEmailSubject('[Subject]',{...sample,throwBat:''}),'[Subject] | Sara Smith | 2028 | OF/[Bats] | 4.0 GPA');
 assert.equal(buildRecruitingEmailSubject('[Subject]',sample),'[Subject] | Sara Smith | 2028 | OF/RHH | 4.0 GPA');
+assert.equal(buildRecruitingEmailSubject('[Subject]',{name:'Maia Waddell',grad:2028,positions:'2B / OF',throwBat:'Slap',gpa:4.1}),'[Subject] | Maia Waddell | 2028 | 2B/OF/Slap | 4.1 GPA');
+assert.equal(buildRecruitingEmailSubject('[Subject]',sample,{subjectMode:'custom',customSubjectTemplate:'{{topic}} | {{name}}'}),'[Subject] | Sara Smith');
 assert.equal(hasUnresolvedRecruitingSubjectFields('[Subject] | Sara Smith | 2028 | OF/[Bats] | 4.0 GPA'),true);
 assert.equal(hasUnresolvedRecruitingSubjectFields('Camp Follow-Up | Sara Smith | 2028 | OF/RHH | 4.0 GPA'),false);
 assert.equal(validateRecruitingSubjectTemplate('{{topic}} | {{gpaLabel}}'),null);

@@ -43,7 +43,7 @@ assert(quick.includes('<SignatureSummary')&&presentation.includes('aria-label="E
 assert(presentation.includes('Automatically included when sent'));
 assert(quick.includes('const prepared=withRecruitingEmailSignature(body,bodyHtml,emailSignature)'), 'Signature must be attached once on send');
 assert(quick.includes('body:prepared.body,bodyHtml:prepared.bodyHtml'), 'Both plain and HTML email parts must include signature');
-assert(quick.includes("if(id==='custom'){setSubject('');setBody('');setAttachments([]);return}"), 'Write My Own must preserve blank message editor and clear attachments');
+assert(quick.includes("if(id==='custom'){resetOwnSubject();setBody('');setAttachments([]);return}"), 'Write My Own must preserve blank message editor and clear attachments');
 assert(quick.includes('setBody([greeting,openingText,ask].filter(Boolean)'), 'Starter templates must not embed a duplicate signature');
 assert(quick.includes('setBody(item.body);setBodyHtml'), 'Saved templates must remain editable and reusable');
 assert(quick.includes('onSaved={next=>setProfile'), 'Changing signature preferences must refresh the preview without overwriting the draft');

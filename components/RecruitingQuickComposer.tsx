@@ -21,7 +21,7 @@ const nameOf=(coach:Coach)=>[coach.first_name,coach.last_name].filter(Boolean).j
 const draftKey=(userId:string,schoolId?:string)=>'rltnl:quick-email-draft:'+userId+(schoolId?':manual:'+schoolId:'');
 function writeMyOwnSubject(profile:any,college=''){
  const a=profile?.athlete||{},p=profile?.profile||{},sig=profile?.signature||{};
- return buildRecruitingEmailSubject('Introduction',{
+ return buildRecruitingEmailSubject('[Subject]',{
   name:p.full_name||a.full_name||'',grad:a.class_year||a.grad_year||'',
   positions:Array.isArray(a.positions)?a.positions.join('/'):a.position||'',
   throwBat:sig.throwBat||a.throw_bat||'',gpa:a.gpa??'',college,
@@ -61,6 +61,7 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
  const [opening,setOpening]=useState(0);
  const [profile,setProfile]=useState<any>(null);
  const [subject,setSubject]=useState('');
+ const [subjectTouched,setSubjectTouched]=useState(false);
  const [body,setBody]=useState('');
  const [bodyHtml,setBodyHtml]=useState('');
  const [attachments,setAttachments]=useState<EmailAttachment[]>([]);
@@ -121,13 +122,19 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
    setConnected(!connection.error&&connection.data?.gmail_connected===true);
    if(!templateRows.error)setTemplates(mergeEmailStarters((templateRows.data||[]) as any[]));
    setProfile(profileResponse);
-   let restoreBlankCustom=true;
+   let restoreDefaultSubject=true;
+   let draftSchoolName=initialSchool?.name||'';
    try{
     const saved=window.localStorage.getItem(draftKey(user.id,draftSchoolId));
     if(saved){
      const d=JSON.parse(saved);
-     restoreBlankCustom=String(d.templateId||'custom')==='custom'&&!String(d.subject||'').trim()&&!String(d.body||'').trim()&&!String(d.bodyHtml||'').trim();
-     restoredDraft.current=Boolean(String(d.subject||'').trim()||String(d.body||'').trim());
+     draftSchoolName=initialSchool?.name||String(d.choice?.school?.name||'');
+     // Migrate older empty recipient-only drafts, but preserve edited subjects,
+     // saved templates and intentionally cleared subjects from active drafts.
+     const touched=typeof d.subjectTouched==='boolean'?d.subjectTouched:Boolean(String(d.subject||'').trim()||String(d.body||'').trim()||String(d.bodyHtml||'').trim()||d.personalTemplateId||String(d.templateId||'custom')!=='custom');
+     restoreDefaultSubject=!touched;
+     setSubjectTouched(touched);
+     restoredDraft.current=Boolean(touched||String(d.body||'').trim());
      setSubject(String(d.subject||'').slice(0,200));
      setBody(String(d.body||'').slice(0,20000));
      setBodyHtml(String(d.bodyHtml||'').slice(0,100000));
@@ -144,9 +151,7 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
      }
     }
    }catch{/* Private browsing can disable draft storage. */}
-   // A blank Write My Own subject is intentional, including after refresh.
-   // Never regenerate a default subject over an athlete's cleared draft.
-   if(restoreBlankCustom)setSubject('');
+   if(restoreDefaultSubject)setSubject(writeMyOwnSubject(profileResponse,draftSchoolName));
    if(manualOnly&&initialSchool){setChoice({kind:'school',label:initialSchool.name,school:initialSchool});setQuery(initialSchool.name)}
    setDraftReady(true);
    setLoading(false);
@@ -156,14 +161,14 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
 
  useEffect(()=>{
   if(!draftReady||!userId)return;
-  const meaningful=Boolean(subject.trim()||body.trim());
+  const meaningful=Boolean(subjectTouched||body.trim()||bodyHtml.trim());
   try{
    if(!meaningful&&!choice&&!emailAddress.trim()&&!recipientName.trim()&&!ccCoachIds.length){window.localStorage.removeItem(draftKey(userId,draftSchoolId));setDraftStatus('');restoredDraft.current=false;return}
    window.localStorage.setItem(draftKey(userId,draftSchoolId),JSON.stringify({
-   choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds,personalTemplateId
+   choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds,personalTemplateId,subjectTouched
    }));setDraftStatus(meaningful?(restoredDraft.current?'restored':'saved'):'');restoredDraft.current=false;
   }catch{setDraftStatus(meaningful?'failed':'')}
- },[draftReady,userId,choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds,personalTemplateId]);
+ },[draftReady,userId,choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds,personalTemplateId,subjectTouched]);
 
  useEffect(()=>{
   if(choice||!showResults||safeSearch(query).length<2){setSchoolResults([]);setCoachResults([]);setSearching(false);setSearchError('');return}
@@ -221,7 +226,9 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
   })();
   return()=>{active=false};
  },[selectedCoach?.id,selectedSchool?.id,userId]);
+ function resetOwnSubject(){setSubject(writeMyOwnSubject(profile,selectedSchool?.name||''));setSubjectTouched(false)}
  function choose(next:Choice){
+  if(!subjectTouched&&templateId==='custom'&&!personalTemplateId)setSubject(writeMyOwnSubject(profile,next.school?.name||''));
   setCcCoachIds([]);
   setChoice(next);
   setQuery(next.label);
@@ -232,6 +239,7 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
   setError('');setNotice('');
  }
  function clearChoice(){
+  if(!subjectTouched&&templateId==='custom'&&!personalTemplateId)setSubject(writeMyOwnSubject(profile));
   setCcCoachIds([]);
   setChoice(null);setQuery('');setEmailAddress('');setRecipientName('');
   setSchoolCoaches([]);setShowSchoolCoaches(false);setShowResults(true);
@@ -267,7 +275,7 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
   const item=personalTemplates.find(t=>t.id===id);
   if(!item||!window.confirm('Replace your current draft with this saved message?'))return;
   setPersonalTemplateId(item.id);setSavedTemplatesOpen(true);
-  setTemplateId('custom');setOpening(0);setSubject(item.subject);setBody(item.body);setBodyHtml('');setAttachments([]);setError('');setNotice('');
+  setTemplateId('custom');setOpening(0);setSubject(item.subject);setSubjectTouched(true);setBody(item.body);setBodyHtml('');setAttachments([]);setError('');setNotice('');
   setTemplateNotice('Template loaded. Review your message; your saved signature is added automatically when sending.');
  }
  async function removePersonalTemplate(id:string){
@@ -279,10 +287,10 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
  function applyTemplate(id:string,index=0){
   setPersonalTemplateId(null);setTemplateId(id);setOpening(index);setNotice('');setTemplateNotice('');setError('');
   setBodyHtml('');
-  if(id==='custom'){setSubject('');setBody('');setAttachments([]);return}
+  if(id==='custom'){resetOwnSubject();setBody('');setAttachments([]);return}
   const template=starterById(id,templates),v=values();
   const topic=template.subjectTemplate?fill(template.subjectTemplate,v).split('|')[0].trim():template.label;
-  setSubject(buildRecruitingEmailSubject(topic,v,profile?.signature));
+  setSubject(buildRecruitingEmailSubject(topic,v,profile?.signature));setSubjectTouched(true);
   const coachLastName=selectedCoach?.last_name||'';
   const greeting=coachLastName?'Hello Coach '+coachLastName+',':'Hello Coach,';
   const openingText=fill(template.openings[index]?.text||template.openings[0]?.text||'',v);
@@ -331,7 +339,7 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
    if(!response.ok||!result.messageId)throw new Error(result.error||'Gmail could not confirm the send.');
    setPreviewOpen(false);
    setNotice(result.logged===false?'Email sent through Gmail, but recruiting activity could not be recorded.':'Email sent through Gmail and recorded in Recruiting Activity.');
-   setSubject('');setBody('');setBodyHtml('');setAttachments([]);setCcCoachIds([]);setTemplateId('custom');setPersonalTemplateId(null);setSavedTemplatesOpen(false);setTemplateNotice('');setOpening(0);
+   resetOwnSubject();setBody('');setBodyHtml('');setAttachments([]);setCcCoachIds([]);setTemplateId('custom');setPersonalTemplateId(null);setSavedTemplatesOpen(false);setTemplateNotice('');setOpening(0);
    try{window.localStorage.removeItem(draftKey(userId,draftSchoolId))}catch{}
    window.dispatchEvent(new Event('rltnl:coach-emails-updated'));
    window.dispatchEvent(new Event('rebels:data-changed'));
@@ -348,10 +356,10 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
     <p className="mt-1 text-sm text-slate-600">Email any college coach, even without an existing Connection.</p></div></div>}<DraftStatus status={draftStatus}/>
   </div>
   {loading?<p className="mt-5 text-sm text-slate-600">Preparing your email composer…</p>:
-  <form onSubmit={send} className="mt-5 space-y-4">
+  <form onSubmit={send} className={(workspaceHeader&&!draftStatus?"":"mt-5 ")+"space-y-4"}>
    <div>
     <label htmlFor="quick-email-to" className="block text-sm font-black">To</label>
-    <p className="mt-1 text-xs text-slate-500">{manualOnly?"This school is selected. Enter the coach’s email address below.":"Search schools, coaches, or enter an email address."}</p>
+    {(!workspaceHeader||manualOnly)&&<p className="mt-1 text-xs text-slate-500">{manualOnly?"This school is selected. Enter the coach’s email address below.":"Search schools, coaches, or enter an email address."}</p>}
     <div className="relative mt-2">
      <Search size={17} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"/>
      <input id="quick-email-to" className="input w-full !pl-10 !pr-10" value={query}
@@ -416,7 +424,7 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
     </div>
    </details>}
    <div>
-    <StartingPoint active={savedTemplatesOpen||personalTemplateId?'saved':templateId==='custom'?'custom':'rltnl'} allowSaved={!readOnly} disabled={busy||readOnly} onSelect={mode=>{if(mode==='saved'){setSavedTemplatesOpen(true);return}const hasDraft=!!(subject.trim()||body.trim()||bodyHtml.trim()||attachments.length);if(mode==='custom'&&(savedTemplatesOpen||personalTemplateId||templateId!=='custom')){if(hasDraft&&!window.confirm('Start a blank email? This clears the subject, message and attachments.'))return;applyTemplate('custom')}if(mode==='rltnl'&&templateId==='custom'){if(hasDraft&&!window.confirm('Replace your current draft with a template?'))return;applyTemplate(templates.find(t=>t.id!=='custom')?.id||'custom')}setSavedTemplatesOpen(false)}}/>
+    <StartingPoint active={savedTemplatesOpen||personalTemplateId?'saved':templateId==='custom'?'custom':'rltnl'} allowSaved={!readOnly} disabled={busy||readOnly} onSelect={mode=>{if(mode==='saved'){setSavedTemplatesOpen(true);return}const hasDraft=!!(subjectTouched||body.trim()||bodyHtml.trim()||attachments.length);if(mode==='custom'&&(savedTemplatesOpen||personalTemplateId||templateId!=='custom')){if(hasDraft&&!window.confirm('Start a blank email? This clears the subject, message and attachments.'))return;applyTemplate('custom')}if(mode==='rltnl'&&templateId==='custom'){if(hasDraft&&!window.confirm('Replace your current draft with a template?'))return;applyTemplate(templates.find(t=>t.id!=='custom')?.id||'custom')}setSavedTemplatesOpen(false)}}/>
     {!savedTemplatesOpen&&templateId!=='custom'&&<div className="relative mt-3">
      <label htmlFor="quick-email-template" className="block text-xs font-bold text-slate-700">Choose a starting point</label>
      <select id="quick-email-template" className="input mt-1 w-full appearance-none !pr-12" value={templateId} disabled={busy||readOnly} onChange={e=>applyTemplate(e.target.value)}>
@@ -444,7 +452,7 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
    <EmailSubjectSettings profile={profile} disabled={busy||readOnly} inputId="quick-email-subject"
     topic={templateId==='custom'?'[Subject]':currentTemplate.subjectTemplate?fill(currentTemplate.subjectTemplate,values()).split('|')[0].trim():currentTemplate.label}
     fields={values()} onSaved={next=>setProfile((current:any)=>({...current,signature:{...(current?.signature||{}),...next}}))}>
-    <input id="quick-email-subject" required className="input mt-2 w-full" maxLength={200} value={subject} onChange={e=>setSubject(e.target.value)} disabled={busy||readOnly} placeholder="Email subject"/>
+    <input id="quick-email-subject" required className="input mt-2 w-full" maxLength={200} value={subject} onChange={e=>{setSubject(e.target.value);setSubjectTouched(true)}} disabled={busy||readOnly} placeholder="Email subject"/>
    </EmailSubjectSettings>
    <div>
     <label className="text-sm font-black">Message</label>
@@ -467,7 +475,7 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
     <AttachmentButton inputId={attachmentInputId} disabled={busy||readOnly}/>
     {!readOnly&&<TemplateSaveButton disabled={busy||templateBusy||!body.trim()||!subject.trim()} onClick={()=>{setTemplateNotice('');setSaveTemplateOpen(true)}}/>}
     </div><div className="ml-auto flex flex-wrap items-center gap-2">
-    {!readOnly&&<DiscardButton disabled={busy||(!body&&!subject&&!attachments.length)} onClick={()=>{if(window.confirm('Discard this email draft?')){setSubject('');setBody('');setBodyHtml('');setAttachments([]);setTemplateId('custom');setPersonalTemplateId(null);setSavedTemplatesOpen(false);setTemplateNotice('');setOpening(0);setError('');setNotice('');}}}/>}
+    {!readOnly&&<DiscardButton disabled={busy||(!body&&!subjectTouched&&!attachments.length)} onClick={()=>{if(window.confirm('Discard this email draft?')){resetOwnSubject();setBody('');setBodyHtml('');setAttachments([]);setTemplateId('custom');setPersonalTemplateId(null);setSavedTemplatesOpen(false);setTemplateNotice('');setOpening(0);setError('');setNotice('');}}}/>}
     <PreviewButton disabled={busy||!body.trim()} onClick={()=>{setError('');setPreviewOpen(true)}}/>
     <button type="submit" className={emailSendClass(sendDisabled)} disabled={sendDisabled}>
      <Send size={16}/>{readOnly?'Read-only preview':busy?'Sending…':'Send Email'}
