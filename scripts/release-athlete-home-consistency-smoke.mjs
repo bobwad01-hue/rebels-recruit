@@ -30,7 +30,7 @@ assert.ok(home.includes('<ReminderStickyBoard')&&home.includes('id="my-reminders
 console.log('Athlete Home tabs, persistent priorities, reminders and urgent links checked.');
 
 const nextMove=read('components/HomeNextMove.tsx');
-assert.ok(home.includes('lg:grid-cols-[minmax(0,1fr)_minmax(180px,24%)]')&&home.indexOf('<HomeNextMove')<home.indexOf('<RecruitingHealthScore'),'Home priority and health share one responsive row');
+assert.ok(home.includes('lg:grid-cols-[minmax(0,1fr)_minmax(252px,30%)]')&&home.indexOf('<HomeNextMove')<home.indexOf('<RecruitingHealthScore'),'Home priority and health share one responsive row');
 assert.ok(home.includes('gap-x-6 gap-y-4')&&home.includes('290px'),'Home spacing tightens without changing reminder width');
 assert.ok(nextMove.includes("m.kind==='offer_review'?'Confirm financial terms, school fit and decision timelines.':m.detail"),'Only offer-review display copy is shortened; other details remain intact');
 assert.ok(rankings.includes('grid grid-cols-1 items-start gap-2 lg:grid-cols-2')&&rankings.includes('ml-auto inline-flex shrink-0 items-center gap-1.5"><RecruitingStagePill')&&rankings.includes('aria-expanded={open}'),'Compact school cards keep stage and expand chevron together and preserve expansion');
@@ -49,7 +49,7 @@ console.log('Home debrief banner removal and event-tab retention checks passed.'
 
 const priorityRow=home.slice(home.indexOf('<section aria-label="Your recruiting priorities"'),home.indexOf('</section>',home.indexOf('<section aria-label="Your recruiting priorities"')));
 assert.ok(!home.includes('RECRUITING OVERVIEW')&&!home.includes('stageCopy')&&!priorityRow.includes('className="card ')&&priorityRow.includes('<HomeNextMove')&&priorityRow.includes('<RecruitingHealthScore'),'Home priority and health cards stand alone without redundant heading or surrounding card');
-assert.ok(priorityRow.includes('grid items-stretch gap-3')&&priorityRow.includes('lg:grid-cols-[minmax(0,1fr)_minmax(180px,24%)]'),'Standalone cards retain responsive alignment');
+assert.ok(priorityRow.includes('grid items-stretch gap-3')&&priorityRow.includes('lg:grid-cols-[minmax(0,1fr)_minmax(252px,30%)]'),'Standalone cards retain responsive alignment');
 console.log('Standalone Home priority and health cards checked.');
 
 const homeActionClass='className="btn shrink-0 max-w-full text-xs sm:!min-h-9 !px-3 !py-2"';
@@ -62,5 +62,5 @@ console.log('Home tab heading, secondary actions and reminder empty state checks
 // The Home-only performance gauge uses the existing score and rating, not a new calculation.
 assert.ok(healthScore.includes('pathLength="100"')&&healthScore.includes("strokeDasharray={progress+' 100'}")&&healthScore.includes('Math.max(0,Math.min(100,score))'));
 assert.ok(healthScore.includes('score>=85?')&&healthScore.includes('{health}')&&healthScore.includes('out of 100'));
-assert.ok(priorityRow.includes('bg-slate-900')&&priorityRow.includes('href={ph("/health")}')&&priorityRow.includes('View details'));
+assert.ok(priorityRow.includes('bg-white')&&priorityRow.includes('gap-3.5')&&healthScore.includes('h-[104px] w-[104px]')&&healthScore.includes('justify-center gap-4')&&healthScore.includes('Current status')&&priorityRow.includes('href={ph("/health")}')&&priorityRow.includes('View details'));
 console.log('Home Recruiting Health performance gauge, score clamping, existing rating and details navigation checked.');
