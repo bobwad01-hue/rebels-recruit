@@ -17,7 +17,7 @@ async function pages<T>(query:()=>any):Promise<T[]>{
 }
 export async function loadAdvisorAlerts(db:any,userId:string){
  const [rows,assignments]=await Promise.all([
-  pages<AdvisorAlert>(()=>db.from('notifications').select('id,title,body,url,created_at,data').eq('user_id',userId).in('kind',advisorAlertKinds).is('read_at',null).order('created_at',{ascending:false}).order('id',{ascending:false})),
+  pages<AdvisorAlert>(()=>db.from('notifications').select('id,title,body,url,created_at,data').eq('user_id',userId).in('kind',advisorAlertKinds).is('read_at',null).is('dismissed_at',null).order('created_at',{ascending:false}).order('id',{ascending:false})),
   pages<{athlete_user_id:string}>(()=>db.from('athlete_advisor_assignments').select('athlete_user_id').eq('advisor_user_id',userId).eq('status','active').order('athlete_user_id').order('id'))
  ]);
  return scopedUnreadAlerts(rows,assignments.map(a=>String(a.athlete_user_id)));

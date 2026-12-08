@@ -17,7 +17,7 @@ const assignments=[{id:'1',advisor_user_id:'me',athlete_user_id:'approved',statu
 let fail=false;
 const db={from(table){
  let selected=table==='notifications'?rows:assignments,patch=null;
- const q={select(){return q},update(p){patch=p;return q},eq(k,v){selected=selected.filter(r=>r[k]===v);return q},in(k,vs){selected=selected.filter(r=>vs.includes(r[k]));return q},is(k,v){return q.eq(k,v)},order(){return q},range(a,b){return Promise.resolve({data:selected.slice(a,b+1),error:null})},then(resolve){if(fail)return resolve({error:new Error('write failed')});selected.forEach(r=>Object.assign(r,patch));return resolve({error:null})}};
+ const q={select(){return q},update(p){patch=p;return q},eq(k,v){selected=selected.filter(r=>r[k]===v);return q},in(k,vs){selected=selected.filter(r=>vs.includes(r[k]));return q},is(k,v){selected=selected.filter(r=>(r[k]??null)===v);return q},order(){return q},range(a,b){return Promise.resolve({data:selected.slice(a,b+1),error:null})},then(resolve){if(fail)return resolve({error:new Error('write failed')});selected.forEach(r=>Object.assign(r,patch));return resolve({error:null})}};
  return q;
 }};
 let alerts=await loadAdvisorAlerts(db,'me');
@@ -67,3 +67,5 @@ assert.match(worker,/prefs\.phone_preferences/);
 assert.match(worker,/advisor_user_id=.*athlete_user_id=.*status='active'/);
 assert.match(google,/service==='gmail'&&tokens.error==='invalid_grant'/);
 console.log('Alert generation source contracts: actual deadlines, RSVP dates, conditional debriefs, support responses, explicit OAuth errors and phone preferences verified.');
+
+assert.match(read('app/messages/page.tsx'),/conversations.find\(\(x:any\)=>String\(x.id\)===id\)/);assert.match(read('lib/advisor-alerts.ts'),/is\('dismissed_at',null\)/);

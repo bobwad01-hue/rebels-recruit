@@ -23,7 +23,7 @@ export function projectAlert(row:AlertRow,role:AlertRole,userId:string,approved:
  case 'coach_email':
   if(role!=='athlete')return null;
   category='coach_history';title='Recorded coach email';body='Historical email record. RLTNL does not monitor your Gmail inbox.';href='/compose-email?tab=history';action='Review Email History';break;
- case 'message':category='messages';title='New recruiting message';body=null;href='/messages';action='Open Messages';break;
+ case 'message':category='messages';title='New recruiting message';body=null;href='/messages'+(safeId(d.conversation_id)?'?conversation='+d.conversation_id:'');action='Open Messages';break;
  case 'task':category='tasks';title='Recruiting task update';body=role==='athlete'&&(!d.athlete_user_id||d.athlete_user_id===userId)?row.body:null;href=staff?'/messages?tab=tasks':role==='parent'?'/parent/goals':'/game-plan';action='Review Tasks';break;
  case 'reminder':category='reminders';body=role==='athlete'?row.body:null;href=role==='athlete'?'/dashboard':role==='parent'?'/parent/goals':'/reminders';action='Review Reminders';break;
  case 'access_request':case 'advisor_activity':
