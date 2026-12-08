@@ -231,6 +231,14 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
  function resetOwnSubject(){setSubject(writeMyOwnSubject(profile,selectedSchool?.name||''));setSubjectTouched(false)}
  function choose(next:Choice){
   if(!subjectTouched&&templateId==='custom'&&!personalTemplateId)setSubject(writeMyOwnSubject(profile,next.school?.name||''));
+  // Starting Point may be selected before a recipient. Personalize only
+  // untouched generated text; never replace edits or saved-template content.
+  if(workspaceHeader&&templateId!=='custom'&&!personalTemplateId){
+   const previous=generatedTemplateText(templateId,opening,selectedSchool?.name,selectedCoach?.last_name||undefined);
+   const personalized=generatedTemplateText(templateId,opening,next.school?.name,next.coach?.last_name||undefined);
+   if(subject===previous.subject)setSubject(personalized.subject);
+   if(!bodyHtml.trim()&&body===previous.body)setBody(personalized.body);
+  }
   setCcCoachIds([]);
   setChoice(next);
   setQuery(next.label);
@@ -246,14 +254,14 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
   setChoice(null);setQuery('');setEmailAddress('');setRecipientName('');
   setSchoolCoaches([]);setShowSchoolCoaches(false);setShowResults(true);
  }
- function values(){
+ function values(collegeName=selectedSchool?.name||'your program'){
   const a=profile?.athlete||{},p=profile?.profile||{},s=profile?.signature||{};
   return {
    name:p.full_name||a.full_name||'',grad:a.class_year||a.grad_year||'',
    school:a.school_name||a.school||'',positions:Array.isArray(a.positions)?a.positions.join('/'):a.position||'',
    gpa:a.gpa||'',jersey:a.jersey_number||'',travelTeam:s.travelTeamName||a.travel_team||'',
    academic:Array.isArray(a.interested_majors)?a.interested_majors.join(' or '):a.academic_interest||'',
-   college:selectedSchool?.name||'your program',mobile:p.phone||'',email:p.email||'',
+   college:collegeName,mobile:p.phone||'',email:p.email||'',
    twitter:s.xTwitter||a.twitter||'',sports:s.sportsRecruitsUrl||a.sportsrecruits_url||'',
    travelCoach:s.travelTeamCoachName||'',travelCoachPhone:s.travelTeamCoachPhone||'',
    hsCity:s.highSchoolCity||'',hsState:s.highSchoolState||'',
@@ -286,20 +294,23 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
   if(error){setTemplateNotice('Unable to delete template.');return}
   setPersonalTemplates(current=>current.filter(t=>t.id!==id));setTemplateNotice('Template removed.');
  }
+ function generatedTemplateText(id:string,index:number,schoolName?:string,coachLastName?:string){
+  const template=starterById(id,templates),v=values(schoolName||'your program');
+  const topic=template.subjectTemplate?fill(template.subjectTemplate,v).split('|')[0].trim():template.label;
+  const greeting=coachLastName?'Hello Coach '+coachLastName+',':'Hello Coach,';
+  const openingText=fill(template.openings[index]?.text||template.openings[0]?.text||'',v);
+  const ask=fill(template.ask||'',v);
+  return {subject:buildRecruitingEmailSubject(topic,v,profile?.signature),body:[greeting,openingText,ask].filter(Boolean).join('\n\n')};
+ }
  function applyTemplate(id:string,index=0){
   setPersonalTemplateId(null);setTemplateId(id);setOpening(index);setNotice('');setTemplateNotice('');setError('');
   setBodyHtml('');
   if(id==='custom'){resetOwnSubject();setBody('');setAttachments([]);return}
-  const template=starterById(id,templates),v=values();
-  const topic=template.subjectTemplate?fill(template.subjectTemplate,v).split('|')[0].trim():template.label;
-  setSubject(buildRecruitingEmailSubject(topic,v,profile?.signature));setSubjectTouched(true);
-  const coachLastName=selectedCoach?.last_name||'';
-  const greeting=coachLastName?'Hello Coach '+coachLastName+',':'Hello Coach,';
-  const openingText=fill(template.openings[index]?.text||template.openings[0]?.text||'',v);
-  const ask=fill(template.ask||'',v);
+  const generated=generatedTemplateText(id,index,selectedSchool?.name,selectedCoach?.last_name||undefined);
+  setSubject(generated.subject);setSubjectTouched(true);
   // The signature is displayed separately and appended once when sending.
   // Do not bake it into reusable templates or drafts.
-  setBody([greeting,openingText,ask].filter(Boolean).join('\n\n'));
+  setBody(generated.body);
  }
  async function send(e?:React.FormEvent){
   e?.preventDefault();
@@ -351,6 +362,34 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
  }
  const previewSendBlocked=!validEmail(emailAddress)?'Select a valid recipient before sending.':!subject.trim()||!body.trim()?'Enter a subject and message before sending.':hasUnresolvedRecruitingSubjectFields(subject)?'Complete the subject placeholders before sending.':templateId!=='custom'&&/\[[A-Z][A-Z0-9 ’'&/.,-]{2,}\]/.test(body)?'Replace the bracketed template prompts with your own details before sending.':selectedCoach?.contact_verification_needed?'This coach requires contact verification before outreach.':selectedCoach&&selectedCoach.lifecycle_status!=='active'?'This coach is not currently active.':connected!==true?'Connect Gmail before sending.':loading||ccLoading?'Wait for recipient details to load.':undefined;
  const sendDisabled=busy||loading||ccLoading||readOnly||connected!==true||!validEmail(emailAddress)||!subject.trim()||!body.trim();
+ const startingPoint=<>
+   <div>
+    <StartingPoint active={savedTemplatesOpen||personalTemplateId?'saved':templateId==='custom'?'custom':'rltnl'} allowSaved={!readOnly} disabled={busy||readOnly} onSelect={mode=>{if(mode==='saved'){setSavedTemplatesOpen(true);return}const hasDraft=!!(subjectTouched||body.trim()||bodyHtml.trim()||attachments.length);if(mode==='custom'&&(savedTemplatesOpen||personalTemplateId||templateId!=='custom')){if(hasDraft&&!window.confirm('Start a blank email? This clears the subject, message and attachments.'))return;applyTemplate('custom')}if(mode==='rltnl'&&templateId==='custom'){if(hasDraft&&!window.confirm('Replace your current draft with a template?'))return;applyTemplate(templates.find(t=>t.id!=='custom')?.id||'custom')}setSavedTemplatesOpen(false)}}/>
+    {!savedTemplatesOpen&&templateId!=='custom'&&<div className="relative mt-3">
+     <label htmlFor="quick-email-template" className="block text-xs font-bold text-slate-700">Choose a starting point</label>
+     <select id="quick-email-template" className="input mt-1 w-full appearance-none !pr-12" value={templateId} disabled={busy||readOnly} onChange={e=>applyTemplate(e.target.value)}>
+      {templates.filter(t=>t.id!=='custom').map(t=><option key={t.id} value={t.id}>{t.label}</option>)}
+     </select>
+     <ChevronDown aria-hidden="true" size={18} className="pointer-events-none absolute right-4 bottom-3 text-slate-600"/>
+    </div>}
+    {!savedTemplatesOpen&&templateId!=='custom'&&<div className="mt-2 rounded-lg border bg-slate-50 p-3 text-xs text-slate-600">
+     <div className="flex items-center gap-2 font-bold text-slate-800"><Sparkles size={15} className="text-red-600"/>RLTNL Email Playbook</div>
+     <p className="mt-1">{currentTemplate.guidance}</p>
+     {currentTemplate.openings.length>1&&<div className="mt-2 flex flex-wrap gap-2">{currentTemplate.openings.map((o,i)=>
+      <button type="button" key={i} onClick={()=>applyTemplate(templateId,i)} disabled={busy||readOnly}
+       className={'rounded-lg border px-2.5 py-1.5 text-xs font-bold '+(opening===i?'border-red-600 bg-red-50 text-red-700':'bg-white')}>{o.label}</button>)}</div>}
+    </div>}
+   </div>
+   {!readOnly&&savedTemplatesOpen&&<div className="rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
+    <h3 className="text-sm font-black text-slate-900">My Templates</h3>{!personalTemplates.length&&<p className="mt-1 text-xs text-slate-600">No saved templates yet. Save a message using the action below.</p>}
+    <p className="mt-1 text-xs text-slate-600">Start from a message you've written before, then personalize it for this coach.</p>
+    {!!personalTemplates.length&&<div className="mt-3 space-y-2">
+     <label htmlFor="quick-personal-template" className="block text-xs font-bold text-slate-700">Reuse one of My Templates</label>
+     <select id="quick-personal-template" className="input w-full" value="" disabled={busy||templateBusy} onChange={e=>loadPersonalTemplate(e.target.value)}><option value="">Choose a saved template…</option>{personalTemplates.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select>
+     <div className="flex flex-wrap gap-1.5">{personalTemplates.map(t=><button type="button" key={t.id} disabled={busy||templateBusy} onClick={()=>void removePersonalTemplate(t.id)} className="rounded-lg border bg-white px-2 py-1 text-xs text-slate-600 hover:text-red-700" title={`Remove ${t.name}`}>Remove {t.name}</button>)}</div>
+    </div>}
+   </div>}
+ </>;
  return <section className="card w-full min-w-0 p-4 sm:p-5" aria-label="Compose recruiting email">
   <div className="flex flex-wrap items-start justify-between gap-3">{!workspaceHeader&&<div className="flex items-start gap-3">
    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-700"><Mail size={20}/></div>
@@ -359,6 +398,7 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
   </div>
   {loading?<p className="mt-5 text-sm text-slate-600">Preparing your email composer…</p>:
   <form onSubmit={send} className={(workspaceHeader&&!draftStatus?"":"mt-5 ")+"space-y-4"}>
+   {workspaceHeader&&startingPoint}
    <div>
     <label htmlFor="quick-email-to" className="block text-sm font-black">To</label>
     {(!workspaceHeader||manualOnly)&&<p className="mt-1 text-xs text-slate-500">{manualOnly?"This school is selected. Enter the coach’s email address below.":"Search schools, coaches, or enter an email address."}</p>}
@@ -425,32 +465,7 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
      {ccOptions.map(co=><label key={co.id} className="flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm"><input type="checkbox" className="mt-1" checked={ccCoachIds.includes(co.id)} disabled={busy||readOnly||ccLoading} onChange={e=>setCcCoachIds(current=>e.target.checked?[...current,co.id]:current.filter(id=>id!==co.id))}/><span><span className="block font-semibold">{nameOf(co)}</span><span className="block break-all text-xs text-slate-500">{co.email}</span></span></label>)}
     </div>
    </details>}
-   <div>
-    <StartingPoint active={savedTemplatesOpen||personalTemplateId?'saved':templateId==='custom'?'custom':'rltnl'} allowSaved={!readOnly} disabled={busy||readOnly} onSelect={mode=>{if(mode==='saved'){setSavedTemplatesOpen(true);return}const hasDraft=!!(subjectTouched||body.trim()||bodyHtml.trim()||attachments.length);if(mode==='custom'&&(savedTemplatesOpen||personalTemplateId||templateId!=='custom')){if(hasDraft&&!window.confirm('Start a blank email? This clears the subject, message and attachments.'))return;applyTemplate('custom')}if(mode==='rltnl'&&templateId==='custom'){if(hasDraft&&!window.confirm('Replace your current draft with a template?'))return;applyTemplate(templates.find(t=>t.id!=='custom')?.id||'custom')}setSavedTemplatesOpen(false)}}/>
-    {!savedTemplatesOpen&&templateId!=='custom'&&<div className="relative mt-3">
-     <label htmlFor="quick-email-template" className="block text-xs font-bold text-slate-700">Choose a starting point</label>
-     <select id="quick-email-template" className="input mt-1 w-full appearance-none !pr-12" value={templateId} disabled={busy||readOnly} onChange={e=>applyTemplate(e.target.value)}>
-      {templates.filter(t=>t.id!=='custom').map(t=><option key={t.id} value={t.id}>{t.label}</option>)}
-     </select>
-     <ChevronDown aria-hidden="true" size={18} className="pointer-events-none absolute right-4 bottom-3 text-slate-600"/>
-    </div>}
-    {!savedTemplatesOpen&&templateId!=='custom'&&<div className="mt-2 rounded-lg border bg-slate-50 p-3 text-xs text-slate-600">
-     <div className="flex items-center gap-2 font-bold text-slate-800"><Sparkles size={15} className="text-red-600"/>RLTNL Email Playbook</div>
-     <p className="mt-1">{currentTemplate.guidance}</p>
-     {currentTemplate.openings.length>1&&<div className="mt-2 flex flex-wrap gap-2">{currentTemplate.openings.map((o,i)=>
-      <button type="button" key={i} onClick={()=>applyTemplate(templateId,i)} disabled={busy||readOnly}
-       className={'rounded-lg border px-2.5 py-1.5 text-xs font-bold '+(opening===i?'border-red-600 bg-red-50 text-red-700':'bg-white')}>{o.label}</button>)}</div>}
-    </div>}
-   </div>
-   {!readOnly&&savedTemplatesOpen&&<div className="rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
-    <h3 className="text-sm font-black text-slate-900">My Templates</h3>{!personalTemplates.length&&<p className="mt-1 text-xs text-slate-600">No saved templates yet. Save a message using the action below.</p>}
-    <p className="mt-1 text-xs text-slate-600">Start from a message you've written before, then personalize it for this coach.</p>
-    {!!personalTemplates.length&&<div className="mt-3 space-y-2">
-     <label htmlFor="quick-personal-template" className="block text-xs font-bold text-slate-700">Reuse one of My Templates</label>
-     <select id="quick-personal-template" className="input w-full" value="" disabled={busy||templateBusy} onChange={e=>loadPersonalTemplate(e.target.value)}><option value="">Choose a saved template…</option>{personalTemplates.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}</select>
-     <div className="flex flex-wrap gap-1.5">{personalTemplates.map(t=><button type="button" key={t.id} disabled={busy||templateBusy} onClick={()=>void removePersonalTemplate(t.id)} className="rounded-lg border bg-white px-2 py-1 text-xs text-slate-600 hover:text-red-700" title={`Remove ${t.name}`}>Remove {t.name}</button>)}</div>
-    </div>}
-   </div>}
+   {!workspaceHeader&&startingPoint}
    <EmailSubjectSettings profile={profile} disabled={busy||readOnly} inputId="quick-email-subject"
     topic={templateId==='custom'?'[Subject]':currentTemplate.subjectTemplate?fill(currentTemplate.subjectTemplate,values()).split('|')[0].trim():currentTemplate.label}
     fields={values()} onSaved={next=>setProfile((current:any)=>({...current,signature:{...(current?.signature||{}),...next}}))}>

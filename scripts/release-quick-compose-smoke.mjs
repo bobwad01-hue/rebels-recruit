@@ -107,3 +107,8 @@ assert.equal(validateRecruitingSubjectTemplate('{{topic}} | {{gpaLabel}}'),null)
 assert.match(validateRecruitingSubjectTemplate('{{unknown}}'),/Unknown field/);
 assert.match(validateRecruitingSubjectTemplate('Bad\nSubject'),/one line/);
 console.log('Quick Compose rich editor, links, attachments, Home layout and labels smoke tests passed.');
+
+assert(quick.indexOf('{workspaceHeader&&startingPoint}')<quick.indexOf('htmlFor="quick-email-to"')&&quick.indexOf('{workspaceHeader&&startingPoint}')>quick.indexOf('<form onSubmit={send}'),'Recruiting Email Starting Point precedes recipient search');
+assert(quick.indexOf('{!workspaceHeader&&startingPoint}')>quick.indexOf('htmlFor="quick-email-to"'),'Other composer layouts remain unchanged');
+assert(quick.includes('if(subject===previous.subject)setSubject(personalized.subject)')&&quick.includes('if(!bodyHtml.trim()&&body===previous.body)setBody(personalized.body)')&&quick.includes("workspaceHeader&&templateId!=='custom'&&!personalTemplateId"),'Recipient selection personalizes only untouched generated template text');
+console.log('Recruiting Email Starting Point order and safe recipient personalization checks passed.');
