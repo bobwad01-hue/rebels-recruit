@@ -51,3 +51,7 @@ assert(game.includes('data-next-move-menu')&&game.includes("updateMove(m,'snooze
 
 assert(game.includes('g.schools.map(s=>')&&game.includes('/offers?school=${encodeURIComponent(s.id)}')&&game.includes('{s.name}'),'Offer gap schools have direct offer editor links');
 assert(read('components/OffersWorkspace.tsx').includes('begin(p.initialSchool)'),'Offer school deep link opens the existing editor');
+
+const offerWorkspace=read('components/OffersWorkspace.tsx');
+assert(offerWorkspace.includes("college_id:schoolId||''")&&offerWorkspace.includes("begin(p.initialSchool)")&&offerWorkspace.includes('p.tracked.find(s=>s.id===draft.college_id)'),'Deep-linked school stays preselected and drives the offer modal heading');
+assert(offerWorkspace.includes('{draftSchool.name}')&&offerWorkspace.includes('id="offer-dialog-title"'),'Offer modal visibly identifies selected school in every entry mode');
