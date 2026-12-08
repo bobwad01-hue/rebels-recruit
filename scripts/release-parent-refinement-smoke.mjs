@@ -40,7 +40,7 @@ for(const page of [parentGame,read('app/parent/page.tsx')]){assert(page.includes
 assert(parentOffers.includes(".eq('parent_user_id',user.id).eq('athlete_user_id',athleteId).eq('status','active')")&&parentOffers.includes("if(error||!access)return <Unavailable/>"));
 assert(parentOffers.indexOf("if(error||!access)return <Unavailable/>")<parentOffers.indexOf('const admin=createAdminClient()')&&parentOffers.includes(".eq('role','super_owner')"));
 assert(parentOffers.includes('view={view} readOnly')&&!/\.upsert\(|\.insert\(|\.update\(|\.delete\(|<form\b|['"]use server['"]/.test(parentOffers));
-assert(offerComparison.includes('!readOnly&&renderStatus')&&offerComparison.includes('!readOnly&&renderManage')&&offerComparison.includes('!readOnly&&<p')&&ownOffers.includes('renderStatus={o=>')&&ownOffers.includes('renderManage={o=>'));
+assert(offerComparison.includes('!readOnly&&renderStatus')&&offerComparison.includes('!readOnly&&renderManage')&&offerComparison.includes('!readOnly&&<p')&&ownOffers.includes('<OffersWorkspace')&&read('components/OffersWorkspace.tsx').includes('action={p.updateStatus}'));
 assert(loader.includes("(parent?admin:c).from('athlete_school_offers')"));
 assert(player360.includes('/parent/offers?view=deadlines')&&parentGame.includes("m.kind==='offer_deadline'?'/parent/offers?view=deadlines'"));
 console.log('Parent offer destinations, scoped read-only projection, shared comparison and deadline checks passed.');

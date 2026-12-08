@@ -124,16 +124,16 @@ export default function FindCoaches({athleteId,initialSearch='',collegeId=''}:{a
  const addNewCoachHref=collegeId?`/coaches/new?college=${encodeURIComponent(collegeId)}&returnTo=%2Fconnections`:'/coaches/new?returnTo=%2Fconnections';
  return <div className="mt-6 space-y-5">
   <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-   <label htmlFor="find-coach-search" className="text-sm font-black text-slate-900">Search the coach directory</label>
+   <label htmlFor="find-coach-search" className="sr-only">Search the coach directory</label>
    <div className="relative mt-2">
     <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500"/>
     <input id="find-coach-search" autoComplete="off" className="input w-full !pl-11 !pr-10"
-     placeholder="Coach name or school (e.g., Emma Ryan or William Jewell)"
+     placeholder="Search by coach name or school..."
      value={query} onChange={e=>{setQuery(e.target.value);setSuccess('');}}/>
     {query&&<button type="button" aria-label="Clear coach search" onClick={()=>setQuery('')}
      className="absolute right-3 top-1/2 -translate-y-1/2 rounded p-1 text-slate-500 hover:bg-slate-100"><X size={17}/></button>}
    </div>
-   <p className="mt-2 text-xs text-slate-500">Search the shared RLTNL softball directory. Adding a coach does not add their school to your recruiting targets.</p>
+   
   </section>
   {success&&<div role="status" className="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-semibold text-green-900">{success}</div>}
   {error&&<div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-800">{error}</div>}
@@ -172,12 +172,12 @@ export default function FindCoaches({athleteId,initialSearch='',collegeId=''}:{a
   </section>}
   {!canSearch&&<div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-5 py-8 text-center">
    <Search size={23} className="mx-auto text-slate-500"/>
-   <h2 className="mt-3 text-base font-black text-slate-900">Find the coaches you want to connect with</h2>
-   <p className="mx-auto mt-1 max-w-lg text-sm text-slate-600">Search by name or college. Choose Add Connection to save a coach without marking them as contacted.</p>
+   <h2 className="mt-3 text-base font-black text-slate-900">Find your next connection</h2>
+   <p className="mx-auto mt-1 max-w-lg text-sm text-slate-600">Search for a coach to get started.</p>
   </div>}
   <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-5 text-sm">
    <Link href="/connections" className="font-bold text-slate-700 hover:underline">← Back to Connections</Link>
-   <Link href={addNewCoachHref} className="font-bold text-red-700 hover:underline">Coach not listed? Add a coach →</Link>
+   <Link href={addNewCoachHref} className="font-bold text-red-700 hover:underline">+ Add a Coach</Link>
   </div>
  </div>;
 }
