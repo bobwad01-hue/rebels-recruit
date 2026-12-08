@@ -52,7 +52,7 @@ export async function GET(request: Request) {
       admin.from("gmail_recruiting_messages").select("interaction_id,recruiting_intent,summary,action_required,next_action,action_due_date,subject,received_at,extracted_data,action_state,action_decision,action_updated_at").eq("athlete_user_id", athleteUserId),
       admin.from('reminders').select('interaction_id,due_date,status').eq('athlete_user_id',athleteUserId).neq('status','completed').order('due_date',{ascending:true}).limit(1000),
       athleteUserId===user.id?supabase.from('athlete_school_offers').select('college_id,offer_date,offer_type,status').eq('athlete_user_id',athleteUserId):Promise.resolve({data:[],error:null}),
-      supabase.from('event_debriefs').select('event_id,what_happened').eq('athlete_user_id',athleteUserId),
+      athleteUserId===user.id?supabase.from('event_debriefs').select('event_id,what_happened').eq('athlete_user_id',athleteUserId):Promise.resolve({data:[],error:null}),
     ],
   );
 
@@ -82,7 +82,7 @@ export async function GET(request: Request) {
   const gmailMap = new Map((gmailResult.data || []).filter(row=>row.interaction_id).map(row=>[row.interaction_id,row]));
   const relationships = relationshipResult.data || [];
   const offers=offerResult.error?[]:offerResult.data||[];
-  const completedEventIds=[...new Set((debriefResult.error?[]:debriefResult.data||[]).filter(row=>String(row.what_happened||'').trim()).map(row=>String(row.event_id)))];
+  const completedEventIds:string[]=[...new Set<string>((debriefResult.error?[]:debriefResult.data||[]).filter(row=>String(row.what_happened||'').trim()).map(row=>String(row.event_id)))];
   const eventResult=await lookup('events','id,name,type,date,college_id',completedEventIds);
   const completedEvents=eventResult.error?[]:eventResult.data||[];
   const collegeIds = [

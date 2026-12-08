@@ -37,3 +37,10 @@ assert(controls.includes('if(compact)')&&controls.includes('More Filters')&&athl
 assert(route.includes("supabase.from('athlete_school_offers').select('college_id,offer_date,offer_type,status')")&&route.includes('athleteUserId===user.id?supabase')&&!route.includes('annual_cost'));
 assert(read('components/JourneyEntryContent.tsx').includes('aria-label="Recorded email message"')&&read('components/JourneyEntryContent.tsx').includes('max-h-[22rem]'));
 console.log('Journey tabs, evidence-based milestones, school grouping, compact filters and bounded message reader passed.');
+
+const estimateOnly=views.deriveJourneyMilestones([], [{...base,offer_type:'estimate',offer_date:'2026-01-01'}],[],[],'2026-12-08');
+assert.equal(estimateOnly[0].kind,'estimate');assert(!estimateOnly.some(m=>m.kind==='offer'));
+const duplicate=views.deriveJourneyMilestones([{...base,id:'offer-first',type:'Offer Received',date:'2026-01-01'}],[{...base,offer_type:'written',offer_date:'2026-02-01'}],[],[],'2026-12-08');
+assert.equal(duplicate.length,1);assert.equal(duplicate[0].dateLabel,'01/01/2026');
+assert.equal(views.deriveJourneyMilestones([],[],[{...base,id:'visit',type:'Campus Visit',date:'2026-01-01'}],[],'2026-12-08')[0].source,'Saved event debrief');
+assert(!views.deriveJourneyMilestones([{...base,type:'Campus Visit',date:'2027-01-01'}],[],[],[],'2026-12-08').length);

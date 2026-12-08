@@ -16,6 +16,7 @@ export function isJourneyCoachResponse(r:any){return /^(email received|coach rep
 export type JourneyMilestone={id:string;title:string;school:string;schoolId:string;dateLabel:string;row:any;href:string;kind:string;source:string};
 export function deriveJourneyMilestones(activities:any[],offers:any[],events:any[],relationships:any[],today:string,truncated=false):JourneyMilestone[]{
  const label=(r:any)=>interactionDateLabel(r);
+ activities=activities.filter(r=>!r.date||String(r.date).slice(0,10)<=today);
  const chronological=(a:any,b:any)=>{const x=interactionChronologyValue(a),y=interactionChronologyValue(b);return (x<0?Infinity:x)-(y<0?Infinity:y)||String(a.id||'').localeCompare(String(b.id||''))};
  const dated=(r:any,date:any)=>({...r,date:date||null,date_precision:date?'exact':'unknown',date_year:null,date_month:null});
  const result:JourneyMilestone[]=[];
@@ -28,11 +29,13 @@ export function deriveJourneyMilestones(activities:any[],offers:any[],events:any
   const completed=events.filter(r=>pattern.test(typeOf(r))&&r.date&&String(r.date)<=today).map(r=>({...dated(r,r.date),_source:'Saved event debrief',_href:'/events/'+encodeURIComponent(r.id)+'/prep'}));
   const rows=[...recorded,...completed].sort(chronological);if(rows.length){const a=rows[0],uncertain=truncated||rows.some(r=>interactionChronologyValue(r)<0||r.date_precision==='month'||r.date_precision==='year');add(a,(uncertain?'Recorded ':'First recorded ')+title,kind,a._source,a._href)}
  }
- const offerRows=offers.filter(r=>['verbal','written','final'].includes(String(r.offer_type||''))||!!r.offer_date).map(r=>({...dated(r,r.offer_date),_source:r.offer_type==='estimate'?'Recorded financial estimate':'Recorded offer',_href:'/offers?school='+encodeURIComponent(r.college_id)}));
- const bySchool=new Map<string,any>();for(const a of activities.filter(r=>journeyActivityStyle(r)==='offer')){const id=String(one(a.colleges)?.id||a.college_id||'');if(id)bySchool.set(id,{...a,_source:'Recorded interaction',_href:'/journey?interaction='+encodeURIComponent(a.id)})}
- for(const a of offerRows){const id=String(a.college_id||'');if(id){const old=bySchool.get(id);if(!old||interactionChronologyValue(a)>=0)bySchool.set(id,a)}}
+ const offerRows=offers.filter(r=>!r.offer_date||String(r.offer_date)<=today).filter(r=>['verbal','written','final','estimate'].includes(String(r.offer_type||''))||!!r.offer_date).map(r=>({...dated(r,r.offer_date),_source:r.offer_type==='estimate'?'Recorded financial estimate':'Recorded offer',_href:'/offers?school='+encodeURIComponent(r.college_id)}));
+ const bySchool=new Map<string,any>();
+ function addOffer(a:any){const id=String(one(a.colleges)?.id||a.college_id||'');if(!id)return;const old=bySchool.get(id);if(!old||chronological(a,old)<0)bySchool.set(id,a)}
+ for(const a of activities.filter(r=>journeyActivityStyle(r)==='offer'))addOffer({...a,_source:'Recorded interaction',_href:'/journey?interaction='+encodeURIComponent(a.id)});
+ for(const a of offerRows){if(a.offer_type==='estimate'){add(a,'Financial aid estimate','estimate',a._source,a._href);continue}addOffer(a)}
  const ordered=[...bySchool.values()].sort(chronological),uncertainOffer=truncated||ordered.some(r=>interactionChronologyValue(r)<0||r.date_precision==='month'||r.date_precision==='year');
- ordered.forEach((a,i)=>add(a,a.offer_type==='estimate'?'Financial aid estimate':i===0&&!uncertainOffer?'First recorded offer':'Recorded offer','offer',a._source,a._href));
+ ordered.forEach((a,i)=>add(a,i===0&&!uncertainOffer?'First recorded offer':'Recorded offer','offer',a._source,a._href));
  for(const rel of relationships.filter(r=>!r.archived_at&&String(r.status||'').toLowerCase()==='committed')){
   const a=activities.filter(r=>journeyActivityStyle(r)==='commitment'&&String(one(r.colleges)?.id||r.college_id)===String(rel.college_id)).sort(chronological)[0];
   add(a||dated(rel,null),'College commitment','commitment',a?'Recorded interaction':'Confirmed relationship stage',a?'/journey?interaction='+encodeURIComponent(a.id):'/colleges/'+encodeURIComponent(rel.college_id))
