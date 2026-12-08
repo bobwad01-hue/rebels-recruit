@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import vm from 'node:vm';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const ts=createRequire(import.meta.url)('typescript');
+const module={exports:{}};
+vm.runInNewContext(ts.transpileModule(read('lib/action-menu-dismissal.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module,exports:module.exports});
+const {installActionMenuDismissal}=module.exports;
+function fixture({explicit=false,icon=false,text='',controlled=false}={}){
+ const trigger={textContent:text,querySelector:()=>icon?{}:null,focus(){this.focused=true},click(){root.open=false}};
+ const root={open:true,hasAttribute:()=>explicit,querySelector:()=>trigger,contains:e=>e===trigger};
+ return {root,trigger,controlled};
+}
+const offer=fixture({explicit:true}),school=fixture({icon:true}),other=fixture({text:'Offer History'}),account=fixture({controlled:true}),legacy=fixture({text:'⋯'});
+const all=[offer,school,other,account,legacy],listeners=new Map();
+const doc={activeElement:offer.trigger,querySelectorAll:selector=>all.filter(x=>x.root.open&&(selector==='details[open]'?!x.controlled:x.controlled)).map(x=>x.root),addEventListener:(type,fn,capture)=>{assert(capture);listeners.set(type,fn)},removeEventListener:(type,fn,capture)=>{assert(capture);assert.equal(listeners.get(type),fn);listeners.delete(type)}};
+offer.trigger.closest=()=>null;
+const cleanup=installActionMenuDismissal(doc);
+const down=path=>listeners.get('pointerdown')({composedPath:()=>path});
+down([offer.trigger,offer.root]);
+assert(offer.root.open);assert(other.root.open);assert(!school.root.open);assert(!account.root.open);assert(!legacy.root.open);
+down([{}]);assert(!offer.root.open);assert(other.root.open);
+offer.root.open=true;
+let prevented=false,stopped=false;
+listeners.get('keydown')({key:'Escape',preventDefault:()=>{prevented=true},stopPropagation:()=>{stopped=true}});
+assert(!offer.root.open&&offer.trigger.focused&&prevented&&stopped);assert(other.root.open);
+account.root.open=true;down([account.trigger,account.root]);assert(account.root.open);
+down([{}]);assert(!account.root.open);
+offer.root.open=true;doc.activeElement={closest:()=>({contains:()=>false})};prevented=false;
+listeners.get('keydown')({key:'Escape',preventDefault:()=>{prevented=true},stopPropagation:()=>{}});
+assert(offer.root.open&&!prevented);
+cleanup();assert.equal(listeners.size,0);
+assert(read('app/layout.tsx').includes('<ActionMenuDismissal/>'));
+assert(read('components/OffersWorkspace.tsx').includes('data-action-menu className="relative"><summary aria-label="More offer actions"'));
+assert(read('components/ConnectionsBoard.tsx').includes('data-action-menu className="relative"'));
+assert(read('components/AppShell.tsx').includes('data-action-menu-trigger aria-expanded={accountOpen}'));
+console.log('Global action menu outside pointer dismissal, Escape focus restoration, controlled toggles, modal isolation and accordion preservation checks passed.');

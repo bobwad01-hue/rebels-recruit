@@ -248,7 +248,7 @@ export default function ConnectionsBoard({athleteId,initialColleges,initialCoach
     {RECRUITING_JOURNEY.map(s=><option key={s}>{s}</option>)}
    </select><ChevronDown size={14} aria-hidden="true" className="rr-connection-stage-chevron pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"/>
   </span>}
-  {!readOnly&&<details className="relative">
+  {!readOnly&&<details data-action-menu className="relative">
    <summary title="More school actions" className="flex h-11 w-11 cursor-pointer list-none items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-500 sm:h-10 sm:w-10 [&::-webkit-details-marker]:hidden">
     <MoreHorizontal size={18} aria-hidden="true"/><span className="sr-only">More actions for {x?.name||'school'}</span>
    </summary>
