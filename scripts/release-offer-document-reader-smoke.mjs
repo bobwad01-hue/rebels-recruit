@@ -39,3 +39,12 @@ r=parseOfferText(emailLetter,[],'e');
 assert.equal(r.fields.offer_date,'2026-11-06');assert.equal(r.fields.combined_aid,29000);assert(r.fields.aid_conditions.includes('$500/year'));assert(r.fields.aid_conditions.includes('$250/year'));assert(r.fields.renewal_terms.includes('\n2.'));assert(!('other_grants' in r.fields));assert(!('student_loans' in r.fields));
 assert(!parseOfferText(letter.replace('Supporting Resources:','Fri, Nov 6, 11:10 AM\nSupporting Resources:'),[],'e').fields.offer_date);
 console.log('Email date, formatted renewal clauses and unawarded grant opportunities passed.');
+
+// Keep comparison caveats accessible without displacing the offer cards.
+const compareGrid=readFileSync(new URL('../components/OfferCompareGrid.tsx',import.meta.url),'utf8');
+assert(compareGrid.includes('const [considerationsOpen,setConsiderationsOpen]=useState(false)'));
+assert(compareGrid.includes('aria-expanded={considerationsOpen}')&&compareGrid.includes('aria-controls={considerationsId}'));
+assert(compareGrid.includes('absolute right-0 top-full')&&compareGrid.includes('warnings.map((w,i)'));
+assert(compareGrid.includes("document.addEventListener('pointerdown',dismiss)")&&compareGrid.includes("e.key==='Escape'")&&compareGrid.includes('considerationsButton.current?.focus()'));
+assert(!compareGrid.includes('<details open={considerationsOpen}'));
+console.log('Offer comparison considerations default to a compact accessible popover.');
