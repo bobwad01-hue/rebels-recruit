@@ -37,3 +37,15 @@ console.log('Advisor Player Access roster, filters and request modal source chec
 assert(access.includes('w-full table-fixed min-w-[520px]')&&['md:w-[32%]','md:w-[22%]','md:w-[19%]','md:w-[27%]'].every(width=>access.includes(width)),'Player Access column widths must remain fixed across populated and empty status tabs');
 
 assert(access.includes('w-[30%] pl-3 pr-4 sm:pr-5 py-3 text-left')&&access.includes('pl-3 pr-4 sm:pr-5 py-4 align-middle text-left whitespace-nowrap'),'Player Access action heading and links must share left alignment');
+
+const supportFamily=read('app/manage-access/FamilyAccessSection.tsx');
+const supportAdvisor=read('app/manage-access/AdvisorAccessActions.tsx');
+assert(athlete.includes("eq('athlete_user_id',user.id)")&&athlete.includes('athleteCalendarContext(userId)'),'Support reads are scoped to the signed-in athlete');
+assert(athlete.includes('Pending Requests')&&athlete.includes("connections.filter(r=>r.status==='pending')"),'Parent and advisor requests share one pending section');
+assert(athlete.includes("r.status==='revoked'||r.status==='declined'")&&athlete.includes('not a complete activity log'),'History is based on recorded relationship states');
+assert(athlete.includes('Private offer documents must be shared individually')&&athlete.includes('role permissions are not configurable'),'Fixed role and document privacy explanations remain explicit');
+assert(supportFamily.includes("action:'family_status'")&&supportFamily.includes('window.confirm'),'Family changes reuse the existing endpoint and confirm destructive actions');
+assert(supportAdvisor.includes(".eq('athlete_user_id',user.id).eq('status','active').select('id')")&&supportAdvisor.includes('window.confirm'),'Advisor revocation remains athlete scoped and verifies affected row');
+assert(!athlete.includes('Invite Member')&&!athlete.includes('href="/messages?to='),'No unimplemented invitation or messaging shortcuts');
+assert(!supportFamily.includes('permissions:')&&!supportAdvisor.includes('permissions:'),'No changes to granular permissions');
+console.log('Support Team layout, role boundaries, connection history and revocation safeguards verified.');

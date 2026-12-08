@@ -26,15 +26,15 @@ export default function AdvisorInvitationActions({ id, canAccept }: { id: string
       return;
     }
 
-    const { error: updateError } = await client
+    const { error: updateError, data: updated } = await client
       .from('athlete_advisor_assignments')
       .update({ status, responded_at: new Date().toISOString() })
       .eq('id', id)
       .eq('athlete_user_id', user.id)
-      .eq('status', 'pending');
+      .eq('status', 'pending').select('id');
 
-    if (updateError) {
-      setError(updateError.message || 'Unable to update this invitation.');
+    if (updateError || !updated?.length) {
+      setError(updateError?.message || 'Access status changed. Refresh and try again.');
       setBusy(null);
       return;
     }
