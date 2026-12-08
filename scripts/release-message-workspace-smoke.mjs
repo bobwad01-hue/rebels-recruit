@@ -39,3 +39,15 @@ assert(tasks.includes(".in('id',ids).in('athlete_user_id',[...allowed])")&&tasks
 console.log('Consolidated Next Steps workspace and legacy links smoke checks passed.');
 
 assert(page.includes("className={`px-3 py-2 rounded-xl border text-sm font-bold ${mode===m?'bg-slate-900 text-white':'bg-white'}`}")&&tasks.includes("className={`px-3 py-2 rounded-xl border text-sm font-bold ${mode===m?'bg-slate-900 text-white':'bg-white'}`}"),'Message and Next Step recipient modes share navy selection styling');
+
+const {messageRoleLabel,messageDateKey,messageListDate}=module.exports;
+const emptyRows=[{id:'empty',created_at:'2026-03-01'},{id:'active',created_at:'2026-01-01'}];
+assert.equal(visibleMessageConversations(emptyRows,{active:{latest:'2026-02-01',preview:'Hello',unread:0}},'inbox','')[0].id,'active');
+assert.equal(messageRoleLabel('parent'),'Parent / Guardian');assert.equal(messageRoleLabel('advisor'),'Recruiting Advisor');assert.equal(messageRoleLabel('unknown'),'');
+assert.equal(messageDateKey('invalid'),'');assert.equal(messageListDate('invalid'),'');
+assert(page.includes("label:'Archived'")&&page.includes("'RLTNL Support'")&&page.includes("tab==='support'?[]:visibleMessageConversations")&&page.includes("tab==='support'&&!parentPreview"),'Separate inbox, archive and support tabs');
+assert(page.includes("setTab('support');setSupportId(platformThread)")&&page.includes("qs.get('tab')==='tasks'"),'Support and staff task deep links preserved');
+assert(page.includes("data-message-menu")&&page.includes("setArchived(selected,!selected.archived_at)")&&page.includes("messageDateKey(currentMessages[index-1].created_at)"),'Archive menu and date separators');
+assert(page.includes('<AthleteAvatar')&&page.includes('participant_profiles:')&&page.includes('messageRoleLabel(person?.app_role)'),'Scoped profile avatar and account role presentation');
+assert(page.includes('rr-inbox-has-unread')&&page.includes('btn btn-red rr-inbox-send'),'Unread and enabled send presentation');
+console.log('Cross-role message tabs, active-first sorting, scoped profile presentation, and compact history checks passed.');
