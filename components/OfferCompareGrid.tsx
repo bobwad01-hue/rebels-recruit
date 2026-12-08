@@ -2,7 +2,7 @@
 import {useState} from 'react';
 import type {ReactNode} from 'react';
 import Link from 'next/link';
-import {Check,ArrowUpRight} from 'lucide-react';
+import {Check,ArrowUpRight,ChevronDown} from 'lucide-react';
 import {CollegeLogo} from '@/components/RebelsRecruitUI';
 import {offerTotals,offerSpecificConsiderations,offerQuoteLabel,offerTypeLabel,offerStatusLabel,sortOffersByRank,offerAffordability} from '@/lib/offer-review';
 import SchoolFitCompatibility from '@/components/SchoolFitCompatibility';
@@ -29,6 +29,7 @@ function Affordability({chosen}:{chosen:any[]}){
 export default function OfferCompareGrid({offers,ranks={},showNotes=false,athleteId}:{offers:any[];ranks?:Record<string,number>;showNotes?:boolean;athleteId?:string}){
  const ordered=[...offers].sort((a,b)=>sortOffersByRank(a,b,ranks));
  const [selection,setSelection]=useState<string[]|null>(null);
+ const [considerationsOpen,setConsiderationsOpen]=useState(true);
  const selected=selection??ordered.slice(0,3).map(o=>o.id);
  const chosen=ordered.filter(o=>selected.includes(o.id)).slice(0,3);
  const warnings=offerSpecificConsiderations(chosen);
@@ -42,8 +43,27 @@ export default function OfferCompareGrid({offers,ranks={},showNotes=false,athlet
  {title:'Athletic Opportunity & School Fit',open:false,rows:[row('Athletic opportunity / culture',o=>known(o.athletic_opportunity)),row('Academic and campus fit',o=>known(o.academic_notes)),...(athleteId?[row('School Fit (published school data)',o=><SchoolFitCompatibility athleteId={athleteId} school={one(o.colleges)} compact/>)]:[]),...(showNotes?[row('My Notes',o=>known(o.notes))]:[])]}
  ];
  return <section className="card p-4 sm:p-5 space-y-5 min-w-0"><div><h2 className="font-black text-lg">Compare Offers Side-by-Side</h2><p className="text-sm text-slate-600 mt-1">Choose up to three recorded offers.</p></div><div className="flex flex-wrap gap-2">{ordered.map(o=><button key={o.id} type="button" aria-pressed={chosen.some(c=>c.id===o.id)} disabled={!chosen.some(c=>c.id===o.id)&&chosen.length>=3} className={'btn inline-flex items-center gap-1 '+(chosen.some(c=>c.id===o.id)?'btn-red':'')} onClick={()=>setSelection(chosen.some(c=>c.id===o.id)?chosen.filter(c=>c.id!==o.id).map(c=>c.id):[...chosen.map(c=>c.id),o.id])}>{chosen.some(c=>c.id===o.id)&&<Check size={15} aria-hidden="true"/>}{name(o)}</button>)}</div>{chosen.length<2?<p className="text-sm text-slate-500">Select at least two offers to compare.</p>:<>
- {warnings.length>0&&<div className="rounded-lg bg-amber-50 border border-amber-100 p-3 text-sm text-amber-900 space-y-2"><strong>Comparison Considerations</strong>{warnings.map((w,i)=><div key={i}><p className="font-semibold">{w.title}</p><p>{w.detail}</p></div>)}</div>}
- <section className="space-y-3"><h3 className="font-black text-lg">Your Offer Comparison</h3><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{chosen.map(o=>{const t=offerTotals(o);return <article key={o.id} className="rounded-xl border p-3 min-w-0 space-y-3"><Heading offer={o} rank={ranks[o.college_id]}/><p className="text-xs text-slate-600">{offerTypeLabel(o.offer_type)} · {o.cost_year||'Cost year not recorded'}</p><div><p className="text-xs text-slate-600">Annual Net Cost</p><p className="text-2xl font-black">{money(t.net)}</p></div><p className="text-sm font-semibold text-green-700">{money(t.aid)} <span className="text-xs">scholarships & grants</span></p><Coverage value={t.coverage}/><div className="border-t pt-2 text-xs"><p>Additional expenses: {money(t.extra)}</p>{t.adjustedNet!==null&&<p className="font-bold mt-1">Adjusted annual net cost: {money(t.adjustedNet)}</p>}</div></article>})}</div><p className="text-xs text-slate-500">Recorded estimates only; no lowest-cost recommendation is made.</p></section>
+ {warnings.length>0&&<details open={considerationsOpen} onToggle={e=>setConsiderationsOpen(e.currentTarget.open)} className="group rounded-lg bg-amber-50 border border-amber-100 p-3 text-sm text-amber-900"><summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-bold [&::-webkit-details-marker]:hidden"><span>Comparison Considerations ({warnings.length})</span><ChevronDown size={16} className="shrink-0 transition-transform group-open:rotate-180" aria-hidden="true"/></summary><div className="mt-3 space-y-2">{warnings.map((w,i)=><div key={i}><p className="font-semibold">{w.title}</p><p>{w.detail}</p></div>)}</div></details>}
+ <section className="space-y-3"><h3 className="font-black text-lg">Your Offer Comparison</h3><div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{chosen.map(o=>{
+ const t=offerTotals(o);
+ return <article key={o.id} className="rounded-xl border p-3 min-w-0 flex flex-col gap-3">
+  <Heading offer={o} rank={ranks[o.college_id]}/>
+  <p className="text-xs text-slate-600">{offerTypeLabel(o.offer_type)} · {o.cost_year||'Cost year not recorded'}</p>
+  <div className="rounded-lg bg-slate-50 p-3 space-y-2">
+   <div><p className="text-xs text-slate-600">Annual Net Cost</p><p className="text-2xl font-black tabular-nums break-words">{money(t.net)}</p></div>
+   <div><p className="text-xs text-slate-600">Estimated 4-Year Net Cost</p><p className="text-lg font-bold tabular-nums break-words">{money(t.fourYear)}</p></div>
+  </div>
+  <p className="text-sm font-semibold text-green-700">{money(t.aid)} <span className="text-xs">scholarships & grants</span></p>
+  <div><p className="text-xs text-slate-600 mb-1">Scholarship &amp; Grant Coverage</p><Coverage value={t.coverage}/></div>
+  <div className="mt-auto border-t pt-3">
+   <p className="text-xs text-slate-600">Additional expenses: {money(t.extra)}</p>
+   {t.adjustedNet!==null&&<div className="mt-2 rounded-lg bg-slate-100 p-3 space-y-2">
+    <div><p className="text-xs font-semibold text-slate-700">Adjusted Annual Net Cost</p><p className="text-2xl font-black tabular-nums break-words">{money(t.adjustedNet)}</p></div>
+    <div><p className="text-xs text-slate-600">Adjusted 4-Year Net Cost</p><p className="text-lg font-bold tabular-nums break-words">{money(t.adjustedFourYear)}</p></div>
+    <p className="text-xs text-slate-600">Includes recorded additional expenses.</p>
+   </div>}
+  </div>
+ </article>})}</div><p className="text-xs text-slate-500">Four-year estimates assume unchanged costs and aid. Net costs exclude loans and work-study.</p></section>
  <section className="rounded-xl border p-4 space-y-3"><h3 className="font-black text-lg">Annual Cost Breakdown</h3><div className="flex flex-wrap gap-4 text-xs"><span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-green-600"/>Scholarships & grants</span><span className="flex items-center gap-1"><span className="w-3 h-3 rounded bg-slate-500"/>Remaining cost</span></div>{chosen.map(o=>{const t=offerTotals(o);return <div key={o.id} className="space-y-1"><div className="flex justify-between gap-2 text-sm"><strong>{name(o)}</strong><strong>{money(t.total)}</strong></div>{t.total!==null&&t.total>0&&t.aid!==null&&t.aid<=t.total?<><div className="flex h-6 rounded overflow-hidden" style={{width:t.total/maxCost*100+'%'}}><div className="bg-green-600" style={{width:t.aid/t.total*100+'%'}}/><div className="bg-slate-500 flex-1"/></div><div className="flex flex-wrap gap-x-4 text-xs text-slate-600"><span>Aid: {money(t.aid)}</span><span>Remaining: {money(t.net)}</span></div></>:<p className="text-xs text-slate-500">Breakdown unavailable; confirm total and aid.</p>}</div>})}<p className="text-xs text-slate-500">Common dollar scale. Excludes additional expenses, loans and work-study.</p></section>
  <Affordability chosen={chosen}/>
  <section className="space-y-3"><h3 className="font-black text-lg">Detailed Comparison</h3><p className="text-xs text-slate-500">Expand sections for details. On smaller screens, scroll tables horizontally; row labels stay visible. School headings repeat in each section.</p>{groups.map(g=><details key={g.title} open={g.open} className="rounded-xl border p-3"><summary className="cursor-pointer font-bold text-sm">{g.title}</summary><div className="mt-3"><ComparisonTable chosen={chosen} rows={g.rows} ranks={ranks} showNotes={showNotes}/>{g.title==='Additional Financial Resources'&&<p className="mt-2 text-xs text-slate-500">Balances exclude additional expenses. Loans and work-study are not scholarships.</p>}</div></details>)}</section>
