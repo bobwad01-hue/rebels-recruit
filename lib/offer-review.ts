@@ -99,3 +99,24 @@ export function offerComparisonWarnings(offers:any[]){
 export function offerQuoteLabel(basis:any){
  return basis==='financed'?'Quoted balance includes loans or work-study':basis==='net'?'Quoted balance excludes financing':'Quoted balance financing not confirmed';
 }
+
+export function effectiveOfferImportValue(offer:any,key:string){
+ return key==='annual_cost'?offerTotals(offer).total:key==='combined_aid'?offerTotals(offer).aid:offer[key]??null;
+}
+function sameImportValue(a:any,b:any){
+ return String(a??'')===String(b??'');
+}
+export function offerImportSelection(draft:any,key:string,current:any,imported:any){
+ const value=effectiveOfferImportValue(draft,key);
+ return sameImportValue(value,current)?'existing':sameImportValue(value,imported)?'imported':'edited';
+}
+export function keepOfferImportValue(draft:any,existing:any,key:string){
+ const restored=applyOfferImportChoice(draft,key,existing[key]??null);
+ const original=effectiveOfferImportValue(existing,key);
+ // Restore the original raw total (including null) when the breakdown still yields it.
+ // If other edits changed the breakdown, explicitly restore the known original total.
+ if((key==='annual_cost'||key==='combined_aid')&&original!==null&&!sameImportValue(effectiveOfferImportValue(restored,key),original)){
+  return applyOfferImportChoice(restored,key,original);
+ }
+ return restored;
+}

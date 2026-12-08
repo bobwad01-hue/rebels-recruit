@@ -87,3 +87,20 @@ console.log('Offer entry formatting, optional first-offer prompt and compact lay
 const adjusted=offerReview.offerTotals({entry_method:'summary',annual_cost:53000,combined_aid:30000,additional_annual_expenses:800,student_loans:5500,work_study:2000});assert.equal(adjusted.net,23000);assert.equal(adjusted.adjustedNet,23800);assert.equal(adjusted.adjustedFourYear,95200);assert.equal(adjusted.afterResources,15500);assert.equal(offerReview.offerTotals({annual_cost:53000,combined_aid:30000}).adjustedNet,null);assert.equal(offerReview.offerTotals({annual_cost:53000,combined_aid:30000,additional_annual_expenses:0}).adjustedNet,23000);assert.equal(offerReview.offerTotals({additional_annual_expenses:800}).adjustedNet,null);assert(offerPage.includes('additional_annual_expenses'));assert(offerWorkspace.includes('moneyInput("additional_annual_expenses")'));console.log('Optional additional annual expenses preserve reported costs and unknown values.');
 
 const importedChoices=offerReview.offerImportChoices(legacyItemized,{combined_aid:31000,entry_method:'summary'});assert.equal(importedChoices.length,1);assert.equal(importedChoices[0].current,31750);assert.equal(offerReview.offerTotals(legacyItemized).aid,31750);assert.equal(offerReview.offerTotals(offerReview.applyOfferImportChoice(legacyItemized,'combined_aid',31000)).aid,31000);assert.equal(offerReview.offerComparisonWarnings([{cost_year:'2026–27'},{cost_year:'2028–29'}]).length,2);assert.equal(offerReview.offerComparisonWarnings([{cost_year:'2028–29',additional_annual_expenses:0},{cost_year:'2028–29',additional_annual_expenses:800}]).length,0);console.log('Revision choices and comparison warnings passed.');
+
+const originalSelection={entry_method:'itemized',tuition_fees:44940,housing_meals:11848,other_costs:0,academic_aid:28000,athletic_aid:3000,other_grants:750,combined_aid:null};
+assert.equal(offerReview.offerImportSelection(originalSelection,'combined_aid',31750,31000),'existing');
+const importedSelection=offerReview.applyOfferImportChoice(originalSelection,'combined_aid',31000);
+assert.equal(offerReview.offerImportSelection(importedSelection,'combined_aid',31750,31000),'imported');
+assert.equal(offerReview.offerTotals(importedSelection).net,25788);
+const restoredSelection=offerReview.keepOfferImportValue(importedSelection,originalSelection,'combined_aid');
+assert.equal(restoredSelection.combined_aid,null);
+assert.equal(offerReview.offerTotals(restoredSelection).aid,31750);
+assert.equal(offerReview.offerTotals(restoredSelection).net,25038);
+assert.equal(offerReview.offerImportSelection(restoredSelection,'combined_aid',31750,31000),'existing');
+assert.equal(offerReview.offerImportSelection({...originalSelection,other_grants:500},'combined_aid',31750,31000),'edited');
+assert.equal(offerReview.offerTotals(offerReview.keepOfferImportValue({...originalSelection,other_grants:500},originalSelection,'combined_aid')).aid,31750);
+assert.equal(offerReview.offerImportSelection({},'offer_type',null,'written'),'existing');
+assert.equal(offerReview.offerImportSelection({offer_type:'written'},'offer_type',null,'written'),'imported');
+assert(offerWorkspace.includes("aria-pressed={selection==='existing'}")&&offerWorkspace.includes("aria-pressed={selection==='imported'}"));
+console.log('Offer revision selections use effective totals, visibly reflect defaults, and restore original itemized values.');
