@@ -119,3 +119,6 @@ console.log('Final School Fit copy, sticky comparison headers, section order and
  assert.match(athlete,/\{result.evaluated\} of \{result.requested\} preferences evaluated/);
  assert.match(fitModal,/\{fitInfo.evaluated\} of \{fitInfo.requested\} preferences evaluated/);
  console.log('School Fit coverage remains textual without misleading progress bars.');
+
+const athleteDiscoveryHeading=read('app/discover/page.tsx');
+assert(athleteDiscoveryHeading.includes('className="flex flex-wrap items-center gap-x-3 gap-y-1"><h2 className="text-xl font-black">{g.title}</h2>{g.items.length>3&&<button')&&athleteDiscoveryHeading.includes('aria-expanded={!!expanded[g.key]}')&&athleteDiscoveryHeading.includes('expanded[g.key]?"Show Less":"See All"'),'Athlete recommendation expansion sits beside its heading and retains toggle behavior');
