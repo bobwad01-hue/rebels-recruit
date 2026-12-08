@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
-import {parseOfferText} from '../lib/offer-document-parser.mjs';
+import {parseOfferText,readableOfferText} from '../lib/offer-document-parser.mjs';
 const schools=[{id:'m',name:'Midland University'},{id:'b',name:'Briar Cliff University'}];
 let r=parseOfferText('Midland University\n2028-29 academic year\nTotal annual cost: $56,788\nTotal scholarships & grants: $31,750\nStudent loans: $5,500\nDecision deadline: 12/31/2026',schools);
 assert.equal(r.schoolId,'m');assert.equal(r.fields.annual_cost,56788);assert.equal(r.fields.combined_aid,31750);assert.equal(r.fields.student_loans,5500);assert.equal(r.fields.decision_deadline,'2026-12-31');assert.equal(r.fields.cost_year,'2028–29');
@@ -27,3 +27,9 @@ console.log('Three anonymized offer layouts passed: two-column estimate, itemize
 r=parseOfferText(estimateDoc+'\nAll Students who are approved and choose to live off campus before reaching 91 credits will have their financial aid reduced by $6,000/year\n', [{id:'e',name:'Example University'}]);assert.equal(r.fields.additional_annual_expenses,800);assert(r.fields.cost_scope.includes('$400 per semester'));assert(r.fields.renewal_terms.includes('$6,000/year'));assert.equal(r.fields.annual_cost,53000);
 r=parseOfferText(estimateDoc.replace('Date: 12/5/2026','Date: 12/5/2026\nActual amounts may vary based on FAFSA results, housing, and enrollment status.'),[{id:'e',name:'Example University'}]);assert(r.fields.aid_conditions.includes('FAFSA'));assert(r.fields.aid_conditions.includes('Work-study'));assert.equal(r.fields.additional_annual_expenses,800);
 console.log('Additional annual expenses and durable source conditions passed.');
+
+assert(!readableOfferText('f\n£ 2\nH iil\nH H H\nl | 8 gl 5'));
+assert(readableOfferText('Example University: you have been awarded a scholarship for the academic year.'));
+r=parseOfferText(unofficialDoc.replace('All numbers subject to change.','All numbers are subject to change until official transcripts, test scores, and FAFSA are received and reviewed. This unofficial offer is based on the unofficial transcripts you provided. Tuition and room/board are subject to a 2-3% increase after October board meetings.'),[],'e');
+assert(r.fields.aid_conditions.includes('official transcripts'));assert(r.fields.aid_conditions.includes('FAFSA completion'));assert(r.fields.cost_scope.includes('2-3% increase'));assert(r.fields.cost_scope.includes('Reported total preserved'));assert.equal(r.fields.annual_cost,48003);
+console.log('OCR text quality gate and durable disclosures passed.');

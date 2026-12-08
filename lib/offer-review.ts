@@ -76,3 +76,26 @@ export function formatOfferAmount(value:unknown):string{
 export function shouldPromptOfferEntry(previous:string,next:string,hasRecord:boolean,archived:boolean){
  return next==='Offer'&&previous!=='Offer'&&!hasRecord&&!archived;
 }
+
+export function offerImportChoices(existing:any,fields:Record<string,any>){
+ if(!existing)return [];
+ const totals=offerTotals(existing);
+ return Object.entries(fields).filter(([key,value])=>key!=='entry_method'&&value!=null&&value!=='').map(([key,value])=>{
+  const current=key==='annual_cost'?totals.total:key==='combined_aid'?totals.aid:existing[key];
+  return {key,current:current??null,value,same:current!=null&&current!==''&&String(current)===String(value)};
+ }).filter(x=>!x.same);
+}
+export function applyOfferImportChoice(draft:any,key:string,value:any){
+ return {...draft,[key]:value};
+}
+export function offerComparisonWarnings(offers:any[]){
+ if(offers.length<2)return [];
+ const years=new Set(offers.map(o=>o.cost_year).filter(Boolean));
+ const warnings:string[]=[];
+ if(years.size>1||offers.some(o=>!o.cost_year))warnings.push('Cost academic years differ or are missing. These offers may not reflect the same enrollment year.');
+ if(offers.some(o=>offerTotals(o).extra===null))warnings.push('Additional annual expenses are unknown for one or more schools. Adjusted costs may not be directly comparable.');
+ return warnings;
+}
+export function offerQuoteLabel(basis:any){
+ return basis==='financed'?'Quoted balance includes loans or work-study':basis==='net'?'Quoted balance excludes financing':'Quoted balance financing not confirmed';
+}
