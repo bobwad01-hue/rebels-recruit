@@ -50,3 +50,9 @@ assert(p.indexOf('Needs Follow-Up')>p.indexOf('Your Upcoming Events')&&p.include
 assert(p.includes("past={scope==='past'} allowDistance={athleteView||scope!=='past'}"),'Athlete Past Events retains historical dates and enables distance');
 assert(p.includes("if(distanceFilter==='1'&&minutes>60)")&&p.includes("if(distanceFilter==='8plus'&&minutes<=480)")&&p.includes("setDistanceFilter('all')"),'Existing distance thresholds and reset behavior remain');
 console.log('Athlete Events tabs, simplified overview, follow-up ordering and past distance filters passed.');
+
+const calModule={exports:{}};vm.runInNewContext(ts.transpileModule(read('lib/recruiting-calendar.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:calModule,exports:calModule.exports,Date,Intl,Map});const cal=calModule.exports;
+assert.equal(cal.calendarDays('2026-12-08','month').length,35);assert.equal(cal.calendarDays('2026-12-08','week')[0],'2026-12-06');assert.equal(cal.moveCalendar('2026-12-31','month',1),'2027-01-01');assert.equal(cal.calendarDays('2026-12-08','agenda').length,30);
+const item={id:'event:one',title:'Camp',date:'2026-12-08',endDate:'2026-12-10',category:'event'};assert.equal(cal.scheduleForDay([item],'2026-12-09').length,1);assert.equal(cal.scheduleForDay([item],'2026-12-11').length,0);assert.equal(cal.uniqueSchedule([item,item]).length,1);assert(cal.exportCalendarItem(item).includes('DTEND;VALUE=DATE:20261211'));
+assert(p.includes('title="Calendar"')&&p.includes('<RecruitingCalendar')&&p.indexOf('<RecruitingCalendar')<p.indexOf('Your Upcoming Events'));assert(read('components/AppShell.tsx').includes("'/events','Calendar',CalendarDays"));assert(parent.includes('<RecruitingCalendar')&&advisorEvents.includes('athleteIds={[...allowedIds]}'));
+console.log('Consolidated calendar views, date ranges, deduplication, all-day export and role-scoped integration verified.');
