@@ -34,3 +34,6 @@ console.log('Journey polish and Parent read-only regression checks passed.');
 
 assert.doesNotMatch(parent,/Why this matters:/,'Parent Journey should not repeat instructional banners');
 assert.match(parent,/recruiting activity and relationship history\./,'Parent Journey uses concise subtitle');
+
+assert(!athlete.includes('What this means:')&&!athlete.includes('Activity does not move a school automatically.'));
+assert(athlete.includes('Earliest known date')&&athlete.includes('Back to By School')&&athlete.includes('Recorded events / visits'));

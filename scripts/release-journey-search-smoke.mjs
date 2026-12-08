@@ -58,3 +58,5 @@ const sg=views.journeySchoolGroups(history,[{...base,status:'Offer'},{college_id
 assert.equal(views.filterJourneySchools(sg,'active','activity','',{}).length,1);assert.equal(views.filterJourneySchools(sg,'archived','name','',{}).length,1);assert.equal(views.filterJourneySchools(sg,'top','rank','',{s:1})[0].school.id,'s');
 assert(athlete.includes('Back to By School')&&athlete.includes('Earliest known date')&&athlete.includes('visibleSchools.map')&&!athlete.includes('What this means:'));
 console.log('Journey final polish: conservative historical attendance, offer-stage separation, earliest known date, deduplicated event evidence and school views verified.');
+
+assert.equal(h.filterJourney([importedCamp],{...filter,query:'',school:'',coach:'',kind:'event',type:'',source:'',direction:'',bounds:{from:'',to:''},categoryFor:i=>views.journeyEventKind(i)?'event':h.journeyCategory(i)}).length,1);

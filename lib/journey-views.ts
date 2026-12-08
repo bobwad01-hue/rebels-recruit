@@ -49,12 +49,12 @@ export function deriveJourneyMilestones(activities:any[],offers:any[],events:any
  function first(rows:any[],title:string,kind:string){const sorted=[...rows].sort(chronological);if(!sorted.length)return;const uncertain=truncated||sorted.some(r=>interactionChronologyValue(r)<0||r.date_precision==='month'||r.date_precision==='year');const r=sorted[0];add(r,(uncertain?'Recorded ': 'First recorded ')+title,kind,'Recorded interaction','/journey?interaction='+encodeURIComponent(r.id))}
  first(activities.filter(r=>/^(email sent|phone call|video call|text|x\/twitter dm|instagram dm|coach contacted me|email received)$/.test(typeOf(r))),'recruiting contact','contact');
  first(activities.filter(isJourneyCoachResponse),'coach response','response');
- for(const [kind,pattern,title] of [['camp',/^(college camp|prospect camp|camp)$/,'prospect camp'],['visit',/^(campus visit|college visit|official visit|unofficial visit)$/,'campus visit']] as const){
+ for(const [kind,title] of [['camp','prospect camp'],['visit','campus visit']] as const){
   const recorded=activities.filter(r=>journeyEventKind(r)===kind).map(r=>({...r,_source:/^Imported Other$/i.test(String(r.type))?'Imported attendance record':'Recorded interaction',_href:'/journey?interaction='+encodeURIComponent(r.id)}));
   const completed=events.filter(r=>journeyEventKind(r,true)===kind&&r.date&&String(r.date)<=today).map(r=>({...dated(r,r.date),_source:'Saved event debrief',_href:'/events/'+encodeURIComponent(r.id)+'/prep'}));
   const rows=[...recorded,...completed].sort(chronological);if(rows.length){const a=rows[0],uncertain=truncated||rows.some(r=>interactionChronologyValue(r)<0||r.date_precision==='month'||r.date_precision==='year');add(a,(uncertain?'Recorded ':'First recorded ')+title,kind,a._source,a._href)}
  }
- const offerRows=offers.filter(r=>!r.offer_date||String(r.offer_date)<=today).filter(r=>['verbal','written','final','estimate'].includes(String(r.offer_type||'')) ).map(r=>({...dated(r,r.offer_date),_source:r.offer_type==='estimate'?'Recorded financial estimate':'Recorded offer',_href:'/offers?school='+encodeURIComponent(r.college_id)}));
+ const offerRows=offers.filter(r=>!r.offer_date||String(r.offer_date)<=today).filter(r=>['verbal','written','final','estimate'].includes(String(r.offer_type||''))).map(r=>({...dated(r,r.offer_date),_source:r.offer_type==='estimate'?'Recorded financial estimate':'Recorded offer',_href:'/offers?school='+encodeURIComponent(r.college_id)}));
  const bySchool=new Map<string,any>();
  function addOffer(a:any){const id=String(one(a.colleges)?.id||a.college_id||'');if(!id)return;const old=bySchool.get(id);if(!old||chronological(a,old)<0)bySchool.set(id,a)}
  for(const a of activities.filter(r=>journeyActivityStyle(r)==='offer'))addOffer({...a,_source:'Recorded interaction',_href:'/journey?interaction='+encodeURIComponent(a.id)});
