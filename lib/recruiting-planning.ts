@@ -112,3 +112,18 @@ export function schoolPlaybookAction({school,move,offer,offersAvailable,today,co
  if(move?.kind==='missing_coach'||move?.kind==='introduction')return move;
  const a=stageActions[status];return a?{title:a[0],detail:a[1],href:a[2],action:a[3],priority:move?.priority??0}:move||{title:'Review your next step',detail:'Review recorded relationship history.',href:base,action:'Review Relationship',priority:0};
 }
+
+/** Presentation only: recommendations keep their existing destination and ranking. */
+export function nextMoveActionLabel(move:{kind:string;action:string;href:string}){
+ if(move.kind==='task')return 'Mark Complete';
+ if(move.kind==='offer_review')return 'Review My Offers';
+ if(move.kind==='offer_deadline')return 'Review Offer';
+ if(move.kind==='event_followup')return 'Complete Follow-Up';
+ if(move.kind==='missing_coach')return 'Find a Coach';
+ if(move.action==='Review Coach Relationship')return 'Review Coach';
+ return move.action;
+}
+export function offerGapMetrics(gaps?:{missing:number;incomplete:number;unknownDeadlines:number}){
+ if(!gaps)return [];
+ return [{label:'Missing offer records',value:gaps.missing},{label:'Offers needing financial details',value:gaps.incomplete},{label:'Unknown decision deadlines',value:gaps.unknownDeadlines}].filter(item=>Number.isInteger(item.value)&&item.value>0);
+}

@@ -153,3 +153,14 @@ assert.equal(plan.goalAction('Review and compare scholarship offers').href,'/off
 console.log('Calendar-day contact age, stage-specific playbooks and monthly goal actions passed.');
 
 assert.equal(plan.schoolPlaybookAction({...stageInput,committed:true}).priority,0,'Other schools should not prompt offer decisions after commitment');
+
+const gapMove=buildSmartNextMoves({colleges:schools,offers:[{college_id:'s1',status:'considering'}]}).find(m=>m.kind==='offer_review');
+assert.equal(gapMove.offerGaps.missing,1);assert.equal(gapMove.offerGaps.incomplete,1);assert.equal(gapMove.offerGaps.unknownDeadlines,1);
+assert.equal(plan.offerGapMetrics(gapMove.offerGaps).length,3);
+assert.equal(plan.offerGapMetrics({missing:0,incomplete:0,unknownDeadlines:0}).length,0);
+assert.equal(plan.offerGapMetrics(undefined).length,0);
+assert.equal(plan.nextMoveActionLabel(gapMove),'Review My Offers');
+assert.equal(plan.nextMoveActionLabel({kind:'stale',action:'Review Coach Relationship',href:'/coaches/c'}),'Review Coach');
+assert.equal(plan.nextMoveActionLabel({kind:'reply',action:'Review Email',href:'/coaches/c'}),'Review Email');
+assert.equal(plan.nextMoveActionLabel({kind:'task',action:'Review Next Step',href:'/game-plan'}),'Mark Complete');
+console.log('Adaptive recommendation metrics, specific action labels and unknown-data handling passed.');
