@@ -120,3 +120,28 @@ export function keepOfferImportValue(draft:any,existing:any,key:string){
  }
  return restored;
 }
+
+export function applyNewOfferInformation(draft:any,existing:any,fields:Record<string,any>){
+ let next={...draft};
+ for(const {key,current,value} of offerImportChoices(existing,fields)){
+  if(!sameImportValue(current,null)||!sameImportValue(effectiveOfferImportValue(next,key),null))continue;
+  const candidate=applyOfferImportChoice(next,key,value);
+  const before=offerTotals(next),after=offerTotals(candidate);
+  // Filling blanks must not change already-known totals, net cost or coverage.
+  if(['total','aid','net','coverage'].some(k=>(before as any)[k]!=null&&(before as any)[k]!== (after as any)[k]))continue;
+  next=candidate;
+ }
+ return next;
+}
+export function offerHistoryRows(current:any,revisions:any[]){
+ const sorted=revisions.filter(r=>r.offer_id===current.id).slice().sort((a,b)=>String(b.recorded_at).localeCompare(String(a.recorded_at)));
+ const keys=['offer_type','offer_date','cost_year','status','deadline_kind','decision_deadline','entry_method','quote_basis','annual_cost','combined_aid',...COST_FIELDS,...AID_FIELDS,'additional_annual_expenses','quoted_balance','student_loans','work_study','cost_scope','aid_conditions','renewal_terms','athletic_opportunity','academic_notes','notes'];
+ return sorted.map((r,i)=>{
+  const old=r.snapshot,newer=i===0?current:sorted[i-1].snapshot;
+  if(!old||!newer)return {...r,changes:[],financial:[],available:false};
+  const a=offerTotals(old),b=offerTotals(newer);
+  const financial=['total','aid','net','coverage','adjustedNet'].map(key=>({key,from:(a as any)[key],to:(b as any)[key]})).filter(x=>!sameImportValue(x.from,x.to));
+  const changes=keys.map(key=>({key,from:old[key]??null,to:newer[key]??null})).filter(x=>!sameImportValue(x.from,x.to));
+  return {...r,changes,financial,available:true};
+ });
+}

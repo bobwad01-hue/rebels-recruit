@@ -33,3 +33,9 @@ assert(readableOfferText('Example University: you have been awarded a scholarshi
 r=parseOfferText(unofficialDoc.replace('All numbers subject to change.','All numbers are subject to change until official transcripts, test scores, and FAFSA are received and reviewed. This unofficial offer is based on the unofficial transcripts you provided. Tuition and room/board are subject to a 2-3% increase after October board meetings.'),[],'e');
 assert(r.fields.aid_conditions.includes('official transcripts'));assert(r.fields.aid_conditions.includes('FAFSA completion'));assert(r.fields.cost_scope.includes('2-3% increase'));assert(r.fields.cost_scope.includes('Reported total preserved'));assert.equal(r.fields.annual_cost,48003);
 console.log('OCR text quality gate and durable disclosures passed.');
+
+const emailLetter=letter.replace('Supporting Resources:', 'Fri, Nov 6, 2026, 1110AM\nThe athletic scholarship conditions of the agreement are as follows.\nThe student-athlete shall:\n1. Meet eligibility requirements.\n2. Maintain academic progress.\nWhen you are ready to accept this scholarship offer\nSupporting Resources:\nCampus Visit Grant\nRegister for an official visit.\n$2,000 ($500/year)\nACT /SAT Scores\nSubmit test scores.\n$1,000 ($250/year)\nFederal Pell Grant');
+r=parseOfferText(emailLetter,[],'e');
+assert.equal(r.fields.offer_date,'2026-11-06');assert.equal(r.fields.combined_aid,29000);assert(r.fields.aid_conditions.includes('$500/year'));assert(r.fields.aid_conditions.includes('$250/year'));assert(r.fields.renewal_terms.includes('\n2.'));assert(!('other_grants' in r.fields));assert(!('student_loans' in r.fields));
+assert(!parseOfferText(letter.replace('Supporting Resources:','Fri, Nov 6, 11:10 AM\nSupporting Resources:'),[],'e').fields.offer_date);
+console.log('Email date, formatted renewal clauses and unawarded grant opportunities passed.');

@@ -104,3 +104,14 @@ assert.equal(offerReview.offerImportSelection({},'offer_type',null,'written'),'e
 assert.equal(offerReview.offerImportSelection({offer_type:'written'},'offer_type',null,'written'),'imported');
 assert(offerWorkspace.includes("aria-pressed={selection==='existing'}")&&offerWorkspace.includes("aria-pressed={selection==='imported'}"));
 console.log('Offer revision selections use effective totals, visibly reflect defaults, and restore original itemized values.');
+
+const historyBase={...legacyItemized,id:'history-test',offer_type:null,renewal_terms:''};
+const historyNew={...historyBase,offer_type:'written',renewal_terms:'Maintain eligibility'};
+const historyRows=offerReview.offerHistoryRows(historyNew,[{id:'r1',offer_id:'history-test',snapshot:historyBase,recorded_at:'2026-12-08'}]);
+assert.equal(historyRows[0].financial.length,0);assert.equal(historyRows[0].changes.length,2);
+const financialHistory=offerReview.offerHistoryRows({...historyNew,combined_aid:33000},[{id:'r2',offer_id:'history-test',snapshot:historyNew,recorded_at:'2026-12-09'},{id:'r1',offer_id:'history-test',snapshot:historyBase,recorded_at:'2026-12-08'}]);
+assert.equal(financialHistory[0].financial.find(x=>x.key==='aid').to,33000);assert.equal(financialHistory[1].financial.length,0);
+const bulk=offerReview.applyNewOfferInformation(historyBase,historyBase,{combined_aid:31000,offer_type:'written',renewal_terms:'Maintain eligibility',student_loans:5500});
+assert.equal(offerReview.offerTotals(bulk).aid,31750);assert.equal(bulk.offer_type,'written');assert.equal(bulk.renewal_terms,'Maintain eligibility');assert.equal(bulk.student_loans,5500);
+assert.equal(offerReview.applyNewOfferInformation({...historyBase,offer_type:'verbal'},historyBase,{offer_type:'written'}).offer_type,'verbal');
+console.log('Offer history diffs and safe bulk import passed.');
