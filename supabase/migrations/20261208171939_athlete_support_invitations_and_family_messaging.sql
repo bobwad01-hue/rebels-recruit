@@ -20,8 +20,10 @@ revoke all on public.support_invitations from anon,authenticated,public;
 grant select,insert,update on public.support_invitations to service_role;
 
 -- Notifications do not disclose the recipient's account existence to the sender.
+-- Definer is required for the narrowly scoped auth.users verified-email lookup;
+-- execution is explicitly limited to the backend service role.
 create function public.notify_support_invitation(invite_id uuid) returns void
-language sql security invoker set search_path='' as $$
+language sql security definer set search_path='' as $$
  insert into public.notifications(user_id,title,body,kind,url,scheduled_for)
  select u.id,'Support Team invitation','An athlete invited you to join their recruiting support team. Review the invitation before accepting.','access_request','/support-invitations',now()
  from public.support_invitations i
@@ -36,7 +38,7 @@ grant execute on function public.notify_support_invitation(uuid) to service_role
 -- The service-only acceptance function locks the invitation and commits the
 -- relationship + status together. It never grants a new account role.
 create function public.respond_support_invitation(invite_id uuid, actor uuid, decision text) returns text
-language plpgsql security invoker set search_path='' as $$
+language plpgsql security definer set search_path='' as $$
 declare i public.support_invitations%rowtype; existing_status text; actor_email text;
 begin
  if decision not in ('accepted','declined') then raise exception 'Invalid decision'; end if;
