@@ -137,3 +137,17 @@ assert(offerReview.offerSpecificConsiderations(comparisonFixtures)[1].detail.inc
 const comparisonSource=readFileSync(new URL('../components/OfferCompareGrid.tsx',import.meta.url),'utf8');
 assert(!comparisonSource.includes('max-h-[65vh]'));assert(comparisonSource.includes('sticky left-0'));assert(comparisonSource.includes("showNotes?[row('My Notes'"));
 console.log('Offer comparison ordering, labels, warnings and affordability scenarios passed.');
+
+assert.equal(plan.contactCalendarAge('2026-11-07','2026-12-08'),31);
+assert.equal(plan.contactCalendarAge('2026-11-01','2026-11-02'),1);
+assert.equal(plan.contactCalendarAge('2026-12-09','2026-12-08'),null);
+assert.equal(plan.contactCalendarAge(null,'2026-12-08'),null);
+const stageInput={school:{college_id:'s1',status:'Offer'},offersAvailable:true,today:'2026-12-08',move:{kind:'stale',title:'Follow up',detail:'Old',href:'/coaches/c',action:'Review Coach',priority:75}};
+assert.equal(plan.schoolPlaybookAction(stageInput).title,'Record your offer details');
+assert.equal(plan.schoolPlaybookAction({...stageInput,offer:{status:'considering',deadline_kind:'none',netKnown:false}}).title,'Review scholarship and financial terms');
+assert.equal(plan.schoolPlaybookAction({...stageInput,offer:{status:'considering',decision_deadline:'2026-12-09',netKnown:true}}).title,'Confirm decision deadline');
+assert.equal(plan.schoolPlaybookAction({...stageInput,school:{college_id:'s1',status:'Interested'}}).title,'Discuss your recruiting timeline');
+assert.equal(plan.schoolPlaybookAction({...stageInput,school:{college_id:'s1',status:'Committed'}}).priority,0);
+assert.equal(plan.goalAction('Contact 4 new coaches').href,'/compose-email');
+assert.equal(plan.goalAction('Review and compare scholarship offers').href,'/offers?view=compare');
+console.log('Calendar-day contact age, stage-specific playbooks and monthly goal actions passed.');

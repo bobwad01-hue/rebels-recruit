@@ -1,8 +1,9 @@
 'use client';
-import {AlertCircle,CheckCircle2,Circle,Pencil,X} from 'lucide-react';
+import {AlertCircle,CheckCircle2,Circle,Pencil,X,ArrowRight} from 'lucide-react';
 import {useEffect,useRef,useState} from 'react';
 import ContextInfo from '@/components/ContextInfo';
-import {calendarMonth,isStageGoal,type PlanningStage,type MonthlyGoalProgress} from '@/lib/recruiting-planning';
+import Link from 'next/link';
+import {calendarMonth,isStageGoal,goalAction,type PlanningStage,type MonthlyGoalProgress} from '@/lib/recruiting-planning';
 type Goal={title:string;done:boolean};
 export default function MonthlyFocus({goals,stage,progress,period,today,readOnly=false,name,onToggle,onSave,saved,disabled=false,editInDialog=false}:{goals:Goal[];stage:PlanningStage;progress:MonthlyGoalProgress|null;period?:string|null;today:string;readOnly?:boolean;name?:string;onToggle?:(index:number)=>void;onSave?:(goals?:Goal[])=>void|boolean|Promise<void|boolean>;saved?:string;disabled?:boolean;editInDialog?:boolean}){
  const [editing,setEditing]=useState(false),[draft,setDraft]=useState<Goal[]>([]),[saving,setSaving]=useState(false),[dialogError,setDialogError]=useState('');
@@ -27,19 +28,19 @@ export default function MonthlyFocus({goals,stage,progress,period,today,readOnly
    {rows.map(({g,index})=>{
     const selected=!!g.done,p=progress?.[g.title],reached=selected&&!!p&&p.count>=p.target,inProgress=selected&&!!p&&p.count>0&&!reached,status=reached?'Goal Reached':inProgress?'In Progress':selected&&!readOnly&&!editInDialog?'Selected':null;
     const countPrefix=p?p.count+' of '+p.target+' ':'';
-    const numeric=!!p&&p.detail.startsWith(countPrefix);
+    const numeric=!!p&&p.detail.startsWith(countPrefix),action=editInDialog&&!readOnly&&!disabled?goalAction(g.title):null;
     const body=<>
      {!readOnly&&!editInDialog&&(selected?<CheckCircle2 size={19} className="text-red-600 shrink-0" aria-hidden="true"/>:<Circle size={19} className="shrink-0" aria-hidden="true"/>)}
      <span className="flex flex-col flex-1 min-w-0 gap-2"><span className="font-semibold block">{g.title}</span>{status&&<span className={`self-start rounded-full px-2 py-0.5 text-[11px] font-bold ${reached?'bg-green-100 text-green-800':inProgress?'bg-blue-100 text-blue-800':'bg-slate-200 text-slate-700'}`}>{status}</span>}
       {selected&&<span className="block mt-auto">
-       {numeric&&p&&<span className="block font-black text-2xl tabular-nums mb-2">{p.count}<span className="muted text-sm font-semibold"> / {p.target}</span></span>}
+       {numeric&&p&&<span className={"block font-black tabular-nums mb-2 "+(editInDialog?"text-3xl":"text-2xl")}>{p.count}<span className="muted text-sm font-semibold"> / {p.target}</span></span>}
        {p&&<span role="progressbar" aria-label={g.title} aria-valuenow={Math.min(p.count,p.target)} aria-valuemin={0} aria-valuemax={p.target} className="block h-2 rounded-full bg-slate-200 overflow-hidden"><span className="block h-full bg-red-600 rounded-full" style={{width:Math.min(100,p.count/p.target*100)+'%'}}/></span>}
        <span className="block text-xs text-slate-600 mt-1">{p?(numeric?p.detail.slice(countPrefix.length):p.detail):progress===null?'Progress temporarily unavailable.':'Review this goal manually; no automatic completion metric.'}</span>
       </span>}
      </span>
     </>;
-    const classes=`text-left rounded-xl border p-3 flex gap-3 ${selected?'bg-slate-50 border-slate-400':selectedCount>=3?'opacity-50':''}`;
-    return readOnly||editInDialog?<div key={index} className={classes}>{body}</div>:<button key={index} type="button" disabled={disabled||(!selected&&selectedCount>=3)} aria-pressed={selected} onClick={()=>onToggle?.(index)} className={classes}>{body}</button>
+    const classes=`text-left rounded-xl border ${editInDialog?'p-4 flex flex-col':'p-3 flex'} gap-3 ${selected?'bg-slate-50 border-slate-400':selectedCount>=3?'opacity-50':''}`;
+    return readOnly||editInDialog?<div key={index} className={classes}>{body}{action&&<Link href={action.href} className="mt-auto pt-2 border-t text-xs font-bold text-red-700 hover:underline flex items-center justify-end gap-1">{action.label} <ArrowRight size={13}/></Link>}</div>:<button key={index} type="button" disabled={disabled||(!selected&&selectedCount>=3)} aria-pressed={selected} onClick={()=>onToggle?.(index)} className={classes}>{body}</button>
    })}
    {!rows.length&&<div className="rr-empty-state md:col-span-2"><b>No monthly priorities selected.</b>{editInDialog&&!disabled&&<p className="text-sm muted mt-1">Choose up to three goals to focus your recruiting this month.</p>}</div>}
   </div>

@@ -60,3 +60,55 @@ export function goalsForStage(stage:PlanningStage,defaults:string[],prior:any[]=
 }
 
 export function isStageGoal(stage:PlanningStage,title:string){return (stage==='decide'?DECISION_GOALS:stage==='committed'?COMMITMENT_GOALS:MONTHLY_GOAL_TITLES).includes(title)}
+
+// Date-only arithmetic matches the recommendation engine and is independent of time of day and DST.
+export function contactCalendarAge(date:string|null|undefined,today:string){
+ if(!date||!/^\d{4}-\d{2}-\d{2}$/.test(date.slice(0,10)))return null;
+ const difference=Math.round((Date.parse(today+'T00:00:00Z')-Date.parse(date.slice(0,10)+'T00:00:00Z'))/86400000);
+ return Number.isFinite(difference)&&difference>=0?difference:null;
+}
+export function goalAction(title:string){
+ const routes:Record<string,[string,string]>={
+ 'Add 5 new schools that fit my profile':['Find Schools','/discover'],
+ 'Research 3 new programs':['Explore Schools','/discover'],
+ 'Contact 4 new coaches':['Compose Email','/compose-email'],
+ 'Follow up with 3 existing relationships':['Review Connections','/connections'],
+ 'Attend or plan 1 recruiting event':['Find Events','/events?tab=find'],
+ 'Review my School Fit Profile':['Review School Fit','/fit-profile'],
+ 'Review and compare scholarship offers':['Compare Offers','/offers?view=compare'],
+ 'Confirm decision deadlines':['Review Offers','/offers'],
+ 'Review academic and financial fit':['Review Offers','/offers'],
+ 'Discuss playing opportunities with coaches':['Review Connections','/connections'],
+ 'Review my top schools':['Review Connections','/connections'],
+ 'Maintain communication with priority schools':['Review Connections','/connections'],
+ 'Confirm enrollment requirements':['Review Connections','/connections'],
+ 'Review scholarship renewal terms':['Review Offers','/offers'],
+ 'Plan my college transition':['Review Next Steps','/game-plan#next-moves']
+ };
+ const route=routes[title];return route?{label:route[0],href:route[1]}:null;
+}
+type PlaybookAction={title:string;detail:string;href:string;action:string;priority:number};
+export function schoolPlaybookAction({school,move,offer,offersAvailable,today,committed=false}:{school:any;move?:PlaybookAction & {kind?:string};offer?:any;offersAvailable:boolean;today:string;committed?:boolean}):PlaybookAction{
+ const status=String(school.status||'').toLowerCase(),base='/colleges/'+school.college_id,offerHref='/offers?school='+encodeURIComponent(school.college_id);
+ if(move&&['offer_deadline','reply','event','event_followup','task'].includes(move.kind||''))return move;
+ if(status==='committed'||offer?.status==='accepted')return {title:'Confirm enrollment and transition requirements',detail:'Review enrollment steps and scholarship renewal terms.',href:base,action:'Review Relationship',priority:0};
+ if(['offer','decision'].includes(status)||offer){
+  if(!offersAvailable)return {title:'Review offer status',detail:'Offer details are unavailable. Check My Offers.',href:'/offers',action:'Review Offers',priority:0};
+  if(offer&&['declined','withdrawn','rejected','rescinded','expired'].includes(String(offer.status||'').toLowerCase()))return {title:'Review relationship status',detail:'The recorded offer is closed. Verify the school’s current recruiting stage.',href:base,action:'Review Relationship',priority:0};
+  if(!offer)return {title:'Record your offer details',detail:'No active offer record is available for this school.',href:offerHref,action:'Record Offer',priority:104};
+  if(offer.deadline_kind!=='none'&&(!offer.decision_deadline||offer.decision_deadline<=addCalendarDays(today,14)))return {title:'Confirm decision deadline',detail:!offer.decision_deadline?'Decision deadline has not been recorded.':offer.decision_deadline<today?'Recorded deadline has passed. Verify its status.':'Review the upcoming decision deadline.',href:offerHref,action:'Review Offer',priority:106};
+  if(offer.netKnown===false)return {title:'Review scholarship and financial terms',detail:'Some financial details are missing from the recorded offer.',href:offerHref,action:'Review Offer',priority:104};
+  return {title:status==='decision'?'Compare offers and confirm your decision':'Evaluate scholarship and school fit',detail:'Review financial terms, playing opportunities and academic fit before deciding.',href:offerHref,action:'Review Offer',priority:move?.priority??0};
+ }
+ if(committed)return {title:'Review relationship status',detail:'Keep your school list current after committing.',href:base,action:'View Relationship',priority:0};
+ const stageActions:Record<string,[string,string,string,string]>={
+ researching:['Research the program','Review academics, softball and coaching staff.',base,'Explore Program'],
+ contacted:['Follow up on your introduction','Check Gmail for any unlogged replies before contacting the coach.',move?.href||base,'Review Coach'],
+ engaged:['Share a relevant recruiting update','Consider new stats, video or your upcoming schedule.',move?.href||base,'Review Coach'],
+ interested:['Discuss your recruiting timeline','Clarify recruiting needs, next steps and playing opportunities.',move?.href||base,'Review Coach'],
+ 'recruiting interest':['Discuss your recruiting timeline','Clarify recruiting needs and next steps.',move?.href||base,'Review Coach'],
+ 'visit/camp':['Review visit or camp next steps','Check your event plans and follow up on the conversation.',base,'Review Relationship']
+ };
+ if(move?.kind==='missing_coach'||move?.kind==='introduction')return move;
+ const a=stageActions[status];return a?{title:a[0],detail:a[1],href:a[2],action:a[3],priority:move?.priority??0}:move||{title:'Review your next step',detail:'Review recorded relationship history.',href:base,action:'Review Relationship',priority:0};
+}

@@ -32,6 +32,10 @@ assert(game.includes("hash==='#monthly-goals'")&&game.includes("hash==='#school-
 assert(game.includes('action={uid?<Link href="/activity/new?type=Email%20Received&initiated=Coach"')&&!game.includes('Keep your coach conversations current'),'Manual coach reply in header');
 assert(game.includes('editInDialog')&&focus.includes('dialog.showModal()')&&focus.includes('setDraft(goals.map(g=>({...g})))')&&focus.includes('await onSave?.(draft)'),'Selected goals and staged editing');
 assert(game.includes('goals:nextGoals')&&focus.includes('draft.filter(x=>x.done).length>=3'),'Goal save and selection cap');
-assert(game.includes("m.kind==='event_followup'")&&game.includes('href="/events?tab=past"'),'Event follow-up in Next Steps');
-assert(game.includes("schoolView==='attention'&&schoolMoves.has(p.college_id)")&&game.includes("schoolView==='top'")&&game.includes("schoolView==='offers'")&&game.includes("schoolView==='all'"),'Actionable playbook filters');
+assert(game.includes('eventNeedsFollowup(e,e.rsvp')&&game.includes('href="/events?tab=past"'),'Event follow-up in Next Steps');
+assert(game.includes("schoolView==='attention'&&(schoolActions.get(p.college_id)?.priority??0)>0")&&game.includes("schoolView==='top'")&&game.includes("schoolView==='offers'")&&game.includes("schoolView==='all'"),'Actionable playbook filters');
 console.log('Athlete Game Plan tabs, staged goal editing, school filters and event follow-up checks passed.');
+
+assert(game.includes('Event Readiness &amp; Follow-Through')&&game.includes('prepEvents.length>0&&')&&game.includes('eventFollowups.length>0&&'),'Single event section with conditional subsections');
+assert(game.includes('contactCalendarAge(last,today)')&&game.includes('<CollegeLogo')&&game.includes('Days since school contact'),'School playbook visual and calendar date consistency');
+assert(focus.includes('goalAction(g.title)')&&focus.includes('editInDialog&&!readOnly&&!disabled?goalAction'),'Goal actions restricted to editable athlete view');
