@@ -90,7 +90,7 @@ async function alertSources(db:any,userId:string,items:AlertItem[]):Promise<Aler
  sourceRows(db,'event_debriefs','event_id',eids,'event_id',q=>q.eq('athlete_user_id',userId)),
  access?pages<any>(()=>db.from('parent_guardian_access').select('id').or('athlete_user_id.eq.'+userId+',parent_user_id.eq.'+userId).eq('status','pending').order('id')):Promise.resolve([]),
  // Invitation recipient visibility is separately protected by RLS.
- access?fetch('/api/support-invitations',{cache:'no-store'}).then(async res=>{if(!res.ok)throw Error('Invitation status unavailable');const body=await res.json();return (body.incoming||[]).filter((r:any)=>r.status==='pending')}):Promise.resolve([])
+ access?fetch('/api/support-invitations',{cache:'no-store'}).then(async (res):Promise<{id:string;status:string}[]>=>{if(!res.ok)throw Error('Invitation status unavailable');const body=await res.json();const incoming:unknown=body.incoming;if(!Array.isArray(incoming))throw Error('Invalid invitation response');return incoming.filter((r):r is {id:string;status:string}=>!!r&&typeof r.id==='string'&&r.status==='pending')}):Promise.resolve<{id:string;status:string}[]>([])
  ]);
  return {reminders:by(reminders),tasks:by(tasks),assignments:by(assignments),offers:by(offers),rsvps:by(rsvps,'event_id'),events:by(events),debriefs:new Set(debriefs.map(r=>String(r.event_id))),pendingParents:parents.length>0,pendingInvites:new Set(invites.map(r=>String(r.id))),googleConnected:false};
 }
