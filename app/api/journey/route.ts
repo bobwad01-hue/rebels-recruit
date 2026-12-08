@@ -41,7 +41,7 @@ export async function GET(request: Request) {
     }
     return {data:all,error:null,truncated};
   }
-  const [activityResult, profileResult, relationshipResult, gmailResult, reminderResult] = await Promise.all(
+  const [activityResult, profileResult, relationshipResult, gmailResult, reminderResult, offerResult, debriefResult] = await Promise.all(
     [
       loadActivities(),
       admin.from("profiles").select("timezone").eq("id", athleteUserId).maybeSingle(),
@@ -51,6 +51,8 @@ export async function GET(request: Request) {
         .eq("athlete_user_id", athleteUserId),
       admin.from("gmail_recruiting_messages").select("interaction_id,recruiting_intent,summary,action_required,next_action,action_due_date,subject,received_at,extracted_data,action_state,action_decision,action_updated_at").eq("athlete_user_id", athleteUserId),
       admin.from('reminders').select('interaction_id,due_date,status').eq('athlete_user_id',athleteUserId).neq('status','completed').order('due_date',{ascending:true}).limit(1000),
+      athleteUserId===user.id?supabase.from('athlete_school_offers').select('college_id,offer_date,offer_type,status').eq('athlete_user_id',athleteUserId):Promise.resolve({data:[],error:null}),
+      supabase.from('event_debriefs').select('event_id,what_happened').eq('athlete_user_id',athleteUserId),
     ],
   );
 
@@ -79,9 +81,13 @@ export async function GET(request: Request) {
   for(const r of reminderResult.data||[]){if(r.interaction_id&&r.due_date&&!dueByInteraction.has(r.interaction_id))dueByInteraction.set(r.interaction_id,r.due_date)}
   const gmailMap = new Map((gmailResult.data || []).filter(row=>row.interaction_id).map(row=>[row.interaction_id,row]));
   const relationships = relationshipResult.data || [];
+  const offers=offerResult.error?[]:offerResult.data||[];
+  const completedEventIds=[...new Set((debriefResult.error?[]:debriefResult.data||[]).filter(row=>String(row.what_happened||'').trim()).map(row=>String(row.event_id)))];
+  const eventResult=await lookup('events','id,name,type,date,college_id',completedEventIds);
+  const completedEvents=eventResult.error?[]:eventResult.data||[];
   const collegeIds = [
     ...new Set(
-      [...activity, ...relationships]
+      [...activity, ...relationships,...offers,...completedEvents]
         .map((row) => row.college_id)
         .filter(Boolean),
     ),
@@ -91,7 +97,7 @@ export async function GET(request: Request) {
   ] as string[];
   async function lookup(table:string,fields:string,ids:string[]){const data:any[]=[];for(let i=0;i<ids.length;i+=200){const result=await admin.from(table).select(fields).in("id",ids.slice(i,i+200));if(result.error)return {data:[],error:result.error};data.push(...(result.data||[]))}return {data,error:null}}
   const [collegeResult, coachResult] = await Promise.all([
-    lookup("colleges","id,name",collegeIds),
+    lookup("colleges","id,name,logo_url",collegeIds),
     lookup("college_coaches","id,first_name,last_name",coachIds),
   ]);
   const relatedError = collegeResult.error || coachResult.error;
@@ -138,6 +144,9 @@ export async function GET(request: Request) {
         ...row,
         colleges: collegeMap.get(row.college_id) || null,
       })),
+      milestoneOffers:offers.map(row=>({...row,colleges:collegeMap.get(row.college_id)||null})),
+      milestoneEvents:completedEvents.map(row=>({...row,colleges:collegeMap.get(row.college_id)||null})),
+      milestoneDetailsUnavailable:!!offerResult.error||!!debriefResult.error||!!eventResult.error||athleteUserId!==user.id,
       timezone: profileResult.data?.timezone || null,
       truncated: activityResult.truncated,
       reminderDetailsUnavailable: !!reminderResult.error || (reminderResult.data||[]).length>=1000,

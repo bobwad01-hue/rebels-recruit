@@ -21,3 +21,19 @@ for(const p of ['app/journey/page.tsx','app/parent/journey/page.tsx']){const s=r
 console.log('Scoped Journey search, direct match relevance and highlighted evidence checks passed.');
 
 const advisorJourney=read('app/advisors/activity/page.tsx');assert(advisorJourney.includes('<JourneySearchControls')&&advisorJourney.includes('filterJourney(normalized')&&advisorJourney.includes('scope={scope} onScope={setScope}')&&advisorJourney.includes('<JourneyMatchEvidence')&&advisorJourney.includes('<JourneyEntryDetails')&&advisorJourney.includes('Best matches first')&&advisorJourney.includes('clearFilters'));assert(advisorJourney.includes(":'Journey'}")&&!advisorJourney.includes('What to look for:')&&read('components/AppShell.tsx').includes("['/advisors/activity','Journey',Activity]"));assert(advisorJourney.includes("resolveStaffAthleteScope(c,user.id")&&advisorJourney.includes(".in('athlete_user_id',ids)")&&advisorJourney.includes('allowedIds.has(String(r.athlete_user_id))'));assert(advisorJourney.includes('source,email_subject,email_type,email_content')&&advisorJourney.includes("player==='all'||i.athlete_user_id===player"));console.log('Staff Journey shared search, filters, role scope and navigation regression checks passed.');
+
+const views=load('lib/journey-views.ts',{'@/lib/interaction-dates':load('lib/interaction-dates.ts')});
+const school={id:'s',name:'School A'},base={colleges:school,college_id:'s'};
+const history=[{...base,id:'a',type:'Email Sent',date:'2026-01-01'},{...base,id:'b',type:'Imported Email Received',date:'2026-01-02'},{...base,id:'c',type:'Email Sent',date:'2026-01-03',email_subject:'Scholarship offer and campus visit'},{...base,id:'d',type:'College Camp',date_precision:'month',date_year:2026,date_month:3}];
+const milestones=views.deriveJourneyMilestones(history,[{...base,offer_type:'written',offer_date:null}],[{...base,id:'future',type:'Campus Visit',date:'2027-01-01'}],[{...base,status:'Committed'}],'2026-12-08');
+assert.equal(milestones.filter(m=>m.kind==='offer').length,1);assert.equal(milestones.find(m=>m.kind==='offer').dateLabel,'Date unknown');
+assert.equal(milestones.find(m=>m.kind==='camp').dateLabel,'March 2026');assert(!milestones.some(m=>m.kind==='visit'));
+assert.equal(milestones.find(m=>m.kind==='commitment').dateLabel,'Date unknown');assert.equal(milestones.find(m=>m.kind==='response').row.id,'b');
+assert.equal(views.journeyActivityStyle({type:'Email Sent',email_subject:'Offer'}),'outgoing');assert.equal(views.journeyActivityStyle({type:'Video Call'}),'call');
+assert.equal(views.journeySchoolGroups(history,[{...base,status:'Offer'}])[0].count,4);
+const athlete=read('app/journey/page.tsx'),route=read('app/api/journey/route.ts'),controls=read('components/JourneySearchControls.tsx');
+assert(athlete.includes('WorkspaceTabs<JourneyTab>')&&athlete.includes('label:"Milestones"')&&athlete.includes('label:"By School"')&&athlete.includes('openSchool(g.school.id)'));
+assert(controls.includes('if(compact)')&&controls.includes('More Filters')&&athlete.includes('advancedFilters='));
+assert(route.includes("supabase.from('athlete_school_offers').select('college_id,offer_date,offer_type,status')")&&route.includes('athleteUserId===user.id?supabase')&&!route.includes('annual_cost'));
+assert(read('components/JourneyEntryContent.tsx').includes('aria-label="Recorded email message"')&&read('components/JourneyEntryContent.tsx').includes('max-h-[22rem]'));
+console.log('Journey tabs, evidence-based milestones, school grouping, compact filters and bounded message reader passed.');

@@ -87,7 +87,7 @@ export function JourneyEntryDetails({ entry }: { entry: JourneyEntry }) {
       </dl>
       {body ? <div className="border-t pt-4">
         <h4 className="text-xs font-black uppercase tracking-wide text-slate-500 mb-2">Recorded message</h4>
-        <p className="whitespace-pre-wrap break-words leading-7">{body}</p>
+        <div role="region" aria-label="Recorded email message" tabIndex={0} className="max-h-[22rem] overflow-y-auto overscroll-contain rounded-lg border bg-white p-4 focus-visible:outline focus-visible:outline-red-600"><p className="whitespace-pre-wrap break-words leading-7">{body}</p></div>
       </div> : summary ? <div className="border-t pt-4">
         <h4 className="text-xs font-black uppercase tracking-wide text-slate-500 mb-2">Recorded summary</h4>
         <p className="whitespace-pre-wrap break-words leading-7">{summary}</p>
