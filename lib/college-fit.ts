@@ -111,6 +111,15 @@ export function fitPresentation(result:FitResult|null|undefined){
  return {label,tone,score:result.percent};
 }
 export function fitRank(result:FitResult|null|undefined){if(!result||result.pending||result.percent==null)return -1;const requiredMismatch=result.factors.some(f=>!f.matched&&f.weight>=3);return result.percent*result.coverage-(requiredMismatch?100:0);}
+// Recommendation order matches the visible fit label first; coverage-weighted
+// fit, priority mismatches and evidence break ties within that label.
+export function compareRecommendationFit(a:FitResult|null|undefined,b:FitResult|null|undefined){
+ const tier=(result:FitResult|null|undefined)=>{
+  const score=fitPresentation(result).score;
+  return score==null?0:score>=90?4:score>=75?3:score>=50?2:1;
+ };
+ return tier(b)-tier(a)||fitRank(b)-fitRank(a)||(b?.percent??-1)-(a?.percent??-1)||(b?.evaluated??0)-(a?.evaluated??0)||(b?.matched??0)-(a?.matched??0);
+}
 export function displayDivision(value:unknown){const d=divisionLabel(value);return ({D1:'NCAA DI',D2:'NCAA DII',D3:'NCAA DIII'} as Record<string,string>)[d]||d||'Not available';}
 
 const factorPriority:Record<FitFactorKey,string[]>={academics:['Academics'],cost:['Cost'],campus_setting:['Campus setting','Campus life'],school_size:['School size','Campus life'],distance:['Distance from home'],division:['Softball level'],climate:['Weather'],school_type:['School type']};

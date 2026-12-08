@@ -63,3 +63,28 @@ const filter={size:'Medium',setting:'Town',type:'All',cost:'35000'};assert.equal
 console.log('Match labels, priority reasons, enrichment filters and unknown-cost handling passed.');
 
 assert.equal(fm.exports.fitMatchSummary(full),'Matches all 3 evaluated preferences.');assert.equal(fm.exports.fitMatchSummary({...full,matched:2,percent:80}),'80% weighted match across evaluated preferences.');assert.equal(fm.exports.fitMatchSummary({...full,coverage:0.2}),null);assert.ok(fitCardReasons(full,['Campus life']).includes('Matches your campus preferences'));
+
+const {compareRecommendationFit}=fm.exports;
+const quality=(percent,coverage=1,evaluated=8,extra={})=>({...full,percent,coverage,evaluated,matched:evaluated,pending:false,...extra});
+const sampleRanks=[
+ {id:'near-low',name:'Near Low',fitResult:quality(35),drive:{minutes:10}},
+ {id:'far-strong',name:'Far Strong',fitResult:quality(95,.6,6),drive:{minutes:134}},
+ {id:'limited',name:'Limited',fitResult:quality(100,.25,2),drive:{minutes:5}},
+ {id:'moderate',name:'Moderate',fitResult:quality(70),drive:{minutes:20}},
+ {id:'good',name:'Good',fitResult:quality(85),drive:{minutes:80}},
+ {id:'strong-more-data',name:'Strong more data',fitResult:quality(95),drive:{minutes:150}},
+ {id:'pending',name:'Pending',fitResult:quality(100,1,8,{pending:true})}
+];
+const compareQuality=(a,b)=>compareRecommendationFit(a.fitResult,b.fitResult);
+check([...sampleRanks].sort(compareQuality).map(x=>x.id),['strong-more-data','far-strong','good','moderate','near-low','limited','pending']);
+assert.ok(compareRecommendationFit(quality(90,.5),quality(89,1))<0,'Strong match precedes Good even when coverage differs');
+assert.ok(compareRecommendationFit(quality(50),quality(100,.25,2))<0,'Known match precedes limited data');
+assert.ok(compareRecommendationFit(quality(95,1),quality(95,.6))<0,'Evidence distinguishes otherwise equal matches');
+const variedModule={exports:{}};
+vm.runInNewContext(ts.transpileModule(readFileSync(new URL('../lib/discovery-variety.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{module:variedModule,exports:variedModule.exports});
+check(variedModule.exports.variedSchools(sampleRanks,3,compareQuality).map(x=>x.id),['strong-more-data','far-strong','good']);
+const athleteDiscovery=readFileSync(new URL('../app/discover/page.tsx',import.meta.url),'utf8');
+assert.equal((athleteDiscovery.match(/arr\.filter\(s=>!used\.has\(s\.id\)\)\.sort\(recommendationOrder\)\.slice\(0,12\)/g)||[]).length,2);
+assert.equal((athleteDiscovery.match(/variedSchools\(differentPool\.filter\(s=>!used\.has\(s\.id\)\),12,\(a,b\)=>compareRecommendationFit\(a\.fitResult,b\.fitResult\)\)/g)||[]).length,2);
+assert.ok(athleteDiscovery.includes('g.items.slice(0,expanded[g.key]?g.items.length:3)'),'Collapsed and expanded views use the same ranked list');
+console.log('Recommendation groups rank visible match tiers first, then evidence, with variety only breaking quality ties.');
