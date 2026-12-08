@@ -48,3 +48,12 @@ assert(compareGrid.includes('absolute right-0 top-full')&&compareGrid.includes('
 assert(compareGrid.includes("document.addEventListener('pointerdown',dismiss)")&&compareGrid.includes("e.key==='Escape'")&&compareGrid.includes('considerationsButton.current?.focus()'));
 assert(!compareGrid.includes('<details open={considerationsOpen}'));
 console.log('Offer comparison considerations default to a compact accessible popover.');
+
+// Flat offer accordion: all sections are peers; only the summary is initially open.
+assert(compareGrid.includes('function CompareSection(')&&compareGrid.includes('useState(initialOpen)')&&compareGrid.includes('initialOpen=false'));
+assert(compareGrid.includes('aria-expanded={open}')&&compareGrid.includes('hidden={!open}'));
+assert(compareGrid.includes('<CompareSection title="Your Offer Comparison"')&&compareGrid.includes('at a glance" initialOpen>'));
+assert(compareGrid.includes('<CompareSection title="Annual Cost Breakdown"')&&compareGrid.includes('<CompareSection title="Affordability Calculator"')&&compareGrid.includes('groups.map(g=><CompareSection'));
+assert(!compareGrid.includes('<details')&&!compareGrid.includes('>Detailed Comparison</h3>'));
+assert(compareGrid.includes('<Affordability chosen={chosen}/>')&&compareGrid.includes('<ComparisonTable chosen={chosen} rows={g.rows}'));
+console.log('Flat offer comparison accordion, accessible section controls and preserved financial detail checked.');
