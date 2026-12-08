@@ -92,6 +92,7 @@ export function schoolPlaybookAction({school,move,offer,offersAvailable,today,co
  const status=String(school.status||'').toLowerCase(),base='/colleges/'+school.college_id,offerHref='/offers?school='+encodeURIComponent(school.college_id);
  if(move&&['offer_deadline','reply','event','event_followup','task'].includes(move.kind||''))return move;
  if(status==='committed'||offer?.status==='accepted')return {title:'Confirm enrollment and transition requirements',detail:'Review enrollment steps and scholarship renewal terms.',href:base,action:'Review Relationship',priority:0};
+ if(committed)return {title:'Review relationship status',detail:'Keep your school list current after committing.',href:base,action:'View Relationship',priority:0};
  if(['offer','decision'].includes(status)||offer){
   if(!offersAvailable)return {title:'Review offer status',detail:'Offer details are unavailable. Check My Offers.',href:'/offers',action:'Review Offers',priority:0};
   if(offer&&['declined','withdrawn','rejected','rescinded','expired'].includes(String(offer.status||'').toLowerCase()))return {title:'Review relationship status',detail:'The recorded offer is closed. Verify the school’s current recruiting stage.',href:base,action:'Review Relationship',priority:0};
@@ -100,7 +101,6 @@ export function schoolPlaybookAction({school,move,offer,offersAvailable,today,co
   if(offer.netKnown===false)return {title:'Review scholarship and financial terms',detail:'Some financial details are missing from the recorded offer.',href:offerHref,action:'Review Offer',priority:104};
   return {title:status==='decision'?'Compare offers and confirm your decision':'Evaluate scholarship and school fit',detail:'Review financial terms, playing opportunities and academic fit before deciding.',href:offerHref,action:'Review Offer',priority:move?.priority??0};
  }
- if(committed)return {title:'Review relationship status',detail:'Keep your school list current after committing.',href:base,action:'View Relationship',priority:0};
  const stageActions:Record<string,[string,string,string,string]>={
  researching:['Research the program','Review academics, softball and coaching staff.',base,'Explore Program'],
  contacted:['Follow up on your introduction','Check Gmail for any unlogged replies before contacting the coach.',move?.href||base,'Review Coach'],

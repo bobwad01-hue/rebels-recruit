@@ -151,3 +151,5 @@ assert.equal(plan.schoolPlaybookAction({...stageInput,school:{college_id:'s1',st
 assert.equal(plan.goalAction('Contact 4 new coaches').href,'/compose-email');
 assert.equal(plan.goalAction('Review and compare scholarship offers').href,'/offers?view=compare');
 console.log('Calendar-day contact age, stage-specific playbooks and monthly goal actions passed.');
+
+assert.equal(plan.schoolPlaybookAction({...stageInput,committed:true}).priority,0,'Other schools should not prompt offer decisions after commitment');
