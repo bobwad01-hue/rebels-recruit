@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const game=read('app/game-plan/page.tsx'),smart=read('components/SmartNextMoves.tsx'),relationship=read('lib/relationship-next-step.ts'),coach=read('app/coaches/[id]/page.tsx'),activity=read('app/activity/new/NewActivityForm.tsx'),strength=read('components/RelationshipStrengthCard.tsx');
-assert(game.includes('Gmail replies are not imported'),'Game Plan must explain send-only limitations');
+assert(activity.includes('RLTNL does not read or import them.'),'Coach reply workflow must explain send-only limitations');
 assert(game.includes('Log Coach Reply'),'Game Plan must offer manual coach reply logging');
-assert(game.includes('Check Gmail before following up'),'Next Move disclaimer missing');
+assert(game.includes('Last recorded')||smart.includes('Last recorded activity'),'Follow-up timing must refer to recorded activity');
 assert(smart.includes('Check Gmail for replies or other conversations before following up'),'Stale recommendation must be qualified');
 assert(relationship.includes('Check Gmail for any unlogged replies'),'Coach follow-up must be qualified');
 assert(coach.includes("const logCoachReply=log('Email Received','Email','Coach')"),'Coach log shortcut must prefill reply');
@@ -39,3 +39,7 @@ console.log('Athlete Game Plan tabs, staged goal editing, school filters and eve
 assert(game.includes('Event Readiness &amp; Follow-Through')&&game.includes('prepEvents.length>0&&')&&game.includes('eventFollowups.length>0&&'),'Single event section with conditional subsections');
 assert(game.includes('contactCalendarAge(last,today)')&&game.includes('<CollegeLogo')&&game.includes('Days since school contact'),'School playbook visual and calendar date consistency');
 assert(focus.includes('goalAction(g.title)')&&focus.includes('editInDialog&&!readOnly&&!disabled?goalAction'),'Goal actions restricted to editable athlete view');
+
+const nextHeader=game.slice(game.indexOf('<section id="next-moves"'),game.indexOf('visibleMoves.slice(0,3)'));
+assert(!nextHeader.includes('Manage personal reminders on Home')&&!nextHeader.includes('<ContextInfo')&&nextHeader.includes('Add My Own Task'),'Simplified Next Steps heading retains task creation');
+assert(nextHeader.includes('(taskOpen||taskError)&&<div>'),'Do not reserve space for closed task editor');

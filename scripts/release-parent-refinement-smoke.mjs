@@ -27,12 +27,12 @@ assert(parentGame.indexOf('{moves.length>0&&nextStepsSection}')<parentGame.index
 console.log('Parent Game Plan compact shared guidance, responsive goals and outstanding-task priority checks passed.');
 
 const contextInfo=read('components/ContextInfo.tsx');
-assert(parentGame.includes('<ContextInfo label="How recruiting recommendations work">')&&athleteGame.includes('<ContextInfo label="How recruiting recommendations work">')&&sharedFocus.includes('<ContextInfo label="How monthly goals and progress work">'));
+assert(parentGame.includes('<ContextInfo label="How recruiting recommendations work">')&&!athleteGame.includes('<ContextInfo label="How recruiting recommendations work">')&&sharedFocus.includes('<ContextInfo label="How monthly goals and progress work">'));
 assert(contextInfo.includes('aria-expanded={open}')&&contextInfo.includes('aria-controls={id}')&&contextInfo.includes("event.key==='Escape'")&&contextInfo.includes("'pointerdown'"));
 assert(!parentGame.includes('<b>Your role:</b>')&&parentGame.includes('No outstanding Next Steps.'));
 assert(sharedFocus.includes('carry||priorCount>0')&&!sharedFocus.includes('selected&&!isStageGoal(stage,g.title)')&&sharedFocus.includes('aria-pressed={selected}'));
 assert(sharedFocus.includes('Progress temporarily unavailable.')&&sharedFocus.includes('Review this goal manually; no automatic completion metric.')&&sharedFocus.includes('role="progressbar"'));
-assert(athleteGame.includes('Gmail replies are not imported')&&athleteGame.includes('Check Gmail before following up'));
+assert(athleteGame.includes('Log Coach Reply')&&read('app/activity/new/NewActivityForm.tsx').includes('RLTNL does not read or import them.')&&read('components/SmartNextMoves.tsx').includes('Check Gmail for replies or other conversations before following up'));
 console.log('Game Plan concise copy, accessible contextual help, goal notice and visible warnings checks passed.');
 
 const parentOffers=read('app/parent/offers/page.tsx'),offerComparison=read('components/OfferComparison.tsx'),ownOffers=read('app/offers/page.tsx');
