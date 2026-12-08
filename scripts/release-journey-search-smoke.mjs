@@ -41,7 +41,7 @@ console.log('Journey tabs, evidence-based milestones, school grouping, compact f
 const estimateOnly=views.deriveJourneyMilestones([], [{...base,offer_type:'estimate',offer_date:'2026-01-01'}],[],[],'2026-12-08');
 assert.equal(estimateOnly[0].kind,'estimate');assert(!estimateOnly.some(m=>m.kind==='offer'));
 const duplicate=views.deriveJourneyMilestones([{...base,id:'offer-first',type:'Offer Received',date:'2026-01-01'}],[{...base,offer_type:'written',offer_date:'2026-02-01'}],[],[],'2026-12-08');
-assert.equal(duplicate.length,1);assert.equal(duplicate[0].dateLabel,'01/01/2026');
+assert.equal(duplicate.length,1);assert.equal(duplicate[0].dateLabel,'January 1, 2026');
 assert.equal(views.deriveJourneyMilestones([],[],[{...base,id:'visit',type:'Campus Visit',date:'2026-01-01'}],[],'2026-12-08')[0].source,'Saved event debrief');
 assert(!views.deriveJourneyMilestones([{...base,type:'Campus Visit',date:'2027-01-01'}],[],[],[],'2026-12-08').length);
 
@@ -52,7 +52,7 @@ assert.equal(views.journeyEventKind({...importedCamp,note:'Invited to prospect c
 assert.equal(views.earliestDatedJourney([{id:'unknown',date_precision:'unknown'},importedCamp]).id,'historical-camp');
 assert.equal(views.countJourneyEvents([importedCamp,importedVisit],[],'2026-12-08'),2);
 assert.equal(views.countJourneyEvents([{...base,id:'camp',type:'College Camp',date:'2026-01-01'}],[{...base,id:'event',type:'College Camp',date:'2026-01-01'}],'2026-12-08'),1);
-const stageOnly=views.deriveJourneyMilestones([],[],[],[{...base,status:'Decision'}],'2026-12-08');assert.equal(stageOnly[0].kind,'offer-stage');assert.equal(stageOnly[0].dateLabel,'Date unknown');
+const stageOnly=views.deriveJourneyMilestones([],[],[],[{...base,status:'Decision'}],'2026-12-08');assert.equal(stageOnly.length,0,'Offer stage is not an award milestone');
 assert.equal(views.deriveJourneyMilestones([],[],[],[{...base,status:'Visit/Camp'}],'2026-12-08').length,0);
 const sg=views.journeySchoolGroups(history,[{...base,status:'Offer'},{college_id:'z',colleges:{id:'z',name:'Archived'},archived_at:'2026-01-01'}]);
 assert.equal(views.filterJourneySchools(sg,'active','activity','',{}).length,1);assert.equal(views.filterJourneySchools(sg,'archived','name','',{}).length,1);assert.equal(views.filterJourneySchools(sg,'top','rank','',{s:1})[0].school.id,'s');
@@ -64,3 +64,20 @@ assert.equal(h.filterJourney([importedCamp],{...filter,query:'',school:'',coach:
 assert(controls.includes('flex flex-wrap items-end gap-3')&&controls.includes('min-w-0 flex-[1_1_430px]')&&controls.includes('{orderControl}</div></div></div>{more&&'),'Compact Journey toolbar shares one wrapping row and preserves advanced controls');
 assert(athlete.includes('sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.15fr)_minmax(0,0.85fr)]')&&athlete.includes('whitespace-nowrap">Sort by<span'),'Responsive primary filters and aligned sorting label');
 console.log('Journey compact single-row desktop toolbar source checks passed.');
+
+const namedVisit={id:'named-visit',college_id:'s',colleges:{id:'s',name:'Example College'},type:'Imported Other',date:'2025-08-09',date_precision:'exact',note:'Attended Example College campus visit and prospect camp.'};
+assert.equal(views.journeyEventKind(namedVisit),'visit');
+const namedMilestones=views.deriveJourneyMilestones([namedVisit],[],[],[],'2026-12-08');
+assert.equal(namedMilestones.find(m=>m.kind==='visit').dateLabel,'August 9, 2025');
+assert.equal(namedMilestones.find(m=>m.kind==='visit').title,'First Campus Visit');
+assert(namedMilestones.some(m=>m.kind==='camp'));
+assert.equal(views.journeyEventKind({...namedVisit,note:'Planning to attend Example College campus visit and prospect camp.'}),null);
+assert.equal(views.journeyEventKind({...namedVisit,note:'Attended Another College campus visit.'}),null);
+assert.equal(views.journeyMilestoneDateLabel({date_precision:'month',date_year:2024,date_month:11}),'November 2024');
+assert.equal(views.journeyMilestoneDateLabel({date_precision:'year',date_year:2024}),'2024');
+assert.equal(views.journeyMilestoneDateLabel({date_precision:'unknown'}),'Date unknown');
+assert.equal(views.deriveJourneyMilestones([], [{...base,offer_type:'estimate',offer_date:'2026-01-01'}],[],[{...base,status:'Offer'}],'2026-12-08').length,1);
+assert.equal(views.defaultJourneySchoolSort('active'),'activity');assert.equal(views.defaultJourneySchoolSort('top'),'rank');assert.equal(views.defaultJourneySchoolSort('archived'),'recent');assert.equal(views.defaultJourneySchoolSort('all'),'activity');
+assert(athlete.includes('Date Not Recorded')&&athlete.includes('group.key==="dated"&&index<group.rows.length-1')&&!athlete.includes('m.kind==="offer-stage"'));
+assert(athlete.includes('setSchoolSort(defaultJourneySchoolSort(value))')&&athlete.includes('setSchoolSort(e.target.value as JourneySchoolSort)'));
+console.log('Milestone date formatting, explicitly recorded named campus visit, undated grouping, no stage-only award milestones and context-aware school sorting passed.');

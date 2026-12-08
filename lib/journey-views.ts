@@ -1,6 +1,19 @@
 import {interactionChronologyValue,interactionDateLabel} from '@/lib/interaction-dates';
 const one=(v:any)=>Array.isArray(v)?v[0]:v;
 const typeOf=(r:any)=>String(r.type||'').replace(/^Imported\s+/i,'').trim().toLowerCase();
+// Strip a verified school-name prefix only from explicit attendance notes.
+function importedAttendanceNote(row:any){
+ const note=String(row.note||'').trim(),name=String(one(row.colleges)?.name||'').trim();
+ if(!name)return note;
+ const prefix='Attended '+name+' ';
+ return note.toLowerCase().startsWith(prefix.toLowerCase())?'Attended '+note.slice(prefix.length):note;
+}
+export function journeyMilestoneDateLabel(row:any){
+ const label=interactionDateLabel(row);
+ if(!/^\d{2}\/\d{2}\/\d{4}$/.test(label))return label;
+ const [month,day,year]=label.split('/').map(Number);
+ return new Intl.DateTimeFormat('en-US',{month:'long',day:'numeric',year:'numeric',timeZone:'UTC'}).format(new Date(Date.UTC(year,month-1,day)));
+}
 // Imported Other is intentionally classified only when its leading note explicitly records attendance.
 export function journeyEventKind(row:any,completedEvent=false):'camp'|'visit'|'other'|null{
  const t=typeOf(row);
@@ -8,7 +21,7 @@ export function journeyEventKind(row:any,completedEvent=false):'camp'|'visit'|'o
  if(/^(campus visit|college visit|official visit|unofficial visit)$/.test(t))return 'visit';
  if(completedEvent){const name=String(row.name||'');if(/\b(campus|college|official|unofficial) visit\b/i.test(name))return 'visit';if(/\b(camp|clinic)\b/i.test(name))return 'camp';return 'other'}
  if(/^Imported Other$/i.test(String(row.type||''))){
-  const note=String(row.note||'').trim();
+  const note=importedAttendanceNote(row);
   if(/^(?:(?:college|prospect|softball|elite|recruiting) )?(?:camp|clinic) (?:attended|completed)\b/i.test(note)||/^Attended (?:a |the )?(?:(?:college|prospect|softball|elite|recruiting) )?(?:camp|clinic)\b/i.test(note))return 'camp';
   if(/^(?:campus|college|official|unofficial) visit (?:attended|completed|taken)\b/i.test(note)||/^(?:Attended|Completed) (?:a |the )?(?:campus|college|official|unofficial) visit\b/i.test(note))return 'visit';
  }
@@ -40,35 +53,30 @@ export function journeyActivityStyle(row:any){
 export function isJourneyCoachResponse(r:any){return /^(email received|coach replied|coach response|coach contacted me)$/.test(typeOf(r))||(/^(phone call|video call|text|x\/twitter dm|instagram dm)$/.test(typeOf(r))&&String(r.initiated_by||'').toLowerCase()==='coach')}
 export type JourneyMilestone={id:string;title:string;school:string;schoolId:string;dateLabel:string;row:any;href:string;kind:string;source:string};
 export function deriveJourneyMilestones(activities:any[],offers:any[],events:any[],relationships:any[],today:string,truncated=false):JourneyMilestone[]{
- const label=(r:any)=>interactionDateLabel(r);
+ const label=journeyMilestoneDateLabel;
  activities=activities.filter(r=>!r.date||String(r.date).slice(0,10)<=today);
  const chronological=(a:any,b:any)=>{const x=interactionChronologyValue(a),y=interactionChronologyValue(b);return (x<0?Infinity:x)-(y<0?Infinity:y)||String(a.id||'').localeCompare(String(b.id||''))};
  const dated=(r:any,date:any)=>({...r,date:date||null,date_precision:date?'exact':'unknown',date_year:null,date_month:null});
  const result:JourneyMilestone[]=[];
  const add=(r:any,title:string,kind:string,source:string,href:string)=>{const s=one(r.colleges);result.push({id:kind+':'+String(r.id||r.college_id),title,school:s?.name||'General recruiting',schoolId:String(s?.id||r.college_id||''),dateLabel:label(r),row:r,href,kind,source})};
- function first(rows:any[],title:string,kind:string){const sorted=[...rows].sort(chronological);if(!sorted.length)return;const uncertain=truncated||sorted.some(r=>interactionChronologyValue(r)<0||r.date_precision==='month'||r.date_precision==='year');const r=sorted[0];add(r,(uncertain?'Recorded ': 'First recorded ')+title,kind,'Recorded interaction','/journey?interaction='+encodeURIComponent(r.id))}
- first(activities.filter(r=>/^(email sent|phone call|video call|text|x\/twitter dm|instagram dm|coach contacted me|email received)$/.test(typeOf(r))),'recruiting contact','contact');
- first(activities.filter(isJourneyCoachResponse),'coach response','response');
- for(const [kind,title] of [['camp','prospect camp'],['visit','campus visit']] as const){
-  const recorded=activities.filter(r=>journeyEventKind(r)===kind).map(r=>({...r,_source:/^Imported Other$/i.test(String(r.type))?'Imported attendance record':'Recorded interaction',_href:'/journey?interaction='+encodeURIComponent(r.id)}));
+ function first(rows:any[],title:string,kind:string){const sorted=[...rows].sort(chronological);if(!sorted.length)return;const uncertain=truncated||sorted.some(r=>interactionChronologyValue(r)<0||r.date_precision==='month'||r.date_precision==='year');const r=sorted[0];add(r,(uncertain?'':'First ')+title,kind,/^Imported /i.test(String(r.type))?'Imported History':'Recorded interaction','/journey?interaction='+encodeURIComponent(r.id))}
+ first(activities.filter(r=>/^(email sent|phone call|video call|text|x\/twitter dm|instagram dm|coach contacted me|email received)$/.test(typeOf(r))),'Recruiting Contact','contact');
+ first(activities.filter(isJourneyCoachResponse),'Coach Response','response');
+ for(const [kind,title] of [['camp','Prospect Camp'],['visit','Campus Visit']] as const){
+  const recorded=activities.filter(r=>journeyEventKind(r)===kind||(kind==='camp'&&/^Imported Other$/i.test(String(r.type))&&/^Attended (?:a |the )?(?:campus|college|official|unofficial) visit and (?:(?:college|prospect|softball|elite|recruiting) )?(?:camp|clinic)\b/i.test(importedAttendanceNote(r)))).map(r=>({...r,_source:/^Imported Other$/i.test(String(r.type))?'Imported History':'Recorded interaction',_href:'/journey?interaction='+encodeURIComponent(r.id)}));
   const completed=events.filter(r=>journeyEventKind(r,true)===kind&&r.date&&String(r.date)<=today).map(r=>({...dated(r,r.date),_source:'Saved event debrief',_href:'/events/'+encodeURIComponent(r.id)+'/prep'}));
-  const rows=[...recorded,...completed].sort(chronological);if(rows.length){const a=rows[0],uncertain=truncated||rows.some(r=>interactionChronologyValue(r)<0||r.date_precision==='month'||r.date_precision==='year');add(a,(uncertain?'Recorded ':'First recorded ')+title,kind,a._source,a._href)}
+  const rows=[...recorded,...completed].sort(chronological);if(rows.length){const a=rows[0],uncertain=truncated||rows.some(r=>interactionChronologyValue(r)<0||r.date_precision==='month'||r.date_precision==='year');add(a,(uncertain?'':'First ')+title,kind,a._source,a._href)}
  }
  const offerRows=offers.filter(r=>!r.offer_date||String(r.offer_date)<=today).filter(r=>['verbal','written','final','estimate'].includes(String(r.offer_type||''))).map(r=>({...dated(r,r.offer_date),_source:r.offer_type==='estimate'?'Recorded financial estimate':'Recorded offer',_href:'/offers?school='+encodeURIComponent(r.college_id)}));
  const bySchool=new Map<string,any>();
  function addOffer(a:any){const id=String(one(a.colleges)?.id||a.college_id||'');if(!id)return;const old=bySchool.get(id);if(!old||chronological(a,old)<0)bySchool.set(id,a)}
  for(const a of activities.filter(r=>journeyActivityStyle(r)==='offer'))addOffer({...a,_source:'Recorded interaction',_href:'/journey?interaction='+encodeURIComponent(a.id)});
- for(const a of offerRows){if(a.offer_type==='estimate'){add(a,'Financial aid estimate','estimate',a._source,a._href);continue}addOffer(a)}
+ for(const a of offerRows){if(a.offer_type==='estimate'){add(a,'Financial Aid Estimate','estimate',a._source,a._href);continue}addOffer(a)}
  const ordered=[...bySchool.values()].sort(chronological),uncertainOffer=truncated||ordered.some(r=>interactionChronologyValue(r)<0||r.date_precision==='month'||r.date_precision==='year');
- ordered.forEach((a,i)=>add(a,i===0&&!uncertainOffer?'First recorded offer':'Recorded offer','offer',a._source,a._href));
- // A user-selected Offer/Decision stage is relationship evidence, not a verified award.
- for(const rel of relationships.filter(r=>!r.archived_at&&/^(offer|decision)$/i.test(String(r.status||'')))){
-  const id=String(rel.college_id||one(rel.colleges)?.id||'');if(!id||bySchool.has(id))continue;
-  add(dated(rel,null),'Offer-stage relationship','offer-stage','Connections · offer details not confirmed','/offers?school='+encodeURIComponent(id));
- }
+ ordered.forEach((a,i)=>add(a,(i===0&&!uncertainOffer?'First ':'')+(typeOf(a)==='scholarship offer'?'Scholarship Offer':'Recruiting Offer'),'offer',a._source,a._href));
  for(const rel of relationships.filter(r=>!r.archived_at&&String(r.status||'').toLowerCase()==='committed')){
   const a=activities.filter(r=>journeyActivityStyle(r)==='commitment'&&String(one(r.colleges)?.id||r.college_id)===String(rel.college_id)).sort(chronological)[0];
-  add(a||dated(rel,null),'College commitment','commitment',a?'Recorded interaction':'Confirmed relationship stage',a?'/journey?interaction='+encodeURIComponent(a.id):'/colleges/'+encodeURIComponent(rel.college_id))
+  add(a||dated(rel,null),'College Commitment','commitment',a?'Recorded interaction':'Confirmed relationship stage',a?'/journey?interaction='+encodeURIComponent(a.id):'/colleges/'+encodeURIComponent(rel.college_id))
  }
  return result.sort((a,b)=>chronological(a.row,b.row));
 }
@@ -80,6 +88,7 @@ export function journeySchoolGroups(activities:any[],relationships:any[]){
 
 export type JourneySchoolFilter='active'|'top'|'archived'|'all';
 export type JourneySchoolSort='activity'|'recent'|'responses'|'rank'|'name';
+export function defaultJourneySchoolSort(filter:JourneySchoolFilter):JourneySchoolSort{return filter==='top'?'rank':filter==='archived'?'recent':'activity'}
 export function filterJourneySchools(groups:any[],filter:JourneySchoolFilter,sort:JourneySchoolSort,query:string,ranks:Record<string,number>){
  const rank=(g:any)=>ranks[String(g.school.id)]||Infinity;
  const byName=(a:any,b:any)=>String(a.school.name).localeCompare(String(b.school.name));
