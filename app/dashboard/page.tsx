@@ -392,15 +392,15 @@ export default async function Dashboard({
         {!preview.active && <AthleteFirstRun athleteId={uid} fitComplete={!!fitProfile.data?.completed_at} hasSchools={intelligence.activeSchools > 0} />}
         {!preview.active&&<AthleteHomeRefresh/>}
         <div className="grid xl:grid-cols-[minmax(0,1fr)_290px] xl:grid-rows-[auto_1fr] gap-x-6 gap-y-4 items-start"><div className="min-w-0 xl:col-start-1 xl:row-start-1">
-        <section aria-label="Your recruiting priorities" className={"w-full min-w-0 grid items-stretch gap-3 "+((recruitingStage==="momentum"||recruitingStage==="decide"||recruitingStage==="committed")?"lg:grid-cols-[minmax(0,1fr)_minmax(252px,30%)]":"grid-cols-1")}>
+        <section aria-label="Your recruiting priorities" className={"w-full min-w-0 grid items-stretch gap-3 "+((recruitingStage==="momentum"||recruitingStage==="decide"||recruitingStage==="committed")?"lg:grid-cols-[minmax(0,1fr)_minmax(180px,24%)]":"grid-cols-1")}>
             <HomeNextMove moves={smartMoves.map(m=>({...m,href:ph(m.href)}))} athleteId={uid||''} preview={preview.active} unavailable={!preview.active&&!ownPlan} composeHref={ph("/compose-email")}/>
             {(recruitingStage==="momentum"||recruitingStage==="decide"||recruitingStage==="committed")&&(<Link
               href={ph("/health")}
-              className="group rounded-xl border border-slate-200 bg-white px-4 py-4 min-w-0 flex flex-col justify-between gap-3.5 shadow-sm transition-colors hover:border-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+              className="group rounded-xl border border-slate-200 bg-white px-3 py-3 min-w-0 flex flex-col items-center justify-center gap-2.5 shadow-sm transition-colors hover:border-slate-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
             >
               <div className="text-sm font-black text-slate-900 leading-tight">Recruiting Health</div>
               <RecruitingHealthScore score={intelligence.score} health={intelligence.health} size="home"/>
-              <div className="text-xs font-semibold text-slate-600 inline-flex items-center justify-end gap-1.5 leading-tight group-hover:text-red-700">
+              <div className="text-xs font-semibold text-slate-600 inline-flex items-center justify-center gap-1.5 leading-tight group-hover:text-red-700">
                 View details <ArrowRight size={13} className="shrink-0 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:transform-none" />
               </div>
             </Link>)}
