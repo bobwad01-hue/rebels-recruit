@@ -18,7 +18,7 @@ assert.equal(addCalendarDays('2026-12-31',1),'2027-01-01');
 assert.equal(calendarMonth('2026-12-05').end,'2026-12-31');
 assert.equal(visibleRecruitingMoves([{id:'x'},{id:'y'}],{x:{mode:'dismiss'}})[0].id,'y');
 assert(goalsForStage('decide',['Old'],[{title:'Old',done:true}]).some(g=>g.title==='Old'&&g.done));
-const {buildSmartNextMoves}=load('components/SmartNextMoves.tsx',{'@/lib/recruiting-planning':plan});
+const {buildSmartNextMoves}=load('components/SmartNextMoves.tsx',{'@/lib/recruiting-planning':plan,'@/lib/offer-review':load('lib/offer-review.ts')});
 const coach={id:'c',coach_id:'c',college_id:'s1',college_coaches:{id:'c',first_name:'Coach'},colleges:schools[0].colleges};
 assert.equal(buildSmartNextMoves({colleges:schools,coaches:[coach]})[0].kind,'offer_review');
 assert(!buildSmartNextMoves({colleges:schools,coaches:[coach]}).some(m=>m.kind==='introduction'));
@@ -51,3 +51,8 @@ assert(offerWorkspace.includes('extracted&&!reviewed')&&offerWorkspace.includes(
 assert(offerRoute.includes("registration_is_active")&&offerRoute.includes('store:false')&&offerRoute.includes('reserve_offer_import')&&offerRoute.includes("form.get('consent')!=='yes'"));
 assert(offerPage.includes("if(values.deadline_kind!=='fixed')values.decision_deadline=null"));
 console.log('Offer import review, deadline clearing, private document and revision workflow source checks passed.');
+
+const completeSummary={college_id:'s1',status:'considering',entry_method:'summary',annual_cost:50000,combined_aid:25000,deadline_kind:'none'};
+const offerReviewMove=buildSmartNextMoves({colleges:schools,offers:[completeSummary]}).find(m=>m.kind==='offer_review');assert(offerReviewMove.detail.includes('1 offer-stage school without a recorded offer'));assert(!offerReviewMove.detail.includes('deadline'));
+assert(buildSmartNextMoves({colleges:schools,offers:[{...completeSummary,combined_aid:null}]}).find(m=>m.kind==='offer_review').detail.includes('more financial details'));
+console.log('Offer recommendations respect missing records, partial finances and explicitly absent deadlines.');

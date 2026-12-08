@@ -273,7 +273,7 @@ export default async function Dashboard({
     .order("received_at", {ascending:false}).limit(100);
   const senderByInteraction = new Map((incomingSenderRows || []).filter((row:any) => row.interaction_id).map((row:any) => [row.interaction_id, row.extracted_data]));
   const smartMoveInteractions = interactionRows.map((row:any) => ({...row, gmailSender: senderByInteraction.get(row.id) || null}));
-  const {data:offerRows}=!preview.active?await supabase.from('athlete_school_offers').select('college_id,status,decision_deadline').eq('athlete_user_id',uid):{data:[] as any[]};
+  const {data:offerRows}=!preview.active?await supabase.from('athlete_school_offers').select('college_id,status,decision_deadline,deadline_kind,entry_method,annual_cost,combined_aid,quoted_balance,quote_basis,tuition_fees,housing_meals,other_costs,academic_aid,athletic_aid,other_grants').eq('athlete_user_id',uid):{data:[] as any[]};
   const schoolSummaries=activeColleges.map((rel:any)=>{
     const id=rel.college_id;
     const activity=interactionRows.filter((x:any)=>x.college_id===id);

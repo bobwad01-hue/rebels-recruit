@@ -29,7 +29,7 @@ export default async function ParentOffers({searchParams}:{searchParams:Promise<
  const admin=createAdminClient();
  const [offers,schools,profile]=await Promise.all([
   // Existing owner-only table RLS remains unchanged. This read-only server projection deliberately excludes personal notes.
-  admin.from('athlete_school_offers').select('id,college_id,status,offer_date,decision_deadline,tuition_fees,housing_meals,other_costs,academic_aid,athletic_aid,other_grants,entry_method,annual_cost,combined_aid,quoted_balance,quote_basis,student_loans,work_study,cost_year,offer_type,deadline_kind,cost_scope,aid_conditions,renewal_terms,athletic_opportunity,academic_notes,colleges(id,name,division,state)').eq('athlete_user_id',athleteId).order('created_at',{ascending:false}),
+  admin.from('athlete_school_offers').select('id,college_id,status,offer_date,decision_deadline,tuition_fees,housing_meals,other_costs,academic_aid,athletic_aid,other_grants,entry_method,annual_cost,combined_aid,quoted_balance,quote_basis,student_loans,work_study,cost_year,offer_type,deadline_kind,cost_scope,aid_conditions,renewal_terms,athletic_opportunity,academic_notes,colleges(id,name,division,state,city,school_type)').eq('athlete_user_id',athleteId).order('created_at',{ascending:false}),
   c.from('athlete_colleges').select('id,college_id,status,archived_at,colleges(id,name)').eq('athlete_user_id',athleteId).is('archived_at',null),
   c.from('profiles').select('full_name,timezone').eq('id',athleteId).maybeSingle()
  ]);
@@ -42,7 +42,7 @@ export default async function ParentOffers({searchParams}:{searchParams:Promise<
  <PageHeader eyebrow="EVALUATE & DECIDE" title={view==='deadlines'?'Decision Timelines':'Compare Offers'} subtitle={name+"'s recorded offer information."}/>
  <div className="flex flex-wrap gap-2" aria-label="Offer review views"><Link href={ph('/parent/offers?view=compare')} aria-current={view==='compare'?'page':undefined} className={`btn ${view==='compare'?'btn-red':''}`}>Compare Offers</Link><Link href={ph('/parent/offers?view=deadlines')} aria-current={view==='deadlines'?'page':undefined} className={`btn ${view==='deadlines'?'btn-red':''}`}>Decision Timelines</Link></div>
  <OfferComparison offers={offers.data||[]} schools={schools.data||[]} today={localCalendarDay(profile.data?.timezone||'America/Chicago')} view={view} readOnly/>
- {view==='compare'&&<><OfferCompareGrid key={athleteId} offers={offers.data||[]}/>{!isPreview&&offers.data?.map(o=><OfferDocumentAccess key={o.id} athleteId={athleteId} offerId={o.id} readOnly/>)}</>}
+ {view==='compare'&&<><OfferCompareGrid key={athleteId} offers={offers.data||[]} athleteId={!isPreview?athleteId:undefined}/>{!isPreview&&offers.data?.map(o=><OfferDocumentAccess key={o.id} athleteId={athleteId} offerId={o.id} readOnly/>)}</>}
  <Link href={ph('/parent/connections')} className="text-sm font-bold text-red-700 hover:underline">Review school relationships →</Link>
  </div></PageFrame></AppShell>
 }
