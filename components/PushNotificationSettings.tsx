@@ -182,7 +182,7 @@ export default function PushNotificationSettings() {
     <div className="mt-6 border-t pt-5">
       <div className="font-bold">Phone notification categories</div>
       <div className="mt-3 grid sm:grid-cols-2 gap-3">
-        {([['messages','Messages','New direct or group messages'],['coach_emails','Coach Emails','Historical coach-email alerts (Gmail inbox monitoring is disabled)'],['tasks','Tasks','New or due recruiting tasks'],['reminders','Reminders','Due and overdue recruiting reminders'],['advisor_activity','Advisor activity','Advisor invitations and relationship updates']] as const).map(([key,label,description]) => <label key={key} className="border rounded-xl p-4 flex items-start gap-3 cursor-pointer"><input className="mt-1" type="checkbox" checked={prefs[key]} onChange={e=>savePreference(key,e.target.checked)}/><span><span className="font-bold block">{label}</span><span className="muted text-xs">{description}</span></span></label>)}
+        {([['messages','Messages','New direct or group messages'],['tasks','Tasks','New or due recruiting tasks'],['reminders','Reminders','Due and overdue recruiting reminders'],['advisor_activity','Advisor activity','Advisor invitations and relationship updates']] as const).map(([key,label,description]) => <label key={key} className="border rounded-xl p-4 flex items-start gap-3 cursor-pointer"><input className="mt-1" type="checkbox" checked={prefs[key]} onChange={e=>savePreference(key,e.target.checked)}/><span><span className="font-bold block">{label}</span><span className="muted text-xs">{description}</span></span></label>)}
       </div>
     </div>
 

@@ -1,13 +1,13 @@
 // Recipient-owned alert history. Never mark the underlying recruiting work complete.
 export type AlertRole='athlete'|'parent'|'advisor'|'admin';
-export type AlertCategory='messages'|'tasks'|'reminders'|'events'|'offers'|'access'|'support'|'google'|'coach_reply'|'email_sent'|'coach_history'|'general';
+export type AlertCategory='messages'|'tasks'|'reminders'|'events'|'offers'|'access'|'support'|'google'|'coach_reply'|'email_sent'|'general';
 export type AlertRow={id:string;kind:string;title:string;body:string|null;url:string|null;created_at:string;read_at:string|null;dismissed_at:string|null;data:any};
-export type AlertItem=AlertRow&{category:AlertCategory;href:string;action:string};
+export type AlertItem=AlertRow&{category:AlertCategory;href:string;action:string;resolved?:boolean};
 export const refreshAlerts='rltnl:alerts-changed';
-export const categoryLabels:Record<AlertCategory,string>={messages:'Messages',tasks:'Recruiting tasks',reminders:'Reminders & follow-ups',events:'Recruiting events',offers:'Offers & deadlines',access:'Support Team activity',support:'RLTNL Support',google:'Google connection',coach_reply:'Recorded coach replies',email_sent:'Athlete emails sent',coach_history:'Historical coach emails',general:'Account updates'};
-export const legacyPhoneKeys:Partial<Record<AlertCategory,string>>={messages:'messages',tasks:'tasks',reminders:'reminders',coach_history:'coach_emails',access:'advisor_activity'};
+export const categoryLabels:Record<AlertCategory,string>={messages:'Messages',tasks:'Recruiting Tasks',reminders:'Reminders & Follow-Ups',events:'Recruiting Events',offers:'Offers & Deadlines',access:'Support Team Activity',support:'RLTNL Support',google:'Google Connection',coach_reply:'Recorded coach replies',email_sent:'Athlete emails sent',general:'Account updates'};
+export const legacyPhoneKeys:Partial<Record<AlertCategory,string>>={messages:'messages',tasks:'tasks',reminders:'reminders',access:'advisor_activity'};
 export const preferenceFields='messages,tasks,reminders,advisor_activity,coach_emails,advisor_coach_reply_alerts,advisor_email_sent_alerts,advisor_daily_digest,in_app_preferences,phone_preferences';
-export function categoriesFor(role:AlertRole):AlertCategory[]{return ['messages','tasks','reminders',...(role==='athlete'?['events','offers','google','coach_history'] as AlertCategory[]:[]),'access','support',...(role==='advisor'||role==='admin'?['coach_reply','email_sent'] as AlertCategory[]:[]),'general']}
+export function categoriesFor(role:AlertRole):AlertCategory[]{return ['messages','tasks','reminders',...(role==='athlete'?['events','offers','google'] as AlertCategory[]:[]),'access','support',...(role==='advisor'||role==='admin'?['coach_reply','email_sent'] as AlertCategory[]:[]),'general']}
 export function phoneEnabled(p:any,c:AlertCategory){const key=legacyPhoneKeys[c];if(key)return p?.[key]!==false;return p?.phone_preferences?.[c]??(c==='coach_reply'||c==='email_sent'||c==='general')}
 export function inAppEnabled(p:any,c:AlertCategory){return p?.in_app_preferences?.[c]!==false}
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -21,8 +21,7 @@ export function projectAlert(row:AlertRow,role:AlertRole,userId:string,approved:
   if(!staff||!approved.has(String(d.athlete_user_id||'')))return null;
   category=row.kind==='advisor_coach_reply'?'coach_reply':'email_sent';href='/advisors/communications?player='+encodeURIComponent(d.athlete_user_id);if(row.url?.startsWith('/advisors/communications?'))href=row.url;action='Review Communications';break;
  case 'coach_email':
-  if(role!=='athlete')return null;
-  category='coach_history';title='Recorded coach email';body='Historical email record. RLTNL does not monitor your Gmail inbox.';href='/compose-email?tab=history';action='Review Email History';break;
+  return null; // Legacy Gmail records belong in Journey, not notifications.
  case 'message':category='messages';title='New recruiting message';body=null;href='/messages'+(safeId(d.conversation_id)?'?conversation='+d.conversation_id:'');action='Open Messages';break;
  case 'task':category='tasks';title='Recruiting task update';body=role==='athlete'&&(!d.athlete_user_id||d.athlete_user_id===userId)?row.body:null;href=staff?'/messages?tab=tasks':role==='parent'?'/parent/goals':'/game-plan';action='Review Tasks';break;
  case 'reminder':category='reminders';body=role==='athlete'?row.body:null;href=role==='athlete'?'/dashboard':role==='parent'?'/parent/goals':'/reminders';action='Review Reminders';break;
@@ -50,6 +49,52 @@ export function projectAlert(row:AlertRow,role:AlertRole,userId:string,approved:
 export async function pages<T>(make:()=>any):Promise<T[]>{
  const rows:T[]=[];for(let start=0;;start+=200){const r=await make().range(start,start+199);if(r.error)throw r.error;const p=r.data||[];rows.push(...p);if(p.length<200)return rows}
 }
+
+export type AlertSources={reminders:Map<string,any>;tasks:Map<string,any>;assignments:Map<string,any>;offers:Map<string,any>;rsvps:Map<string,any>;events:Map<string,any>;debriefs:Set<string>;pendingParents:boolean;pendingInvites:Set<string>;googleConnected:boolean};
+export function alertDateGroup(date:string,now=new Date()){
+ const local=(d:Date)=>d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate();
+ const yesterday=new Date(now);yesterday.setDate(yesterday.getDate()-1);
+ const value=new Date(date);return local(value)===local(now)?'Today':local(value)===local(yesterday)?'Yesterday':'Earlier';
+}
+export function resolveAlert(a:AlertItem,s:AlertSources,today:string):AlertItem{
+ const d=a.data||{};let resolved=false,title=a.title,body=a.body;
+ switch(a.kind){
+ case 'reminder':{const row=s.reminders.get(String(d.reminder_id));if(safeId(d.reminder_id)){resolved=!row||row.status!=='open'||!row.due_date||row.due_date>today;if(!resolved){title=row.due_date<today?'Overdue recruiting reminder':'Recruiting reminder due today';body=row.title}}break}
+ case 'task':if(safeId(d.task_id)){const row=s.tasks.get(String(d.task_id));resolved=!row||row.status!=='open'}break;
+ case 'advisor_activity':if(safeId(d.assignment_id)&&/request|invitation/i.test(a.title)){resolved=s.assignments.get(String(d.assignment_id))?.status!=='pending'}break;
+ case 'access_request':
+  if(/request|connection confirmation|invitation/i.test(a.title)&&! /confirmed|accepted|revoked|declined/i.test(a.title)){
+   resolved=safeId(d.invitation_id)?!s.pendingInvites.has(d.invitation_id):!s.pendingParents&&s.pendingInvites.size===0;
+  }break;
+ case 'offer_deadline':{const row=s.offers.get(String(d.offer_id));resolved=!row||row.status!=='considering'||row.deadline_kind!=='fixed'||!row.decision_deadline||row.decision_deadline<today||row.decision_deadline!==d.deadline&&!!d.deadline; if(!resolved)body='Decision deadline: '+row.decision_deadline;break}
+ case 'event_upcoming':case 'event_followup':{const id=String(d.event_id),event=s.events.get(id),rsvp=s.rsvps.get(id);resolved=!event||rsvp?.status!=='going'||(a.kind==='event_upcoming'?event.date<today:event.date>=today||s.debriefs.has(id))||!!d.event_date&&d.event_date!==event?.date;break}
+ case 'google_connection':resolved=d.resolved===true;break;
+ }
+ return {...a,title,body,...(resolved?{resolved:true,read_at:a.read_at||a.created_at,action:''}:{})};
+}
+async function sourceRows(db:any,table:string,fields:string,ids:string[],key='id',scope?:(q:any)=>any){
+ const result:any[]=[];for(let i=0;i<ids.length;i+=100){let q=db.from(table).select(fields).in(key,ids.slice(i,i+100));if(scope)q=scope(q);const r=await q;if(r.error)throw r.error;result.push(...(r.data||[]))}return result;
+}
+const by=(rows:any[],key='id')=>new Map<string,any>(rows.map(r=>[String(r[key]),r]));
+async function alertSources(db:any,userId:string,items:AlertItem[]):Promise<AlertSources>{
+ const ids=(k:string,kinds:string[])=>[...new Set(items.filter(a=>kinds.includes(a.kind)).map(a=>safeId(a.data?.[k])).filter(Boolean))];
+ const eids=ids('event_id',['event_upcoming','event_followup']);
+ const access=items.some(a=>a.kind==='access_request');
+ const [reminders,tasks,assignments,offers,rsvps,events,debriefs,parents,invites]=await Promise.all([
+ sourceRows(db,'reminders','id,status,due_date,title',ids('reminder_id',['reminder']),'id',q=>q.eq('owner_user_id',userId)),
+ sourceRows(db,'advisor_tasks','id,status',ids('task_id',['task']),'id',q=>q.eq('assigned_to_user_id',userId)),
+ sourceRows(db,'athlete_advisor_assignments','id,status',ids('assignment_id',['advisor_activity']),'id',q=>q.or('athlete_user_id.eq.'+userId+',advisor_user_id.eq.'+userId)),
+ sourceRows(db,'athlete_school_offers','id,status,deadline_kind,decision_deadline',ids('offer_id',['offer_deadline']),'id',q=>q.eq('athlete_user_id',userId)),
+ sourceRows(db,'athlete_events','event_id,status',eids,'event_id',q=>q.eq('athlete_user_id',userId)),
+ sourceRows(db,'events','id,date',eids),
+ sourceRows(db,'event_debriefs','event_id',eids,'event_id',q=>q.eq('athlete_user_id',userId)),
+ access?pages<any>(()=>db.from('parent_guardian_access').select('id').or('athlete_user_id.eq.'+userId+',parent_user_id.eq.'+userId).eq('status','pending').order('id')):Promise.resolve([]),
+ // Invitation recipient visibility is separately protected by RLS.
+ access?pages<any>(()=>db.from('support_invitations').select('id').or('athlete_user_id.eq.'+userId+',recipient_user_id.eq.'+userId).eq('status','pending').gt('expires_at',new Date().toISOString()).order('id')):Promise.resolve([])
+ ]);
+ return {reminders:by(reminders),tasks:by(tasks),assignments:by(assignments),offers:by(offers),rsvps:by(rsvps,'event_id'),events:by(events),debriefs:new Set(debriefs.map(r=>String(r.event_id))),pendingParents:parents.length>0,pendingInvites:new Set(invites.map(r=>String(r.id))),googleConnected:false};
+}
+
 export async function loadAlerts(db:any,userId:string,role:AlertRole){
  const [rows,prefs,assignments]=await Promise.all([
   pages<AlertRow>(()=>db.from('notifications').select('id,kind,title,body,url,created_at,read_at,dismissed_at,data').eq('user_id',userId).is('dismissed_at',null).lte('scheduled_for',new Date().toISOString()).order('created_at',{ascending:false}).order('id',{ascending:false})),
@@ -60,11 +105,12 @@ export async function loadAlerts(db:any,userId:string,role:AlertRole){
  const approved=new Set(assignments.map(a=>a.athlete_user_id));
  const items=rows.map(r=>projectAlert(r,role,userId,approved)).filter((x):x is AlertItem=>!!x);
  // Muting in-app notifications hides them from the unread count and list, not from recruiting records.
- return {items:items.filter(r=>inAppEnabled(prefs.data,r.category)),prefs:prefs.data||{}};
+ const sources=await alertSources(db,userId,items);const now=new Date();const today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+ return {items:items.filter(r=>inAppEnabled(prefs.data,r.category)).map(r=>resolveAlert(r,sources,today)),prefs:prefs.data||{}};
 }
-export async function updateAlertState(db:any,userId:string,role:AlertRole,ids:string[],action:'read'|'unread'|'dismiss'){
+export async function updateAlertState(db:any,userId:string,role:AlertRole,ids:string[],action:'read'|'unread'|'dismiss'|'dismiss_read'){
  const chosen=new Set(ids);const {items}=await loadAlerts(db,userId,role);
- const allowed=items.filter(r=>chosen.has(r.id)).map(r=>r.id);
- const now=new Date().toISOString();const patch=action==='dismiss'?{dismissed_at:now}: {read_at:action==='read'?now:null};
+ const allowed=items.filter(r=>chosen.has(r.id)&&(action!=='unread'||!r.resolved)&&(action!=='dismiss_read'||!!r.read_at)).map(r=>r.id);
+ const now=new Date().toISOString();const patch=(action==='dismiss'||action==='dismiss_read')?{dismissed_at:now}: {read_at:action==='read'?now:null};
  for(let start=0;start<allowed.length;start+=50){const batch=allowed.slice(start,start+50);const result=await db.from('notifications').update(patch).eq('user_id',userId).is('dismissed_at',null).in('id',batch).select('id');if(result.error||result.data?.length!==batch.length)throw Error('Some alerts could not be updated.')}
 }

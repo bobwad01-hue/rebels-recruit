@@ -38,21 +38,21 @@ async function queueDueNotifications() {
 async function queueRecruitingAlerts(){
  await sql`
  insert into public.notifications(user_id,title,body,kind,url,data,dedupe_key)
- select o.athlete_user_id,'Offer decision deadline approaching',c.name||' · '||to_char(o.decision_deadline,'FMMonth FMDD, YYYY'),'offer_deadline','/offers?school='||o.college_id::text,jsonb_build_object('athlete_user_id',o.athlete_user_id,'college_id',o.college_id,'offer_id',o.id),'offer-deadline:'||o.id::text||':'||o.decision_deadline::text
+ select o.athlete_user_id,'Offer decision deadline approaching',c.name||' · '||to_char(o.decision_deadline,'FMMonth FMDD, YYYY'),'offer_deadline','/offers?school='||o.college_id::text,jsonb_build_object('athlete_user_id',o.athlete_user_id,'college_id',o.college_id,'offer_id',o.id,'deadline',o.decision_deadline),'offer-deadline:'||o.id::text||':'||o.decision_deadline::text
  from public.athlete_school_offers o join public.colleges c on c.id=o.college_id join public.profiles p on p.id=o.athlete_user_id
  where p.account_status='active' and p.registration_status='active' and o.status='considering' and o.deadline_kind='fixed' and o.decision_deadline between current_date and current_date+7
  on conflict do nothing
  `;
  await sql`
  insert into public.notifications(user_id,title,body,kind,url,data,dedupe_key)
- select a.athlete_user_id,'Upcoming recruiting event',e.name||' · '||to_char(e.date,'FMMonth FMDD, YYYY'),'event_upcoming','/events/'||e.id::text||'/prep',jsonb_build_object('athlete_user_id',a.athlete_user_id,'event_id',e.id),'event-upcoming:'||e.id::text||':'||e.date::text
+ select a.athlete_user_id,'Upcoming recruiting event',e.name||' · '||to_char(e.date,'FMMonth FMDD, YYYY'),'event_upcoming','/events/'||e.id::text||'/prep',jsonb_build_object('athlete_user_id',a.athlete_user_id,'event_id',e.id,'event_date',e.date),'event-upcoming:'||e.id::text||':'||e.date::text
  from public.athlete_events a join public.events e on e.id=a.event_id join public.profiles p on p.id=a.athlete_user_id
  where p.account_status='active' and p.registration_status='active' and a.status='going' and e.date between current_date and current_date+3
  on conflict do nothing
  `;
  await sql`
  insert into public.notifications(user_id,title,body,kind,url,data,dedupe_key)
- select a.athlete_user_id,'Review past recruiting event',e.name||' · Add a debrief if you attended.','event_followup','/events/'||e.id::text||'/prep',jsonb_build_object('athlete_user_id',a.athlete_user_id,'event_id',e.id),'event-debrief:'||e.id::text||':'||e.date::text
+ select a.athlete_user_id,'Review past recruiting event',e.name||' · Add a debrief if you attended.','event_followup','/events/'||e.id::text||'/prep',jsonb_build_object('athlete_user_id',a.athlete_user_id,'event_id',e.id,'event_date',e.date),'event-debrief:'||e.id::text||':'||e.date::text
  from public.athlete_events a join public.events e on e.id=a.event_id join public.profiles p on p.id=a.athlete_user_id
  where p.account_status='active' and p.registration_status='active' and a.status='going' and e.date between current_date-14 and current_date-1
  and (e.name||' '||coalesce(e.type,'')) ~* '(camp|visit|showcase|prospect|recruit)'
@@ -69,7 +69,7 @@ async function queueRecruitingAlerts(){
 }
 function preferenceEnabled(kind:string,prefs:Record<string,any>){
   if(kind==='message')return prefs.messages!==false;
-  if(kind==='coach_email')return prefs.coach_emails!==false;
+  if(kind==='coach_email')return false;
   if(kind==='task')return prefs.tasks!==false;
   if(kind==='reminder')return prefs.reminders!==false;
   if(kind==='advisor_activity'||kind==='access_request')return prefs.advisor_activity!==false;
@@ -146,8 +146,8 @@ Deno.serve(async(req)=>{
     // Only the scheduled batch runs generators, not each insert-triggered invocation.
     if(!notificationId){await queueDueNotifications();await queueRecruitingAlerts();}
     const notifications=notificationId
-      ? await sql<any[]>`select id,user_id,title,body,kind,url,data from public.notifications where id=${notificationId} and push_sent_at is null and scheduled_for<=now()`
-      : await sql<any[]>`select id,user_id,title,body,kind,url,data from public.notifications where push_sent_at is null and scheduled_for<=now() order by created_at asc limit 100`;
+      ? await sql<any[]>`select id,user_id,title,body,kind,url,data from public.notifications where id=${notificationId} and push_sent_at is null and dismissed_at is null and scheduled_for<=now()`
+      : await sql<any[]>`select id,user_id,title,body,kind,url,data from public.notifications where push_sent_at is null and dismissed_at is null and scheduled_for<=now() order by created_at asc limit 100`;
 
     const results=[];
     for(const notification of notifications)results.push(await processNotification(notification));

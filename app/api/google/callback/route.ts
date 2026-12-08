@@ -86,6 +86,11 @@ export async function GET(req:NextRequest){
     statusUpdate[`${saved.service}_scope`]=tokens.scope||SCOPES[saved.service];
     const {error:statusError}=await c.from('google_workspace_connections').upsert(statusUpdate,{onConflict:'user_id'});
     if(statusError)return redirect(req,'status-update-failed',saved.returnTo);
+    // A successful Gmail reconnect resolves prior authorization warnings, without touching email history.
+    if(saved.service==='gmail'){
+      const result=await admin.from('notifications').update({data:{resolved:true},read_at:now}).eq('user_id',user.id).eq('kind','google_connection').lte('created_at',now);
+      if(result.error)console.error('Could not resolve Gmail reconnect alerts',result.error.code);
+    }
     // Send-only mode: do not start Gmail inbox watches or request restricted read access.
     return redirect(req,`${saved.service}-connected`,saved.returnTo);
   }catch{
