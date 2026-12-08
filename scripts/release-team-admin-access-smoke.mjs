@@ -53,7 +53,7 @@ console.log('Support Team layout, role boundaries, connection history and revoca
 const supportWorkspace=read('app/manage-access/SupportWorkspace.tsx'),memberControls=read('app/manage-access/MemberControls.tsx');
 assert(supportWorkspace.includes('WorkspaceTabs<Tab>')&&supportWorkspace.includes('My Support Team')&&supportWorkspace.includes('Access & Privacy'));
 assert(athlete.includes('sm:grid-cols-2 xl:grid-cols-3')&&memberControls.includes('showModal()')&&memberControls.includes('revoke'));
-assert(memberControls.includes("'/messages?to='+encodeURIComponent(recipient)")&&memberControls.includes('sessionStorage.setItem')&&memberControls.includes('No private offer documents or amounts will be attached.'));
+assert(memberControls.includes("'/messages?to='+encodeURIComponent(recipient)")&&memberControls.includes("rpc('start_advisor_conversation'")&&memberControls.includes("from('advisor_messages').insert")&&memberControls.includes('Message preview')&&memberControls.includes('Send Request')&&memberControls.includes('No private offer documents or amounts will be attached.'));
 console.log('Support Team compact cards, tabs, access modal and scoped message request actions verified.');
 
 const invitationMigration=read('supabase/migrations/20261208171939_athlete_support_invitations_and_family_messaging.sql'),inviteRoute=read('app/api/support-invitations/route.ts'),inviteUi=read('app/manage-access/SupportInvitations.tsx'),acceptUi=read('app/support-invitations/page.tsx');
@@ -73,3 +73,5 @@ assert(athlete.includes('rr-support-member-card')&&memberControls.includes('data
 assert(athlete.includes('rr-support-request-empty')&&inviteUi.includes('rr-support-request-empty')&&supportStyles.includes('.rr-support-request-empty{width:100%;max-width:24rem}'),'Compact request empty states without restricting populated card grids');
 assert(memberControls.includes('className="rr-support-dialog')&&inviteUi.includes('className="rr-support-dialog')&&supportStyles.includes('dialog.rr-support-dialog[open]{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100dvh - 2rem);overflow-y:auto'),'Support dialogs centered with viewport height and scrolling safeguards');
 console.log('Support Team menu layering, compact request empty states and centered dialogs verified.');
+
+assert(memberControls.includes("router.push('/messages?conversation='")&&memberControls.includes('Intl.DateTimeFormat().resolvedOptions().timeZone')&&memberControls.includes('lock.current'));console.log('Support request sends the reviewed message and proposed local time before opening its exact conversation.');
