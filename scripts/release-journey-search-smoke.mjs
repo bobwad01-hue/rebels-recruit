@@ -60,3 +60,7 @@ assert(athlete.includes('Back to By School')&&athlete.includes('Earliest known d
 console.log('Journey final polish: conservative historical attendance, offer-stage separation, earliest known date, deduplicated event evidence and school views verified.');
 
 assert.equal(h.filterJourney([importedCamp],{...filter,query:'',school:'',coach:'',kind:'event',type:'',source:'',direction:'',bounds:{from:'',to:''},categoryFor:i=>views.journeyEventKind(i)?'event':h.journeyCategory(i)}).length,1);
+
+assert(controls.includes('flex flex-wrap items-end gap-3')&&controls.includes('min-w-0 flex-[1_1_430px]')&&controls.includes('{orderControl}</div></div></div>{more&&'),'Compact Journey toolbar shares one wrapping row and preserves advanced controls');
+assert(athlete.includes('sm:grid-cols-[minmax(0,1.2fr)_minmax(0,1.15fr)_minmax(0,0.85fr)]')&&athlete.includes('whitespace-nowrap">Sort by<span'),'Responsive primary filters and aligned sorting label');
+console.log('Journey compact single-row desktop toolbar source checks passed.');
