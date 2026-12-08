@@ -163,7 +163,7 @@ export default function PushNotificationSettings() {
       <div className="h-11 w-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0"><Bell size={21}/></div>
       <div className="flex-1">
         <h2 className="font-black text-lg">Phone Alerts</h2>
-        <p className="muted text-sm mt-1">Get free push notifications on your smartphone for recruiting messages, coach emails, tasks, reminders and advisor activity. Desktop and tablet alerts are disabled.</p>
+        <p className="muted text-sm mt-1">Get free push notifications on your smartphone for recorded recruiting activity. Desktop and tablet alerts are disabled.</p>
       </div>
       {enabled ? <div className="text-green-700 text-sm font-bold flex items-center gap-1"><CheckCircle2 size={16}/> Enabled</div> : null}
     </div>
@@ -180,9 +180,9 @@ export default function PushNotificationSettings() {
     </div>
 
     <div className="mt-6 border-t pt-5">
-      <div className="font-bold">What should alert me?</div>
+      <div className="font-bold">Phone notification categories</div>
       <div className="mt-3 grid sm:grid-cols-2 gap-3">
-        {([['messages','Messages','New direct or group messages'],['coach_emails','Coach Emails','New recruiting emails from coaches in Connections'],['tasks','Tasks','New or due recruiting tasks'],['reminders','Reminders','Due and overdue recruiting reminders'],['advisor_activity','Advisor activity','Advisor invitations and relationship updates']] as const).map(([key,label,description]) => <label key={key} className="border rounded-xl p-4 flex items-start gap-3 cursor-pointer"><input className="mt-1" type="checkbox" checked={prefs[key]} onChange={e=>savePreference(key,e.target.checked)}/><span><span className="font-bold block">{label}</span><span className="muted text-xs">{description}</span></span></label>)}
+        {([['messages','Messages','New direct or group messages'],['coach_emails','Coach Emails','Historical coach-email alerts (Gmail inbox monitoring is disabled)'],['tasks','Tasks','New or due recruiting tasks'],['reminders','Reminders','Due and overdue recruiting reminders'],['advisor_activity','Advisor activity','Advisor invitations and relationship updates']] as const).map(([key,label,description]) => <label key={key} className="border rounded-xl p-4 flex items-start gap-3 cursor-pointer"><input className="mt-1" type="checkbox" checked={prefs[key]} onChange={e=>savePreference(key,e.target.checked)}/><span><span className="font-bold block">{label}</span><span className="muted text-xs">{description}</span></span></label>)}
       </div>
     </div>
 
