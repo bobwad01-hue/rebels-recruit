@@ -47,6 +47,12 @@ export function MemberControls({actor,recipient,name,email,kind,schools,access,r
   try{
    const db=createClient();const {data:{user},error:authError}=await db.auth.getUser();
    if(authError||user?.id!==actor)throw Error('Please sign in again.');
+   if(intent==='checkin'){
+    const start=when?new Date(when):null;if(start&&(!Number.isFinite(start.getTime())||start.getTime()<=Date.now()))throw Error('Choose a future date and time.');
+    const result=await db.rpc('request_recruiting_checkin',{p_recipient:recipient,p_body:body,p_start:start?.toISOString()||null});
+    if(result.error||!result.data)throw Error(result.error?.message||'Check-in could not be sent.');
+    setSentConversation(String(result.data));return;
+   }
    const {data:conversationId,error:conversationError}=await db.rpc('start_advisor_conversation',{target_user_ids:[recipient],conversation_type_in:'direct',conversation_subject:null});
    if(conversationError||!conversationId)throw Error('This member is not currently available for messaging.');
    const {error:sendError}=await db.from('advisor_messages').insert({conversation_id:conversationId,sender_user_id:actor,body});

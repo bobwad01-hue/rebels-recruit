@@ -2,7 +2,7 @@
 import RecruitingCalendar from '@/components/RecruitingCalendar';
 import AthleteContextBoundary from '@/components/AthleteContextBoundary';
 import Link from 'next/link';import {localCalendarDay} from '@/lib/recruiting-planning';import {eventFollowupState,eventCategoryLabels,eventDivision,matchesEventFilters,personalPastEvent,eventNeedsFollowup,eventPrepCount} from '@/lib/event-workspace';
-import {EventIdentity,EVENT_CARD_CLASS,EventFollowupIndicator,EventSummaryCounts} from '@/components/EventCardUI';
+import {EventIdentity,EVENT_CARD_CLASS,EventFollowupIndicator} from '@/components/EventCardUI';
 import EventFilters,{EMPTY_EVENT_FILTERS} from '@/components/EventFilters';
 import {useEffect,useMemo,useState} from 'react';
 import {CalendarDays,CheckCircle2,Mail,MapPin,Target,ChevronDown,ChevronUp} from 'lucide-react';
