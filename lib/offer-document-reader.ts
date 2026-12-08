@@ -3,10 +3,32 @@ const BASE='/offer-reader-v1';
 const MAX_PAGES=10,MAX_PIXELS=12000000,MAX_TEXT=60000;
 type Progress=(message:string)=>void;
 function boundedSize(width:number,height:number){const scale=Math.min(1,Math.sqrt(MAX_PIXELS/Math.max(1,width*height)),3000/Math.max(width,height));return {width:Math.max(1,Math.floor(width*scale)),height:Math.max(1,Math.floor(height*scale))}}
-function lineText(items:any[]){
+export function lineText(items:any[]){
  const rows:{y:number;items:{x:number;text:string}[]}[]=[];
- for(const item of items){if(typeof item.str!=='string'||!item.str.trim()||!Array.isArray(item.transform))continue;const x=item.transform[4],y=item.transform[5];if(!Number.isFinite(x)||!Number.isFinite(y))continue;let row=rows.find(r=>Math.abs(r.y-y)<=2);if(!row){row={y,items:[]};rows.push(row)}row.items.push({x,text:item.str})}
- return rows.sort((a,b)=>b.y-a.y).map(r=>r.items.sort((a,b)=>a.x-b.x).map(x=>x.text).join(' ')).join('\n');
+ for(const item of items){if(typeof item.str!=='string'||!Array.isArray(item.transform))continue;const text=item.str.replace(/[\u200b-\u200d\ufeff]/g,'').trim();if(!text)continue;const x=item.transform[4],y=item.transform[5];if(!Number.isFinite(x)||!Number.isFinite(y))continue;let row=rows.find(r=>Math.abs(r.y-y)<=2);if(!row){row={y,items:[]};rows.push(row)}row.items.push({x,text})}
+ rows.sort((a,b)=>b.y-a.y);for(const row of rows)row.items.sort((a,b)=>a.x-b.x);
+ const joined=(xs:{x:number;text:string}[])=>xs.map(x=>x.text).join(' ');
+ const output:string[]=[];
+ for(let i=0;i<rows.length;i++){
+  const row=rows[i],line=joined(row.items);
+  if(/(?:annual|yearly)\s+costs?/i.test(line)&&/estimated financial aid/i.test(line)){
+   const right=row.items.findIndex((_,j)=>j>0&&/^estimated financial aid\b/i.test(joined(row.items.slice(j))));
+   if(right>0){
+    const split=row.items[right].x-4,left:string[]=[],aid:string[]=[];
+    let j=i;
+    for(;j<rows.length;j++){
+     const next=rows[j],s=joined(next.items);
+     if(j>i&&/^(?:estimated out.of.pocket cost|remaining balance|additional costs|payment options|supporting resources|disclaimer)/i.test(s))break;
+     const a=joined(next.items.filter(x=>x.x<split)),b=joined(next.items.filter(x=>x.x>=split));
+     if(a)left.push(a);if(b)aid.push(b);
+     if(/^total aid\s*:/i.test(b)){j++;break}
+    }
+    output.push(...left,...aid);i=j-1;continue;
+   }
+  }
+  output.push(line);
+ }
+ return output.join('\n');
 }
 export async function readOfferDocument(file:File,progress:Progress=()=>{}):Promise<{text:string;warnings:string[]}>{
  if(!file.size||file.size>3145728||!['application/pdf','image/jpeg','image/png','image/webp'].includes(file.type))throw Error('Choose a PDF, JPG, PNG or WebP file up to 3 MB.');
