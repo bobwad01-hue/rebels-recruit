@@ -7,7 +7,7 @@ import {categoriesFor,categoryLabels,preferenceFields,phoneEnabled,inAppEnabled,
 export default function AlertSettings({role,onClose}:{role:AlertRole;onClose:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),saving=useRef(false);
  const [prefs,setPrefs]=useState<any>(null),[uid,setUid]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const categories=categoriesFor(role).filter(c=>c!=='coach_history'&&c!=='general');
+ const categories=categoriesFor(role).filter(c=>c!=='general');
  useEffect(()=>{const el=dialog.current;el?.showModal();let active=true;(async()=>{try{const db=createClient();const {data:{user},error}=await db.auth.getUser();if(error||!user)throw Error();const r=await db.from('notification_preferences').select(preferenceFields).eq('user_id',user.id).maybeSingle();if(r.error)throw r.error;if(active){setUid(user.id);setPrefs(r.data||{})}}catch{if(active)setError('Preferences could not be loaded. Close and try again.')}})();return()=>{active=false;el?.close()}},[]);
  function change(c:AlertCategory,channel:'in_app'|'phone',value:boolean){
   setPrefs((old:any)=>{const field=channel==='in_app'?'in_app_preferences':'phone_preferences';const key=channel==='phone'?legacyPhoneKeys[c]:undefined;return key?{...old,[key]:value}:{...old,[field]:{...old[field],[c]:value}}});

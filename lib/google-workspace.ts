@@ -32,6 +32,13 @@ export async function getGoogleAccessToken(userId:string,service:Service){
   });
   const tokens=await tokenRes.json() as GoogleTokenResponse;
   if(!tokenRes.ok||!tokens.access_token){
+    // Only a confirmed invalid grant warrants reconnecting; transient failures do not.
+    if(service==='gmail'&&tokens.error==='invalid_grant'){
+      try{const key='gmail-reconnect:'+new Date().toISOString().slice(0,10);
+      const result=await admin.from('notifications').insert({user_id:userId,title:'Google connection needs attention',body:'Reconnect Gmail before sending recruiting email.',kind:'google_connection',url:'/compose-email?tab=google',dedupe_key:key});
+      if(result.error&&result.error.code!=='23505')console.error('Could not record Google connection alert',result.error.code);
+      }catch{ /* Preserve original OAuth failure. */ }
+    }
     throw new Error(tokens.error_description||'Google authorization needs to be refreshed.');
   }
   return {accessToken:tokens.access_token,grantedScopes:data.scope||tokens.scope||''};

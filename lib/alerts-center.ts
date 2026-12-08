@@ -5,10 +5,10 @@ export type AlertRow={id:string;kind:string;title:string;body:string|null;url:st
 export type AlertItem=AlertRow&{category:AlertCategory;href:string;action:string};
 export const refreshAlerts='rltnl:alerts-changed';
 export const categoryLabels:Record<AlertCategory,string>={messages:'Messages',tasks:'Recruiting tasks',reminders:'Reminders & follow-ups',events:'Recruiting events',offers:'Offers & deadlines',access:'Support Team activity',support:'RLTNL Support',google:'Google connection',coach_reply:'Recorded coach replies',email_sent:'Athlete emails sent',coach_history:'Historical coach emails',general:'Account updates'};
-export const legacyPhoneKeys:Partial<Record<AlertCategory,string>>={messages:'messages',tasks:'tasks',reminders:'reminders',coach_history:'coach_emails'};
+export const legacyPhoneKeys:Partial<Record<AlertCategory,string>>={messages:'messages',tasks:'tasks',reminders:'reminders',coach_history:'coach_emails',access:'advisor_activity'};
 export const preferenceFields='messages,tasks,reminders,advisor_activity,coach_emails,advisor_coach_reply_alerts,advisor_email_sent_alerts,advisor_daily_digest,in_app_preferences,phone_preferences';
 export function categoriesFor(role:AlertRole):AlertCategory[]{return ['messages','tasks','reminders',...(role==='athlete'?['events','offers','google','coach_history'] as AlertCategory[]:[]),'access','support',...(role==='advisor'||role==='admin'?['coach_reply','email_sent'] as AlertCategory[]:[]),'general']}
-export function phoneEnabled(p:any,c:AlertCategory){const key=legacyPhoneKeys[c];if(key)return p?.[key]!==false;if(c==='access')return p?.phone_preferences?.access??p?.advisor_activity!==false;return p?.phone_preferences?.[c]??(c==='coach_reply'||c==='email_sent'||c==='general')}
+export function phoneEnabled(p:any,c:AlertCategory){const key=legacyPhoneKeys[c];if(key)return p?.[key]!==false;return p?.phone_preferences?.[c]??(c==='coach_reply'||c==='email_sent'||c==='general')}
 export function inAppEnabled(p:any,c:AlertCategory){return p?.in_app_preferences?.[c]!==false}
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const safeId=(id:any)=>typeof id==='string'&&uuid.test(id)?id:'';

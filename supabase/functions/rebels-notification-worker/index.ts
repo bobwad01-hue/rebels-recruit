@@ -34,23 +34,65 @@ async function queueDueNotifications() {
   `;
 }
 
-function preferenceEnabled(kind:string,prefs:Record<string,boolean>){
+// New scheduled alerts use existing authoritative athlete-owned records and stable dedupe keys.
+async function queueRecruitingAlerts(){
+ await sql`
+ insert into public.notifications(user_id,title,body,kind,url,data,dedupe_key)
+ select o.athlete_user_id,'Offer decision deadline approaching',c.name||' · '||to_char(o.decision_deadline,'FMMonth FMDD, YYYY'),'offer_deadline','/offers?school='||o.college_id::text,jsonb_build_object('athlete_user_id',o.athlete_user_id,'college_id',o.college_id,'offer_id',o.id),'offer-deadline:'||o.id::text||':'||o.decision_deadline::text
+ from public.athlete_school_offers o join public.colleges c on c.id=o.college_id join public.profiles p on p.id=o.athlete_user_id
+ where p.account_status='active' and p.registration_status='active' and o.status='considering' and o.deadline_kind='fixed' and o.decision_deadline between current_date and current_date+7
+ on conflict do nothing
+ `;
+ await sql`
+ insert into public.notifications(user_id,title,body,kind,url,data,dedupe_key)
+ select a.athlete_user_id,'Upcoming recruiting event',e.name||' · '||to_char(e.date,'FMMonth FMDD, YYYY'),'event_upcoming','/events/'||e.id::text||'/prep',jsonb_build_object('athlete_user_id',a.athlete_user_id,'event_id',e.id),'event-upcoming:'||e.id::text||':'||e.date::text
+ from public.athlete_events a join public.events e on e.id=a.event_id join public.profiles p on p.id=a.athlete_user_id
+ where p.account_status='active' and p.registration_status='active' and a.status='going' and e.date between current_date and current_date+3
+ on conflict do nothing
+ `;
+ await sql`
+ insert into public.notifications(user_id,title,body,kind,url,data,dedupe_key)
+ select a.athlete_user_id,'Review past recruiting event',e.name||' · Add a debrief if you attended.','event_followup','/events/'||e.id::text||'/prep',jsonb_build_object('athlete_user_id',a.athlete_user_id,'event_id',e.id),'event-debrief:'||e.id::text||':'||e.date::text
+ from public.athlete_events a join public.events e on e.id=a.event_id join public.profiles p on p.id=a.athlete_user_id
+ where p.account_status='active' and p.registration_status='active' and a.status='going' and e.date between current_date-14 and current_date-1
+ and (e.name||' '||coalesce(e.type,'')) ~* '(camp|visit|showcase|prospect|recruit)'
+ and not exists(select 1 from public.event_debriefs d where d.athlete_user_id=a.athlete_user_id and d.event_id=e.id)
+ on conflict do nothing
+ `;
+ await sql`
+ insert into public.notifications(user_id,title,body,kind,url,data,dedupe_key)
+ select t.recipient_user_id,'New response from RLTNL Support','A support conversation has a new response.','support_reply','/messages?tab=support&platformThread='||t.id::text,jsonb_build_object('thread_id',t.id,'entry_id',m.id),'support-reply:'||m.id::text
+ from public.platform_message_entries m join public.platform_message_threads t on t.id=m.thread_id join public.profiles p on p.id=t.recipient_user_id
+ where p.account_status='active' and p.registration_status='active' and t.recipient_deleted_at is null and m.sender_user_id<>t.recipient_user_id and m.read_at is null
+ on conflict do nothing
+ `;
+}
+function preferenceEnabled(kind:string,prefs:Record<string,any>){
   if(kind==='message')return prefs.messages!==false;
   if(kind==='coach_email')return prefs.coach_emails!==false;
   if(kind==='task')return prefs.tasks!==false;
   if(kind==='reminder')return prefs.reminders!==false;
-  if(kind==='advisor_activity')return prefs.advisor_activity!==false;
+  if(kind==='advisor_activity'||kind==='access_request')return prefs.advisor_activity!==false;
+  const category:Record<string,string>={advisor_coach_reply:'coach_reply',advisor_email_sent:'email_sent',offer_deadline:'offers',event_upcoming:'events',event_followup:'events',support_reply:'support',google_connection:'google'};
+  const c=category[kind];
+  if(c)return prefs.phone_preferences?.[c]??(c==='coach_reply'||c==='email_sent');
   return true;
 }
 
 async function processNotification(notification:any){
-  const prefsRows=await sql<any[]>`select messages,coach_emails,tasks,reminders,advisor_activity from public.notification_preferences where user_id=${notification.user_id} limit 1`;
+  const prefsRows=await sql<any[]>`select messages,coach_emails,tasks,reminders,advisor_activity,phone_preferences from public.notification_preferences where user_id=${notification.user_id} limit 1`;
   const prefs=prefsRows[0]??{};
   if(!preferenceEnabled(notification.kind,prefs)){
     await sql`update public.notifications set push_sent_at=now(),push_error=null where id=${notification.id}`;
     return {id:notification.id,sent:0,skipped:true};
   }
 
+  // Recheck athlete-approved communication scope before delivering to a phone.
+  if(notification.kind==='advisor_coach_reply'||notification.kind==='advisor_email_sent'){
+    const aid=notification.data?.athlete_user_id;
+    const valid=typeof aid==='string'&&/^[0-9a-f-]{36}$/i.test(aid)?await sql<any[]>`select 1 from public.athlete_advisor_assignments where advisor_user_id=${notification.user_id} and athlete_user_id=${aid} and status='active' limit 1`: [];
+    if(!valid.length){await sql`update public.notifications set push_sent_at=now(),push_error=null where id=${notification.id}`;return {id:notification.id,sent:0,skipped:true}}
+  }
   const subscriptions=await sql<any[]>`
     select id,endpoint,p256dh,auth
     from public.push_subscriptions
@@ -99,9 +141,10 @@ Deno.serve(async(req)=>{
     if(!privateKey)return Response.json({error:'VAPID private key is not configured'},{status:500});
     webpush.setVapidDetails(VAPID_SUBJECT,VAPID_PUBLIC_KEY,privateKey);
 
-    await queueDueNotifications();
     const body=await req.json().catch(()=>({}));
     const notificationId=body?.notification_id;
+    // Only the scheduled batch runs generators, not each insert-triggered invocation.
+    if(!notificationId){await queueDueNotifications();await queueRecruitingAlerts();}
     const notifications=notificationId
       ? await sql<any[]>`select id,user_id,title,body,kind,url,data from public.notifications where id=${notificationId} and push_sent_at is null and scheduled_for<=now()`
       : await sql<any[]>`select id,user_id,title,body,kind,url,data from public.notifications where push_sent_at is null and scheduled_for<=now() order by created_at asc limit 100`;

@@ -56,3 +56,14 @@ assert.match(center,/Mark all as read/);assert.match(center,/View All Alerts/);a
 assert.match(settings,/showModal/);assert.match(settings,/in_app_preferences/);assert.match(settings,/advisor_daily_digest/);
 assert.match(shell,/!preview.active&&!platformContext/);assert.match(shell,/AlertsCenter/);
 console.log('Shared alerts: recipient scope, advisor revocation, legacy Gmail labeling, channel preferences and history controls verified.');
+
+const worker=read('supabase/functions/rebels-notification-worker/index.ts'),google=read('lib/google-workspace.ts');
+assert.match(worker,/o\.status='considering' and o\.deadline_kind='fixed'/);
+assert.match(worker,/a\.status='going' and e\.date between current_date and current_date\+3/);
+assert.match(worker,/Add a debrief if you attended/);
+assert.match(worker,/not exists\(select 1 from public.event_debriefs/);
+assert.match(worker,/m\.sender_user_id<>t\.recipient_user_id and m\.read_at is null/);
+assert.match(worker,/prefs\.phone_preferences/);
+assert.match(worker,/advisor_user_id=.*athlete_user_id=.*status='active'/);
+assert.match(google,/service==='gmail'&&tokens.error==='invalid_grant'/);
+console.log('Alert generation source contracts: actual deadlines, RSVP dates, conditional debriefs, support responses, explicit OAuth errors and phone preferences verified.');
