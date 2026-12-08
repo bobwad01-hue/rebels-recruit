@@ -44,3 +44,17 @@ const duplicate=views.deriveJourneyMilestones([{...base,id:'offer-first',type:'O
 assert.equal(duplicate.length,1);assert.equal(duplicate[0].dateLabel,'01/01/2026');
 assert.equal(views.deriveJourneyMilestones([],[],[{...base,id:'visit',type:'Campus Visit',date:'2026-01-01'}],[],'2026-12-08')[0].source,'Saved event debrief');
 assert(!views.deriveJourneyMilestones([{...base,type:'Campus Visit',date:'2027-01-01'}],[],[],[],'2026-12-08').length);
+
+const importedCamp={...base,id:'historical-camp',type:'Imported Other',note:'Prospect Camp attended in November 2025 (month known; exact day unknown).',date_precision:'month',date_year:2025,date_month:11};
+const importedVisit={...base,id:'historical-visit',type:'Imported Other',note:'Campus visit completed in June 2026.',date_precision:'month',date_year:2026,date_month:6};
+assert.equal(views.journeyEventKind(importedCamp),'camp');assert.equal(views.journeyEventKind(importedVisit),'visit');
+assert.equal(views.journeyEventKind({...importedCamp,note:'Invited to prospect camp'}),null);assert.equal(views.journeyEventKind({...importedCamp,type:'Email Sent'}),null);
+assert.equal(views.earliestDatedJourney([{id:'unknown',date_precision:'unknown'},importedCamp]).id,'historical-camp');
+assert.equal(views.countJourneyEvents([importedCamp,importedVisit],[],'2026-12-08'),2);
+assert.equal(views.countJourneyEvents([{...base,id:'camp',type:'College Camp',date:'2026-01-01'}],[{...base,id:'event',type:'College Camp',date:'2026-01-01'}],'2026-12-08'),1);
+const stageOnly=views.deriveJourneyMilestones([],[],[],[{...base,status:'Decision'}],'2026-12-08');assert.equal(stageOnly[0].kind,'offer-stage');assert.equal(stageOnly[0].dateLabel,'Date unknown');
+assert.equal(views.deriveJourneyMilestones([],[],[],[{...base,status:'Visit/Camp'}],'2026-12-08').length,0);
+const sg=views.journeySchoolGroups(history,[{...base,status:'Offer'},{college_id:'z',colleges:{id:'z',name:'Archived'},archived_at:'2026-01-01'}]);
+assert.equal(views.filterJourneySchools(sg,'active','activity','',{}).length,1);assert.equal(views.filterJourneySchools(sg,'archived','name','',{}).length,1);assert.equal(views.filterJourneySchools(sg,'top','rank','',{s:1})[0].school.id,'s');
+assert(athlete.includes('Back to By School')&&athlete.includes('Earliest known date')&&athlete.includes('visibleSchools.map')&&!athlete.includes('What this means:'));
+console.log('Journey final polish: conservative historical attendance, offer-stage separation, earliest known date, deduplicated event evidence and school views verified.');
