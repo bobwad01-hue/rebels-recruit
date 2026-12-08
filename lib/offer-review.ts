@@ -33,7 +33,7 @@ export function changeOfferEntryMethod(o:any,method:string){
  if(method===o.entry_method)return o;
  const t=offerTotals(o);
  // Preserve reported amounts and itemized source values on mode changes.
- return {...o,entry_method:method,...(method!=='itemized'?{annual_cost:t.total,combined_aid:t.aid}:{})};
+ return {...o,entry_method:method,...(method!=='itemized'?{annual_cost:t.total,combined_aid:t.aid}:{annual_cost:redundantReportedTotal(o,'annual_cost',COST_FIELDS)?null:o.annual_cost,combined_aid:redundantReportedTotal(o,'combined_aid',AID_FIELDS)?null:o.combined_aid})};
 }
 export function sortOffersByRank(a:any,b:any,ranks:Record<string,number>){
  const name=(o:any)=>(Array.isArray(o.colleges)?o.colleges[0]:o.colleges)?.name||'';
@@ -43,4 +43,18 @@ export function offerAcademicYears(today:string,existing?:string|null){
  const year=Number(today.slice(0,4))||new Date().getFullYear();
  const years=Array.from({length:12},(_,i)=>{const y=year-4+i;return y+'–'+String(y+1).slice(-2)});
  return existing&&!years.includes(existing)?[existing,...years]:years;
+}
+
+function redundantReportedTotal(o:any,key:string,fields:readonly string[]){
+ const item=sumKnown(o,fields);
+ return item!==null&&o[key]!=null&&o[key]!==''&&Number.isFinite(Number(o[key]))&&Math.abs(Number(o[key])-item)<.01;
+}
+export function editOfferAmount(o:any,key:string,value:any){
+ const next={...o,[key]:value};
+ // A matching reported total must not freeze an edited detailed breakdown.
+ if(o.entry_method==='itemized'){
+ if((COST_FIELDS as readonly string[]).includes(key)&&redundantReportedTotal(o,'annual_cost',COST_FIELDS))next.annual_cost=null;
+ if((AID_FIELDS as readonly string[]).includes(key)&&redundantReportedTotal(o,'combined_aid',AID_FIELDS))next.combined_aid=null;
+ }
+ return next;
 }

@@ -67,3 +67,10 @@ assert(offerReview.offerAcademicYears('2026-12-07','2020â€“21').includes('2020â€
 assert(offerReview.sortOffersByRank({college_id:'b'},{college_id:'a'},{a:1,b:2})>0);
 assert(offerWorkspace.includes('xl:grid-cols-2')&&offerWorkspace.includes('onDrop=')&&offerWorkspace.includes('Use Itemized Totals')&&offerWorkspace.includes('save={p.updateStatus}'));
 console.log('Offer layout, entry mode preservation, academic year, rank sorting and upload controls checked.');
+
+const backToDetailed=offerReview.changeOfferEntryMethod(summarySwitch,'itemized');
+assert.equal(backToDetailed.annual_cost,null);assert.equal(backToDetailed.combined_aid,null);
+assert.equal(offerReview.offerTotals(offerReview.editOfferAmount(backToDetailed,'tuition_fees',45940)).total,57788);
+assert.equal(offerReview.offerTotals(offerReview.editOfferAmount({...legacyItemized,annual_cost:56788},'tuition_fees',45940)).total,57788);
+assert.equal(offerReview.editOfferAmount({...legacyItemized,annual_cost:58000},'tuition_fees',45940).annual_cost,58000);
+console.log('Matching totals recalculate on itemized edits; differing reported totals remain explicit.');
