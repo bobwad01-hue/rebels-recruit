@@ -159,6 +159,8 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
   return()=>{alive=false};
  },[]);
 
+ useEffect(()=>{const changed=(e:Event)=>{const value=(e as CustomEvent).detail?.connected;if(typeof value==='boolean')setConnected(value)};window.addEventListener('rltnl:gmail-connection-changed',changed);return()=>window.removeEventListener('rltnl:gmail-connection-changed',changed)},[]);
+
  useEffect(()=>{
   if(!draftReady||!userId)return;
   const meaningful=Boolean(subjectTouched||body.trim()||bodyHtml.trim());
@@ -316,7 +318,7 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
   const prepared=withRecruitingEmailSignature(body,bodyHtml,emailSignature);
   if(personalizationMissing.length){setError('Complete or remove these personalization fields: '+personalizationMissing.join(', '));return;}
   if(prepared.body.length>20000||prepared.bodyHtml.length>100000){setError('Your email, including its signature, is too long.');return;}
-  if(connected!==true){setError('Connect Gmail in Settings before sending an email.');return}
+  if(connected!==true){setError('Connect Gmail in Recruiting Email → Google Connection before sending an email.');return}
   if(ccLoading){setError('Wait for additional coach recipients to load.');return}
   if(selectedCoach?.contact_verification_needed){setError('This coach has contact details that require verification before outreach.');return}
   if(selectedCoach&&selectedCoach.lifecycle_status!=='active'){setError('This coach is not currently active.');return}
@@ -466,7 +468,7 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
    </div>
    {templateNotice&&!saveTemplateOpen&&<p role="status" className="text-xs text-slate-600">{templateNotice}</p>}
    {connected===false&&<p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-    Connect Gmail before sending. <Link href="/settings" className="font-bold underline">Gmail settings</Link>
+    Connect Gmail before sending. <Link href="/compose-email?tab=google" className="font-bold underline">Google Connection</Link>
    </p>}
    {error&&<p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
    {notice&&<p role="status" className="flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-semibold text-green-800"><CheckCircle2 size={17}/>{notice}</p>}

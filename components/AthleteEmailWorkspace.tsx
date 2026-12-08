@@ -1,21 +1,22 @@
 'use client';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {useRouter,useSearchParams} from 'next/navigation';
-import {History,SquarePen,Plus} from 'lucide-react';
+import {History,SquarePen,Plus,Mail} from 'lucide-react';
 import Link from 'next/link';
 import PageHeader from '@/components/PageHeader';
 import WorkspaceTabs from '@/components/WorkspaceTabs';
 import RecruitingQuickComposer from '@/components/RecruitingQuickComposer';
 import CoachEmailsWorkspace from '@/components/CoachEmailsWorkspace';
+import GoogleWorkspaceSettings from '@/components/GoogleWorkspaceSettings';
 import {DEFAULT_TIMEZONE} from '@/lib/us-timezones';
 import {DATA_CHANGED_EVENT} from '@/lib/feedback';
 
-type EmailTab='compose'|'history';
+type EmailTab='compose'|'history'|'google';
 export default function AthleteEmailWorkspace(){
  const router=useRouter(),sp=useSearchParams();
  const previewAthlete=sp.get('previewRole')==='athlete'?sp.get('previewAthlete')||'':'';
  const previewReadOnly=!!previewAthlete;
- const tab:EmailTab=sp.get('tab')==='history'?'history':'compose';
+ const tab:EmailTab=sp.get('tab')==='google'?'google':sp.get('tab')==='history'?'history':'compose';
  const [busy,setBusy]=useState(false),[rows,setRows]=useState<any[]>([]),[timezone,setTimezone]=useState(DEFAULT_TIMEZONE),[loading,setLoading]=useState(true),[error,setError]=useState(''),[limited,setLimited]=useState(false),[reminderDetailsUnavailable,setReminderDetailsUnavailable]=useState(false);
  const requestVersion=useRef(0);
  const loadHistory=useCallback(async()=>{
@@ -42,17 +43,19 @@ export default function AthleteEmailWorkspace(){
  function changeTab(next:EmailTab){
   if(next===tab||busy)return;
   const qs=new URLSearchParams(sp.toString());
-  if(next==='history')qs.set('tab','history');else qs.delete('tab');
+  qs.delete('google');
+  if(next!=='compose')qs.set('tab',next);else qs.delete('tab');
   router.push('/compose-email'+(qs.size?'?'+qs.toString():''),{scroll:false});
  }
  return <>
   <PageHeader title="Recruiting Email" subtitle="Email college coaches and manage your recruiting conversations."/>
-  <WorkspaceTabs tabs={[{value:'compose',label:'Compose',icon:SquarePen},{value:'history',label:'Email History',icon:History}]} value={tab} onChange={changeTab} label="Email views" actions={tab==='history'&&!previewReadOnly?<Link href={'/activity/new?'+new URLSearchParams({type:'Email Received',initiated:'Coach',returnTo:'email-history'}).toString()} className="btn"><Plus size={16}/>Log Coach Reply</Link>:undefined}>
+  <WorkspaceTabs tabs={[{value:'compose',label:'Compose',icon:SquarePen},{value:'history',label:'Email History',icon:History},{value:'google',label:'Google Connection',icon:Mail}]} value={tab} onChange={changeTab} label="Email views" actions={tab==='history'&&!previewReadOnly?<Link href={'/activity/new?'+new URLSearchParams({type:'Email Received',initiated:'Coach',returnTo:'email-history'}).toString()} className="btn"><Plus size={16}/>Log Coach Reply</Link>:undefined}>
    {/* Keep the same composer mounted through tab changes, including attachments
        that cannot be persisted to local storage. Never mount it in owner preview. */}
    {!previewReadOnly&&<div hidden={tab!=='compose'} className={tab==='compose'?'':'hidden'}><RecruitingQuickComposer workspaceHeader onBusyChange={setBusy}/></div>}
    {previewReadOnly&&tab==='compose'&&<div className="card p-5 text-sm text-slate-600">Email composition is unavailable in read-only preview.</div>}
    {tab==='history'&&<CoachEmailsWorkspace rows={rows} readOnly={previewReadOnly} timezone={timezone} loading={loading} error={error} limited={limited} reminderDetailsUnavailable={reminderDetailsUnavailable} onRetry={loadHistory} inEmailWorkspace/>}
+   {tab==='google'&&(previewReadOnly?<div className="card p-5 text-sm text-slate-600">Google connection management is unavailable in read-only preview.</div>:<GoogleWorkspaceSettings inEmailWorkspace oauthResult={sp.get('google')}/>)}
   </WorkspaceTabs>
  </>;
 }

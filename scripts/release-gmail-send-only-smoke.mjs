@@ -31,3 +31,12 @@ assert(privacy.includes('AES-256-GCM encryption'),'Privacy policy must disclose 
 assert(privacy.includes('Coach replies arrive directly in your Gmail inbox'),'Privacy policy must describe manual reply logging');
 assert(!privacy.includes('also requests read-only Gmail access'),'Privacy policy must not promise retired restricted scope');
 console.log('Gmail send-only OAuth, disabled inbox paths, normal replies and activity smoke passed.');
+
+const googleWorkspace=read('components/AthleteEmailWorkspace.tsx'),googleSettings=read('components/GoogleWorkspaceSettings.tsx'),googleCheck=read('app/api/google/gmail/check/route.ts');
+assert(googleWorkspace.includes("label:'Google Connection'")&&googleWorkspace.includes("tab==='google'")&&googleWorkspace.includes('previewReadOnly?'),'New tab and read-only preview guard');
+assert(googleSettings.includes("encodeURIComponent('/compose-email?tab=google')")&&googleSettings.includes('Reconnect Gmail')&&googleSettings.includes('Connect Gmail'),'OAuth returns to the connection tab');
+assert(scopes.includes("prompt:'select_account consent'")&&callback.includes("if(oauthError)return redirect(req,oauthError==='access_denied'?'cancelled':'oauth-error',returnTo)"),'Account choice and cancellation return');
+assert(googleCheck.includes("getGoogleAccessToken(user.id,'gmail')")&&!googleCheck.includes('messages/send')&&!googleCheck.includes('accessToken'),'Check uses authenticated user and does not send or expose tokens');
+assert(read('components/RecruitingQuickComposer.tsx').includes('href="/compose-email?tab=google"')&&googleWorkspace.includes("hidden={tab!=='compose'}"),'Composer links directly to connection and stays mounted');
+assert(callback.includes('statusUpdate.google_email=null'),'Reconnect clears stale sender identity');
+console.log('Recruiting Email Google Connection tab source checks passed.');

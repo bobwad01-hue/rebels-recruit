@@ -1,5 +1,6 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {createClient} from '@/lib/supabase-server';
+import {safeGoogleReturnTo} from '@/lib/google-oauth-return';
 
 const SCOPES={
   gmail:['https://www.googleapis.com/auth/gmail.send']
@@ -11,14 +12,16 @@ export async function GET(req:NextRequest){
   const {data:{user}}=await c.auth.getUser();
   if(!user)return NextResponse.redirect(new URL('/login',req.url));
 
+  const safeReturnTo=safeGoogleReturnTo(req.nextUrl.searchParams.get('return_to'));
+  const failure=(code:string)=>{const target=new URL(safeReturnTo||'/settings',req.nextUrl.origin);target.searchParams.set('google',code);return NextResponse.redirect(target)};
   const service=req.nextUrl.searchParams.get('service') as keyof typeof SCOPES;
-  if(!service||!SCOPES[service])return NextResponse.redirect(new URL('/settings?google=invalid',req.url));
+  if(!service||!SCOPES[service])return failure('invalid');
 
   const clientId=process.env.GOOGLE_WORKSPACE_CLIENT_ID||process.env.GOOGLE_CLIENT_ID;
-  if(!clientId)return NextResponse.redirect(new URL('/settings?google=not-configured',req.url));
+  if(!clientId)return failure('not-configured');
 
   const state=crypto.randomUUID();
-  const returnTo=req.nextUrl.searchParams.get('return_to');const safeReturnTo=returnTo&&returnTo.startsWith('/')&&!returnTo.startsWith('//')?returnTo:null;const statePayload=Buffer.from(JSON.stringify({state,service,userId:user.id,returnTo:safeReturnTo})).toString('base64url');
+  const statePayload=Buffer.from(JSON.stringify({state,service,userId:user.id,returnTo:safeReturnTo})).toString('base64url');
   const appOrigin=(process.env.NEXT_PUBLIC_APP_URL||req.nextUrl.origin).replace(/\/$/,'');
   const callback=new URL('/api/google/callback',appOrigin).toString();
   const p=new URLSearchParams({
@@ -26,7 +29,7 @@ export async function GET(req:NextRequest){
     redirect_uri:callback,
     response_type:'code',
     access_type:'offline',
-    prompt:'consent',
+    prompt:'select_account consent',
     include_granted_scopes:'false',
     scope:SCOPES[service].join(' '),
     state

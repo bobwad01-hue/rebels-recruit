@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from 'next/server';
 import {createClient} from '@/lib/supabase-server';
 import {createAdminClient} from '@/lib/supabase-admin';
 import {encryptGoogleToken} from '@/lib/google-token-crypto';
+import {safeGoogleReturnTo} from '@/lib/google-oauth-return';
 
 const STATE_COOKIE='rr_google_oauth_state';
 const SCOPES={
@@ -17,7 +18,7 @@ function appOrigin(req:NextRequest){
 }
 
 function redirect(req:NextRequest,code:string,returnTo?:string|null){
-  const safeReturnTo=returnTo&&returnTo.startsWith('/')&&!returnTo.startsWith('//')?returnTo:null;
+  const safeReturnTo=safeGoogleReturnTo(returnTo);
   const target=safeReturnTo?new URL(safeReturnTo,appOrigin(req)):new URL(`/settings?google=${encodeURIComponent(code)}`,appOrigin(req));
   if(safeReturnTo)target.searchParams.set('google',code);
   const res=NextResponse.redirect(target);
@@ -26,14 +27,14 @@ function redirect(req:NextRequest,code:string,returnTo?:string|null){
 }
 
 export async function GET(req:NextRequest){
+  let returnTo:string|null=null;
   try{
     const oauthError=req.nextUrl.searchParams.get('error');
-    if(oauthError)return redirect(req,oauthError==='access_denied'?'cancelled':'oauth-error');
 
     const code=req.nextUrl.searchParams.get('code');
     const returnedState=req.nextUrl.searchParams.get('state');
     const rawState=req.cookies.get(STATE_COOKIE)?.value;
-    if(!code||!returnedState||!rawState)return redirect(req,'invalid-state');
+    if(!returnedState||!rawState)return redirect(req,'invalid-state');
 
     let saved:StatePayload;
     try{saved=JSON.parse(Buffer.from(rawState,'base64url').toString('utf8')) as StatePayload}catch{return redirect(req,'invalid-state')}
@@ -43,6 +44,9 @@ export async function GET(req:NextRequest){
     const {data:{user}}=await c.auth.getUser();
     if(!user)return NextResponse.redirect(new URL('/login',appOrigin(req)));
     if(user.id!==saved.userId)return redirect(req,'invalid-state');
+    returnTo=safeGoogleReturnTo(saved.returnTo);
+    if(oauthError)return redirect(req,oauthError==='access_denied'?'cancelled':'oauth-error',returnTo);
+    if(!code)return redirect(req,'invalid-state',returnTo);
 
     const clientId=process.env.GOOGLE_WORKSPACE_CLIENT_ID||process.env.GOOGLE_CLIENT_ID;
     const clientSecret=process.env.GOOGLE_WORKSPACE_CLIENT_SECRET||process.env.GOOGLE_CLIENT_SECRET;
@@ -77,6 +81,7 @@ export async function GET(req:NextRequest){
 
     const now=new Date().toISOString();
     const statusUpdate:any={user_id:user.id,connected_at:now,updated_at:now};
+    if(saved.service==='gmail')statusUpdate.google_email=null;
     statusUpdate[`${saved.service}_connected`]=true;
     statusUpdate[`${saved.service}_scope`]=tokens.scope||SCOPES[saved.service];
     const {error:statusError}=await c.from('google_workspace_connections').upsert(statusUpdate,{onConflict:'user_id'});
@@ -84,6 +89,6 @@ export async function GET(req:NextRequest){
     // Send-only mode: do not start Gmail inbox watches or request restricted read access.
     return redirect(req,`${saved.service}-connected`,saved.returnTo);
   }catch{
-    return redirect(req,'connection-failed');
+    return redirect(req,'connection-failed',returnTo);
   }
 }
