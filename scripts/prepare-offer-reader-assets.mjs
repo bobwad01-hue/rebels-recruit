@@ -1,0 +1,13 @@
+import {mkdirSync,copyFileSync,cpSync,readdirSync,existsSync} from 'node:fs';
+import {join} from 'node:path';
+const root='public/offer-reader-v1';
+const copy=(src,dest)=>{mkdirSync(join(root,dest,'..'),{recursive:true});copyFileSync(src,join(root,dest))};
+for(const f of ['pdf.mjs','pdf.worker.mjs'])copy('node_modules/pdfjs-dist/legacy/build/'+f,'pdf/'+f);
+for(const dir of ['cmaps','standard_fonts','wasm','iccs'])if(existsSync('node_modules/pdfjs-dist/'+dir))cpSync('node_modules/pdfjs-dist/'+dir,join(root,'pdf',dir),{recursive:true});
+copy('node_modules/tesseract.js/dist/tesseract.esm.min.js','ocr/tesseract.esm.min.js');
+copy('node_modules/tesseract.js/dist/worker.min.js','ocr/worker.min.js');
+for(const f of readdirSync('node_modules/tesseract.js-core'))if(/^tesseract-core.*\.(?:js|wasm)$/.test(f))copy('node_modules/tesseract.js-core/'+f,'ocr/core/'+f);
+copy('node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz','ocr/lang/eng.traineddata.gz');
+for(const name of ['pdfjs-dist','tesseract.js','tesseract.js-core','@tesseract.js-data/eng'])for(const f of readdirSync('node_modules/'+name))if(/^(?:LICENSE|NOTICE)(?:\..*)?$/i.test(f))copy('node_modules/'+name+'/'+f,'licenses/'+name.replace(/[^a-z0-9.-]/gi,'_')+'-'+f);
+if(!readdirSync(join(root,'ocr/core')).some(f=>f.endsWith('.wasm.js')))throw Error('OCR core assets missing');
+console.log('Self-hosted PDF and OCR reader assets ready.');

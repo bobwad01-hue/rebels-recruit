@@ -29,12 +29,19 @@ async function saveOffer(form:FormData){
  if(values.deadline_kind!=='fixed')values.decision_deadline=null;if(values.deadline_kind==='fixed'&&!values.decision_deadline)throw Error('Enter the deadline date');
  for(const k of ['cost_year','cost_scope','aid_conditions'])values[k]=textValue(form.get(k),k==='cost_year'?40:1500);
  const {data:tracked,error:trackedError}=await supabase.from('athlete_colleges').select('id').eq('athlete_user_id',user.id).eq('college_id',collegeId).is('archived_at',null).limit(1);if(trackedError)throw Error('Unable to verify school access');
- const {data:existing,error:lookupError}=await supabase.from('athlete_school_offers').select('status').eq('athlete_user_id',user.id).eq('college_id',collegeId).maybeSingle();
+ const {data:existing,error:lookupError}=await supabase.from('athlete_school_offers').select('id,status').eq('athlete_user_id',user.id).eq('college_id',collegeId).maybeSingle();
  if(lookupError)throw Error('Unable to verify existing offer');
  if(existing)values.status=existing.status;else if(!tracked?.length)throw Error('Add this school in Connections first');
- const {data:saved,error}=await supabase.from('athlete_school_offers').upsert(values,{onConflict:'athlete_user_id,college_id'}).select('id').single();
+ const documentOnly=form.get('document_only')==='yes';
+ if(documentOnly&&existing)return {id:existing.id,athleteId:user.id};
+ // Attachment-only records must never overwrite previously recorded amounts, notes or status, even if another request creates the offer concurrently.
+ const record=documentOnly?{athlete_user_id:user.id,college_id:collegeId,status:'considering',entry_method:'summary',quote_basis:'unknown',deadline_kind:'unknown'}:values;
+ const {data:saved,error}=await supabase.from('athlete_school_offers').upsert(record,{onConflict:'athlete_user_id,college_id',ignoreDuplicates:documentOnly}).select('id').maybeSingle();
  if(error)throw Error('Could not save offer');
- revalidatePath('/offers');revalidatePath('/connections');revalidatePath('/colleges/[id]','page');revalidatePath('/dashboard');revalidatePath('/game-plan');return {id:saved.id,athleteId:user.id};
+ let savedId=saved?.id;
+ if(documentOnly&&!savedId){const {data:concurrent,error:concurrentError}=await supabase.from('athlete_school_offers').select('id').eq('athlete_user_id',user.id).eq('college_id',collegeId).maybeSingle();if(concurrentError||!concurrent)throw Error('Could not save offer');savedId=concurrent.id;}
+ if(!savedId)throw Error('Could not save offer');
+ revalidatePath('/offers');revalidatePath('/connections');revalidatePath('/colleges/[id]','page');revalidatePath('/dashboard');revalidatePath('/game-plan');return {id:savedId,athleteId:user.id};
 }
 async function updateStatus(form:FormData){
  'use server';
@@ -75,6 +82,6 @@ export default async function Offers({searchParams}:{searchParams:Promise<{schoo
  for(const offer of offers){const school=Array.isArray(offer.colleges)?offer.colleges[0]:offer.colleges;if(school&&!tracked.some((x:any)=>x.id===school.id))tracked.push(school);}
  return <AppShell><PageFrame size="6xl"><div className="space-y-4"><Link href="/connections" className="text-sm font-semibold text-slate-600 hover:underline">← Connections</Link>
  {sp.deleted==='1'&&<p role="status" className="text-sm text-green-800">Offer deleted. Your recruiting history is unchanged.</p>}
- {offersResult.error||schoolsResult.error?<p role="alert" className="card p-5 text-red-700">Offers or school relationships could not be loaded. Refresh to try again.</p>:<OffersWorkspace offers={offers} schools={schoolsResult.data||[]} tracked={tracked} revisions={revisionsResult.data||[]} revisionsUnavailable={!!revisionsResult.error} athleteId={user.id} today={localCalendarDay(profileResult.data?.timezone||'America/Chicago')} initialSchool={sp.school} initialView={sp.view} importEnabled={process.env.OFFER_IMPORT_ENABLED==='true'&&!!process.env.OPENAI_API_KEY&&!!process.env.OFFER_IMPORT_MODEL} saveOffer={saveOffer} updateStatus={updateStatus} deleteOffer={deleteOffer}/>}
+ {offersResult.error||schoolsResult.error?<p role="alert" className="card p-5 text-red-700">Offers or school relationships could not be loaded. Refresh to try again.</p>:<OffersWorkspace offers={offers} schools={schoolsResult.data||[]} tracked={tracked} revisions={revisionsResult.data||[]} revisionsUnavailable={!!revisionsResult.error} athleteId={user.id} today={localCalendarDay(profileResult.data?.timezone||'America/Chicago')} initialSchool={sp.school} initialView={sp.view} saveOffer={saveOffer} updateStatus={updateStatus} deleteOffer={deleteOffer}/>}
  </div></PageFrame></AppShell>;
 }

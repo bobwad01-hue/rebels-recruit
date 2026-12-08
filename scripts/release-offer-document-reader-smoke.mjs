@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import {readFileSync,existsSync} from 'node:fs';
+import {parseOfferText} from '../lib/offer-document-parser.mjs';
+const schools=[{id:'m',name:'Midland University'},{id:'b',name:'Briar Cliff University'}];
+let r=parseOfferText('Midland University\n2028-29 academic year\nTotal annual cost: $56,788\nTotal scholarships & grants: $31,750\nStudent loans: $5,500\nDecision deadline: 12/31/2026',schools);
+assert.equal(r.schoolId,'m');assert.equal(r.fields.annual_cost,56788);assert.equal(r.fields.combined_aid,31750);assert.equal(r.fields.student_loans,5500);assert.equal(r.fields.decision_deadline,'2026-12-31');assert.equal(r.fields.cost_year,'2028–29');
+r=parseOfferText('Fall semester / Spring semester\nAcademic scholarship $8,000 $8,000\nAthletic scholarship up to $10,000\nTotal aid $30,000\nAmount due $5,000',schools);
+assert.deepEqual(r.evidence,{});
+r=parseOfferText('Annual cost $25,000\nAnnual cost $26,000\nAnnual athletic scholarship $3,000\nAnnual athletic scholarship $3,000',schools,'b');
+assert(!('annual_cost' in r.fields));assert(!('athletic_aid' in r.fields));
+r=parseOfferText('Midland University\nAnnual cost: $56,788\nDecision deadline: 2/30/2027',schools,'b');assert.equal(r.schoolId,'b');assert(!r.fields.decision_deadline);assert(r.warnings.some(w=>w.includes('different')));
+r=parseOfferText('Total annual cost: $50,000\nAnnual scholarships & grants: $20,000\nAnnual work-study: $1,500\nAnnual student loans: $5,500',schools);assert.equal(r.fields.annual_cost,50000);assert.equal(r.fields.work_study,1500);assert.equal(r.fields.student_loans,5500);assert.equal(r.fields.combined_aid,20000);
+const ui=readFileSync('components/OffersWorkspace.tsx','utf8');const server=readFileSync('app/offers/page.tsx','utf8');const reader=readFileSync('lib/offer-document-reader.ts','utf8');
+assert(ui.includes('await readOfferDocument(file,setReadProgress)'));assert(ui.includes('persistOffer(true)'));assert(ui.includes('extracted&&!reviewed&&!savedId'));assert(!ui.includes('/api/offers/extract'));assert(server.includes('ignoreDuplicates:documentOnly'));assert(server.includes('documentOnly&&existing'));assert(reader.includes('workerBlobURL:false'));assert(!reader.includes('https://'));
+for(const file of ['pdf/pdf.mjs','pdf/pdf.worker.mjs','ocr/worker.min.js','ocr/tesseract.esm.min.js','ocr/lang/eng.traineddata.gz'])assert(existsSync('public/offer-reader-v1/'+file));
+console.log('Offer reader: annual amounts, ambiguous terms, conflicting values, school confirmation, private local assets and document-only save contracts passed.');
