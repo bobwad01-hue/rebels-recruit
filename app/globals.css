@@ -116,3 +116,8 @@ body{background:var(--rr-canvas)}
 body:has(> div > main#main) .btn-red{background-color:#D01C29;border-color:#D01C29}
 body:has(> div > main#main) .btn-red:not(:disabled):hover{background-color:#AE1823;border-color:#AE1823}
 
+
+/* Financial offer action: gold, with readable dark text and a distinct hover state. */
+.btn.btn-gold{background:#F4C542;border-color:#C99516;color:#422D06}
+.btn.btn-gold:not(:disabled):not([aria-disabled="true"]):hover{background:#E8B62B;border-color:#AE7E0D;color:#422D06}
+.btn.btn-gold:focus-visible{outline:2px solid #926300;outline-offset:3px}

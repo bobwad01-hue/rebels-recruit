@@ -58,3 +58,5 @@ console.log('Athlete Connections contextual offer access, first offer entry and 
 assert(connections.includes('allowOfferPrompt=false')&&connections.includes("if(allowOfferPrompt&&stage==='Offer'&&!row.archived_at)")&&connections.includes('Maybe Later')&&connections.includes("'/offers?school='+encodeURIComponent(offerPrompt.id)"));
 assert(page.includes('allowOfferPrompt={!preview.active}')&&page.includes("normalizeJourneyStage(r.status)==='Offer'"));
 console.log('Offer-stage prompt is athlete-only, optional, and first offers remain accessible after dismissal.');
+
+assert(page.includes('href="/offers" className="btn btn-gold ')&&read('app/globals.css').includes('.btn.btn-gold:not(:disabled):not([aria-disabled="true"]):hover'),'My Offers uses a dedicated gold action with a gold hover state');
