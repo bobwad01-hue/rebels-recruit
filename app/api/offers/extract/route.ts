@@ -9,6 +9,7 @@ const fail=(error:string,status:number)=>NextResponse.json({error},{status});
 export async function POST(req:Request){
  const c=await createClient();const {data:{user}}=await c.auth.getUser();if(!user)return fail('Sign in first.',401);
  const {data:role,error:roleError}=await c.from('user_roles').select('role').eq('user_id',user.id).eq('role','athlete').maybeSingle();if(roleError||!role)return fail('Athlete access required.',403);
+ const {data:active,error:activeError}=await c.rpc('registration_is_active');if(activeError||!active)return fail('Active account required.',403);
  if(process.env.OFFER_IMPORT_ENABLED!=='true'||!process.env.OPENAI_API_KEY||!process.env.OFFER_IMPORT_MODEL)return fail('Automatic offer reading is not enabled.',503);
  const length=Number(req.headers.get('content-length')||0);if(length>3500000)return fail('File too large.',413);
  let form:FormData;try{form=await req.formData()}catch{return fail('Invalid upload.',400)}

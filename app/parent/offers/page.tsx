@@ -4,6 +4,8 @@ import AppShell from '@/components/AppShell';
 import PageHeader from '@/components/PageHeader';
 import {PageFrame,StatePanel} from '@/components/ProductUI';
 import OfferComparison from '@/components/OfferComparison';
+import OfferCompareGrid from '@/components/OfferCompareGrid';
+import OfferDocumentAccess from '@/components/OfferDocumentAccess';
 import {createClient} from '@/lib/supabase-server';
 import {createAdminClient} from '@/lib/supabase-admin';
 import {localCalendarDay} from '@/lib/recruiting-planning';
@@ -40,6 +42,7 @@ export default async function ParentOffers({searchParams}:{searchParams:Promise<
  <PageHeader eyebrow="EVALUATE & DECIDE" title={view==='deadlines'?'Decision Timelines':'Compare Offers'} subtitle={name+"'s recorded offer information."}/>
  <div className="flex flex-wrap gap-2" aria-label="Offer review views"><Link href={ph('/parent/offers?view=compare')} aria-current={view==='compare'?'page':undefined} className={`btn ${view==='compare'?'btn-red':''}`}>Compare Offers</Link><Link href={ph('/parent/offers?view=deadlines')} aria-current={view==='deadlines'?'page':undefined} className={`btn ${view==='deadlines'?'btn-red':''}`}>Decision Timelines</Link></div>
  <OfferComparison offers={offers.data||[]} schools={schools.data||[]} today={localCalendarDay(profile.data?.timezone||'America/Chicago')} view={view} readOnly/>
+ {view==='compare'&&<><OfferCompareGrid key={athleteId} offers={offers.data||[]}/>{!isPreview&&offers.data?.map(o=><OfferDocumentAccess key={o.id} athleteId={athleteId} offerId={o.id} readOnly/>)}</>}
  <Link href={ph('/parent/connections')} className="text-sm font-bold text-red-700 hover:underline">Review school relationships →</Link>
  </div></PageFrame></AppShell>
 }
