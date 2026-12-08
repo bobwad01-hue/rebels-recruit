@@ -45,6 +45,9 @@ assert(!nextHeader.includes('Manage personal reminders on Home')&&!nextHeader.in
 assert(nextHeader.includes('(taskOpen||taskError)&&<div>'),'Do not reserve space for closed task editor');
 
 assert(game.includes('md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]')&&game.includes("primary&&visibleMoves.length>=3?'md:row-span-2'")&&game.includes('visibleMoves.slice(0,3)'),'Primary recommendation spans the two stacked secondary cards on desktop, ordered on mobile');
-assert(game.includes('offerGapMetrics(m.offerGaps)')&&game.includes('m.contactAge!==undefined')&&game.includes('m.replyDate')&&game.includes('eventPrepCount(eventPrep[eventId])')&&game.includes("m.kind==='task'&&m.why"),'Primary recommendation uses verified action-specific data');
+assert(game.includes('offerGapMetrics(m.offerGaps,m.offerGapSchools)')&&game.includes('m.contactAge!==undefined')&&game.includes('m.replyDate')&&game.includes('eventPrepCount(eventPrep[eventId])')&&game.includes("m.kind==='task'&&m.why"),'Primary recommendation uses verified action-specific data');
 assert(game.includes('nextMoveActionLabel(m)')&&!game.includes('>View Next Step'),'Recommendation actions use specific labels');
 assert(game.includes('data-next-move-menu')&&game.includes("updateMove(m,'snooze',7)")&&game.includes("updateMove(m,'dismiss')")&&game.includes("void completeMove({...task,source:'advisor'})"),'Existing menu and task actions remain');
+
+assert(game.includes('g.schools.map(s=>')&&game.includes('/offers?school=${encodeURIComponent(s.id)}')&&game.includes('{s.name}'),'Offer gap schools have direct offer editor links');
+assert(read('components/OffersWorkspace.tsx').includes('begin(p.initialSchool)'),'Offer school deep link opens the existing editor');

@@ -19,7 +19,7 @@ export function planningOutcome(colleges:any[]=[],offers:any[]=[],interactions:a
  const committed=active.some(r=>lower(r.status)==='committed')||usable.some(o=>lower(o.status)==='accepted');
  const engaged=active.some(r=>['engaged','interested','visit/camp','recruiting interest'].includes(lower(r.status)));
  const stage:PlanningStage=committed?'committed':offerIds.size?'decide':engaged?'momentum':active.length||interactions.length?'connect':'explore';
- return {stage,offerCount:offerIds.size,offers:usable.filter(o=>lower(o.status)!=='accepted'),committed};
+ return {stage,offerCount:offerIds.size,offerSchoolIds:[...offerIds],offers:usable.filter(o=>lower(o.status)!=='accepted'),committed};
 }
 export const PLANNING_COPY:Record<PlanningStage,{title:string;detail:string}>={
  explore:{title:'Build your foundation',detail:'Explore schools, establish your preferences and learn what matters to you.'},
@@ -123,7 +123,24 @@ export function nextMoveActionLabel(move:{kind:string;action:string;href:string}
  if(move.action==='Review Coach Relationship')return 'Review Coach';
  return move.action;
 }
-export function offerGapMetrics(gaps?:{missing:number;incomplete:number;unknownDeadlines:number}){
+export type OfferGapSchool={id:string;name:string};
+export type OfferGapSchools={missing:OfferGapSchool[];incomplete:OfferGapSchool[];unknownDeadlines:OfferGapSchool[]};
+export function offerGapMetrics(gaps?:{missing:number;incomplete:number;unknownDeadlines:number},schools?:OfferGapSchools){
  if(!gaps)return [];
- return [{label:'Missing offer records',value:gaps.missing},{label:'Offers needing financial details',value:gaps.incomplete},{label:'Unknown decision deadlines',value:gaps.unknownDeadlines}].filter(item=>Number.isInteger(item.value)&&item.value>0);
+ return [
+  {label:'Missing offer records',value:gaps.missing,schools:schools?.missing||[]},
+  {label:'Offers needing financial details',value:gaps.incomplete,schools:schools?.incomplete||[]},
+  {label:'Unknown decision deadlines',value:gaps.unknownDeadlines,schools:schools?.unknownDeadlines||[]}
+ ].filter(item=>Number.isInteger(item.value)&&item.value>0);
+}
+// Use the same eligible school IDs and active offer records as the recommendation.
+export function offerGapSchoolLists(colleges:any[],outcome:ReturnType<typeof planningOutcome>,netKnown:(offer:any)=>boolean):OfferGapSchools{
+ const names=new Map<string,string>(colleges.filter(r=>!r.archived_at).map(r=>[String(r.college_id||one(r.colleges)?.id||''),String(one(r.colleges)?.name||'').trim()]));
+ const schoolList=(ids:string[]):OfferGapSchool[]=>[...new Set(ids)].filter(Boolean).map(id=>({id,name:names.get(id)||'School name unavailable'})).sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+ const recorded=new Set(outcome.offers.map(o=>String(o.college_id)));
+ return {
+  missing:schoolList(outcome.offerSchoolIds.filter(id=>!recorded.has(id))),
+  incomplete:schoolList(outcome.offers.filter(o=>!netKnown(o)).map(o=>String(o.college_id))),
+  unknownDeadlines:schoolList(outcome.offers.filter(o=>!o.decision_deadline&&o.deadline_kind!=='none').map(o=>String(o.college_id)))
+ };
 }

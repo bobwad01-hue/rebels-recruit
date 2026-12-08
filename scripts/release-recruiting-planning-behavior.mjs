@@ -166,3 +166,18 @@ assert.equal(plan.nextMoveActionLabel({kind:'task',action:'Review Next Step',hre
 console.log('Adaptive recommendation metrics, specific action labels and unknown-data handling passed.');
 
 assert.equal(plan.nextMoveActionLabel({kind:'event_followup',action:'Complete Event Debrief',href:'/events/e/prep'}),'Complete Debrief');
+
+const namedGap=buildSmartNextMoves({colleges:schools,offers:[{college_id:'s1',status:'considering'}]}).find(m=>m.kind==='offer_review');
+assert.equal(namedGap.offerGapSchools.missing.map(s=>s.id).join(','),'s2');
+assert.equal(namedGap.offerGapSchools.missing[0].name,'School B');
+assert.equal(namedGap.offerGapSchools.incomplete[0].id,'s1');
+assert.equal(namedGap.offerGapSchools.unknownDeadlines[0].name,'School A');
+assert(plan.offerGapMetrics(namedGap.offerGaps,namedGap.offerGapSchools).every(g=>g.value===g.schools.length));
+const excludedGap=buildSmartNextMoves({colleges:[...schools,{id:'r3',college_id:'s3',status:'Offer',archived_at:'2026-01-01',colleges:{id:'s3',name:'Archived'}}],offers:[{college_id:'s1',status:'declined'},{college_id:'s2',status:'considering',deadline_kind:'none'}]}).find(m=>m.kind==='offer_review');
+assert.equal(excludedGap.offerGapSchools.missing.length,0);
+assert.equal(excludedGap.offerGapSchools.unknownDeadlines.length,0);
+assert.equal(excludedGap.offerGapSchools.incomplete.map(s=>s.id).join(','),'s2');
+const noOfferGap=buildSmartNextMoves({colleges:schools}).find(m=>m.kind==='offer_review');
+assert.equal(noOfferGap.offerGapSchools.missing.map(s=>s.name).join(','),'School A,School B');
+assert.equal(noOfferGap.offerGaps.missing,2);
+console.log('Offer gap names match counters, exclude closed or archived offers, and honor explicitly absent deadlines.');
