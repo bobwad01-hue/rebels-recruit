@@ -164,3 +164,5 @@ assert.equal(plan.nextMoveActionLabel({kind:'stale',action:'Review Coach Relatio
 assert.equal(plan.nextMoveActionLabel({kind:'reply',action:'Review Email',href:'/coaches/c'}),'Review Email');
 assert.equal(plan.nextMoveActionLabel({kind:'task',action:'Review Next Step',href:'/game-plan'}),'Mark Complete');
 console.log('Adaptive recommendation metrics, specific action labels and unknown-data handling passed.');
+
+assert.equal(plan.nextMoveActionLabel({kind:'event_followup',action:'Complete Event Debrief',href:'/events/e/prep'}),'Complete Debrief');

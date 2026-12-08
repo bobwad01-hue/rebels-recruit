@@ -118,7 +118,7 @@ export function nextMoveActionLabel(move:{kind:string;action:string;href:string}
  if(move.kind==='task')return 'Mark Complete';
  if(move.kind==='offer_review')return 'Review My Offers';
  if(move.kind==='offer_deadline')return 'Review Offer';
- if(move.kind==='event_followup')return 'Complete Follow-Up';
+ if(move.kind==='event_followup')return 'Complete Debrief';
  if(move.kind==='missing_coach')return 'Find a Coach';
  if(move.action==='Review Coach Relationship')return 'Review Coach';
  return move.action;

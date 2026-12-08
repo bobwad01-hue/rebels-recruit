@@ -44,7 +44,7 @@ const nextHeader=game.slice(game.indexOf('<section id="next-moves"'),game.indexO
 assert(!nextHeader.includes('Manage personal reminders on Home')&&!nextHeader.includes('<ContextInfo')&&nextHeader.includes('Add My Own Task'),'Simplified Next Steps heading retains task creation');
 assert(nextHeader.includes('(taskOpen||taskError)&&<div>'),'Do not reserve space for closed task editor');
 
-assert(game.includes('md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]')&&game.includes("primary&&visibleMoves.length===3?'md:row-span-2'")&&game.includes('visibleMoves.slice(0,3)'),'Primary recommendation spans the two stacked secondary cards on desktop, ordered on mobile');
+assert(game.includes('md:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]')&&game.includes("primary&&visibleMoves.length>=3?'md:row-span-2'")&&game.includes('visibleMoves.slice(0,3)'),'Primary recommendation spans the two stacked secondary cards on desktop, ordered on mobile');
 assert(game.includes('offerGapMetrics(m.offerGaps)')&&game.includes('m.contactAge!==undefined')&&game.includes('m.replyDate')&&game.includes('eventPrepCount(eventPrep[eventId])')&&game.includes("m.kind==='task'&&m.why"),'Primary recommendation uses verified action-specific data');
 assert(game.includes('nextMoveActionLabel(m)')&&!game.includes('>View Next Step'),'Recommendation actions use specific labels');
 assert(game.includes('data-next-move-menu')&&game.includes("updateMove(m,'snooze',7)")&&game.includes("updateMove(m,'dismiss')")&&game.includes("void completeMove({...task,source:'advisor'})"),'Existing menu and task actions remain');
