@@ -165,7 +165,7 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
   if(!draftReady||!userId)return;
   const meaningful=Boolean(subjectTouched||body.trim()||bodyHtml.trim());
   try{
-   if(!meaningful&&!choice&&!emailAddress.trim()&&!recipientName.trim()&&!ccCoachIds.length){window.localStorage.removeItem(draftKey(userId,draftSchoolId));setDraftStatus('');restoredDraft.current=false;return}
+   if(!meaningful&&(!choice||(manualOnly&&choice.kind==='school'&&choice.school?.id===initialSchool?.id))&&!emailAddress.trim()&&!recipientName.trim()&&!ccCoachIds.length){window.localStorage.removeItem(draftKey(userId,draftSchoolId));setDraftStatus('');restoredDraft.current=false;return}
    window.localStorage.setItem(draftKey(userId,draftSchoolId),JSON.stringify({
    choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds,personalTemplateId,subjectTouched
    }));setDraftStatus(meaningful?(restoredDraft.current?'restored':'saved'):'');restoredDraft.current=false;
@@ -228,7 +228,21 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
   })();
   return()=>{active=false};
  },[selectedCoach?.id,selectedSchool?.id,userId]);
- function resetOwnSubject(){setSubject(writeMyOwnSubject(profile,selectedSchool?.name||''));setSubjectTouched(false)}
+ function resetOwnSubject(collegeName=selectedSchool?.name||''){setSubject(writeMyOwnSubject(profile,collegeName));setSubjectTouched(false)}
+ function discardDraft(){
+  if(busy||readOnly||!window.confirm('Discard this email draft?'))return;
+  // Preserve only the locked school context for school-specific manual composers.
+  const fixedSchool=manualOnly?initialSchool:undefined;
+  setChoice(fixedSchool?{kind:'school',label:fixedSchool.name,school:fixedSchool}:null);
+  setQuery(fixedSchool?.name||'');setEmailAddress('');setRecipientName('');
+  setCcCoachIds([]);setCcOptions([]);setCcLoading(false);
+  setSchoolResults([]);setCoachResults([]);setSchoolCoaches([]);
+  setShowResults(false);setShowSchoolCoaches(false);setSearching(false);setSearchError('');
+  resetOwnSubject(fixedSchool?.name||'');setBody('');setBodyHtml('');setAttachments([]);
+  setTemplateId('custom');setPersonalTemplateId(null);setSavedTemplatesOpen(false);setTemplateNotice('');setOpening(0);
+  setError('');setNotice('');setPreviewOpen(false);setDraftStatus('');restoredDraft.current=false;
+  try{if(userId)window.localStorage.removeItem(draftKey(userId,draftSchoolId))}catch{}
+ }
  function choose(next:Choice){
   if(!subjectTouched&&templateId==='custom'&&!personalTemplateId)setSubject(writeMyOwnSubject(profile,next.school?.name||''));
   // Starting Point may be selected before a recipient. Personalize only
@@ -492,7 +506,7 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
     <AttachmentButton inputId={attachmentInputId} disabled={busy||readOnly}/>
     {!readOnly&&<TemplateSaveButton disabled={busy||templateBusy||!body.trim()||!subject.trim()} onClick={()=>{setTemplateNotice('');setSaveTemplateOpen(true)}}/>}
     </div><div className="ml-auto flex flex-wrap items-center gap-2">
-    {!readOnly&&<DiscardButton disabled={busy||(!body&&!subjectTouched&&!attachments.length)} onClick={()=>{if(window.confirm('Discard this email draft?')){resetOwnSubject();setBody('');setBodyHtml('');setAttachments([]);setTemplateId('custom');setPersonalTemplateId(null);setSavedTemplatesOpen(false);setTemplateNotice('');setOpening(0);setError('');setNotice('');}}}/>}
+    {!readOnly&&<DiscardButton disabled={busy||(!body&&!bodyHtml&&!subjectTouched&&!attachments.length&&!(manualOnly?false:choice||query.trim())&&!emailAddress.trim()&&!recipientName.trim()&&!ccCoachIds.length)} onClick={discardDraft}/>}
     <PreviewButton disabled={busy||!body.trim()} onClick={()=>{setError('');setPreviewOpen(true)}}/>
     <button type="submit" className={emailSendClass(sendDisabled)} disabled={sendDisabled}>
      <Send size={16}/>{readOnly?'Read-only preview':busy?'Sending…':'Send Email'}

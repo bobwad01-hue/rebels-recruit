@@ -33,7 +33,7 @@ assert(coach.includes('setPersonalTemplateId(selected.id)')&&coach.includes('res
 assert(coach.includes('saved.blankOwnDraft===true')&&coach.includes('if(!meaningful&&!blankOwnDraft)'),'Explicit blank coach draft must not regenerate a template on reopen');
 assert(editor.includes('aria-expanded={personalizationOpen}')&&!editor.includes('<select aria-label="Insert Personalization"'),'Personalization must use custom menu');
 assert(editor.includes('data-[empty=true]:before:content-[attr(data-placeholder)]')&&editor.includes('data-empty={!value.trim()}'),'Empty editor must show writing placeholder even after deleting text');
-assert(quick.includes('!meaningful&&!choice&&!emailAddress.trim()'),'Recipient-only drafts remain recoverable without a misleading saved-message label');
+assert(quick.includes("!meaningful&&(!choice||(manualOnly&&choice.kind==='school'&&choice.school?.id===initialSchool?.id))&&!emailAddress.trim()"),'Recipient-only drafts remain recoverable without a misleading saved-message label; fixed school alone is not a draft');
 assert(quick.includes('onChange={(plain,html)=>{setBody(plain);setBodyHtml(html)}'));
 assert(quick.includes('choice,subject,body,bodyHtml,templateId'));
 assert(quick.includes('body:prepared.body,bodyHtml:prepared.bodyHtml,attachments,emailPurpose:templateId'), 'Quick composer must send the body and formatted HTML with the automatic signature');
@@ -112,3 +112,9 @@ assert(quick.indexOf('{workspaceHeader&&startingPoint}')<quick.indexOf('htmlFor=
 assert(quick.indexOf('{!workspaceHeader&&startingPoint}')>quick.indexOf('htmlFor="quick-email-to"'),'Other composer layouts remain unchanged');
 assert(quick.includes('if(subject===previous.subject)setSubject(personalized.subject)')&&quick.includes('if(!bodyHtml.trim()&&body===previous.body)setBody(personalized.body)')&&quick.includes("workspaceHeader&&templateId!=='custom'&&!personalTemplateId"),'Recipient selection personalizes only untouched generated template text');
 console.log('Recruiting Email Starting Point order and safe recipient personalization checks passed.');
+
+const discard=quick.slice(quick.indexOf(' function discardDraft(){'),quick.indexOf(' function choose(next:Choice)'));
+assert(discard.includes("setQuery(fixedSchool?.name||'');setEmailAddress('');setRecipientName('')")&&discard.includes("setChoice(fixedSchool?{kind:'school',label:fixedSchool.name,school:fixedSchool}:null)")&&discard.includes('setCcCoachIds([]);setCcOptions([])'),'Discard clears selected and typed recipients and CC while retaining a locked school only');
+assert(discard.includes("resetOwnSubject(fixedSchool?.name||'');setBody('');setBodyHtml('');setAttachments([])")&&discard.includes('window.localStorage.removeItem(draftKey(userId,draftSchoolId))'),'Discard resets subject for the cleared recipient and removes persisted draft');
+assert(discard.includes("!window.confirm('Discard this email draft?')")&&quick.includes('onClick={discardDraft}')&&quick.includes('choice||query.trim()'),'Recipient-only drafts can be discarded; cancellation is non-destructive');
+console.log('Discard draft recipient reset, fixed-school context, and persisted draft checks passed.');
