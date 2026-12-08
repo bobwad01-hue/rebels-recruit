@@ -44,7 +44,23 @@ assert(presentation.includes('Automatically included when sent'));
 assert(quick.includes('const prepared=withRecruitingEmailSignature(body,bodyHtml,emailSignature)'), 'Signature must be attached once on send');
 assert(quick.includes('body:prepared.body,bodyHtml:prepared.bodyHtml'), 'Both plain and HTML email parts must include signature');
 assert(quick.includes("if(id==='custom'){resetOwnSubject();setBody('');setAttachments([]);return}"), 'Write My Own must preserve blank message editor and clear attachments');
-assert(quick.includes('setBody([greeting,openingText,ask].filter(Boolean)'), 'Starter templates must not embed a duplicate signature');
+// Execute the shared template generator, not the previous inline setBody implementation.
+const generatorStart=quick.indexOf(' function generatedTemplateText(');
+const generatorEnd=quick.indexOf(' function applyTemplate(',generatorStart);
+assert(generatorStart>=0&&generatorEnd>generatorStart,'Shared starter generator exists');
+const generatorSource=quick.slice(generatorStart,generatorEnd);
+const generatorJs=ts.transpileModule(generatorSource,{compilerOptions:{target:ts.ScriptTarget.ES2022}}).outputText;
+const generate=vm.runInNewContext(generatorJs+'\ngeneratedTemplateText',{
+ templates:[], profile:{signature:{}},
+ starterById:()=>({label:'Introduction',subjectTemplate:'Intro',openings:[{text:'I am interested in {{college}}.'}],ask:'Could we connect?'}),
+ values:college=>({college}),fill:(value,v)=>value.replace(/{{(\w+)}}/g,(_,key)=>v[key]),
+ buildRecruitingEmailSubject:topic=>topic
+});
+const generated=generate('intro',0,'Sample College','Smith');
+assert.equal(generated.body,'Hello Coach Smith,\n\nI am interested in Sample College.\n\nCould we connect?','Starter templates contain only greeting, opening and ask');
+assert.equal(generate('intro',0).body,'Hello Coach,\n\nI am interested in your program.\n\nCould we connect?','Template selected before recipient has a safe generic greeting');
+assert.equal(withRecruitingEmailSignature(generated.body,'',standard).body,generated.body+'\n\n'+standard,'Generated template gets one signature at send time');
+assert(quick.includes('setBody(generated.body)')&&quick.includes('setBody(personalized.body)'),'Both initial selection and recipient personalization use the signature-free generator');
 assert(quick.includes('setBody(item.body);setBodyHtml'), 'Saved templates must remain editable and reusable');
 assert(quick.includes('onSaved={next=>setProfile'), 'Changing signature preferences must refresh the preview without overwriting the draft');
 console.log('Quick Compose automatic signature preview, custom/none modes, legacy drafts and Gmail MIME formatting checks passed.');
