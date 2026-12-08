@@ -47,8 +47,8 @@ const sample=offerReview.offerTotals({entry_method:'summary',annual_cost:60000,c
 
 assert.equal(offerReview.deadlineRows([{status:'considering',deadline_kind:'none'}],'2026-12-07')[0].deadlineStatus,'No fixed deadline');
 const offerWorkspace=readFileSync(new URL('../components/OffersWorkspace.tsx',import.meta.url),'utf8'),offerRoute=readFileSync(new URL('../app/api/offers/extract/route.ts',import.meta.url),'utf8'),offerPage=readFileSync(new URL('../app/offers/page.tsx',import.meta.url),'utf8');
-assert(offerWorkspace.includes('extracted&&!reviewed')&&offerWorkspace.includes('Upload Revised Offer')&&offerWorkspace.includes('...existing,...extractedData'));
-assert(offerRoute.includes("registration_is_active")&&offerRoute.includes('store:false')&&offerRoute.includes('reserve_offer_import')&&offerRoute.includes("form.get('consent')!=='yes'"));
+assert(offerWorkspace.includes('extracted&&!reviewed')&&offerWorkspace.includes('Upload Revised Offer')&&offerWorkspace.includes('...base,...result.fields')&&offerWorkspace.includes('const base=existing?{...existing}')&&offerWorkspace.includes('await readOfferDocument(file,setReadProgress)'));
+assert(offerRoute.includes('status:410')&&!offerRoute.includes('api.openai.com')&&!offerWorkspace.includes('/api/offers/extract'));assert(offerPage.includes('documentOnly&&existing')&&offerPage.includes('ignoreDuplicates:documentOnly'));
 assert(offerPage.includes("if(values.deadline_kind!=='fixed')values.decision_deadline=null"));
 console.log('Offer import review, deadline clearing, private document and revision workflow source checks passed.');
 
