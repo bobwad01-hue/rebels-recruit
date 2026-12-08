@@ -115,3 +115,25 @@ const bulk=offerReview.applyNewOfferInformation(historyBase,historyBase,{combine
 assert.equal(offerReview.offerTotals(bulk).aid,31750);assert.equal(bulk.offer_type,'written');assert.equal(bulk.renewal_terms,'Maintain eligibility');assert.equal(bulk.student_loans,5500);
 assert.equal(offerReview.applyNewOfferInformation({...historyBase,offer_type:'verbal'},historyBase,{offer_type:'written'}).offer_type,'verbal');
 console.log('Offer history diffs and safe bulk import passed.');
+
+const comparisonFixtures=[
+ {id:'kw',college_id:'kw',colleges:{name:'Kansas Wesleyan'},annual_cost:52108,combined_aid:24000,cost_year:'2026–27',offer_type:'estimate',student_loans:5500},
+ {id:'ms',college_id:'ms',colleges:{name:'Morningside'},annual_cost:57595,combined_aid:33500,cost_year:'2028–29',offer_type:'estimate',additional_annual_expenses:800,student_loans:5500,work_study:2000},
+ {id:'mid',college_id:'mid',colleges:{name:'Midland'},annual_cost:56788,combined_aid:31750,offer_type:'written'}];
+assert.equal(comparisonFixtures.slice().sort((a,b)=>offerReview.sortOffersByRank(a,b,{mid:1,ms:2,kw:5})).map(o=>o.id).join(','),'mid,ms,kw');
+assert.equal(offerReview.offerAffordability(comparisonFixtures[1],18000,0).gap,6895);
+assert.equal(offerReview.offerAffordability(comparisonFixtures[1],18000,5500).gap,1395);
+assert.equal(offerReview.offerAffordability(comparisonFixtures[2],18000,0).gap,7038);
+assert.equal(offerReview.offerAffordability(comparisonFixtures[2],18000,0).expensesKnown,false);
+assert.equal(offerReview.offerAffordability({},18000,0).gap,null);
+assert.equal(offerReview.offerAffordability(comparisonFixtures[1],-1,0).gap,null);
+assert.equal(offerReview.offerAffordability({...comparisonFixtures[1],additional_annual_expenses:0},30000,0).gap,0);
+assert.equal(offerReview.offerTypeLabel('estimate'),'Financial Aid Estimate');
+assert.equal(offerReview.offerStatusLabel('considering'),'Considering');
+assert.equal(offerReview.offerSpecificConsiderations(comparisonFixtures).length,3);
+assert(offerReview.offerSpecificConsiderations(comparisonFixtures)[0].detail.includes('Kansas Wesleyan: 2026–27'));
+assert(offerReview.offerSpecificConsiderations(comparisonFixtures)[1].detail.includes('Midland'));
+
+const comparisonSource=readFileSync(new URL('../components/OfferCompareGrid.tsx',import.meta.url),'utf8');
+assert(!comparisonSource.includes('max-h-[65vh]'));assert(comparisonSource.includes('sticky left-0'));assert(comparisonSource.includes("showNotes?[row('My Notes'"));
+console.log('Offer comparison ordering, labels, warnings and affordability scenarios passed.');

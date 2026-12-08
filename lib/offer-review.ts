@@ -145,3 +145,27 @@ export function offerHistoryRows(current:any,revisions:any[]){
   return {...r,changes,financial,available:true};
  });
 }
+
+export function offerTypeLabel(value:any){
+ return ({verbal:'Verbal Offer',written:'Written Offer',estimate:'Financial Aid Estimate',final:'Final Award'} as Record<string,string>)[String(value)]||'Not recorded';
+}
+export function offerStatusLabel(value:any){
+ return ({received:'Received',considering:'Considering',accepted:'Accepted',declined:'Declined',withdrawn:'Withdrawn'} as Record<string,string>)[String(value)]||'Not recorded';
+}
+export function offerAffordability(o:any,budget:number,loan:number){
+ const t=offerTotals(o);
+ const cost=t.adjustedNet??t.net;
+ const remaining=cost===null||!Number.isFinite(budget)||budget<0||!Number.isFinite(loan)||loan<0?null:Math.max(0,cost-loan);
+ return {cost,remaining,gap:remaining===null?null:Math.max(0,remaining-budget),expensesKnown:t.extra!==null};
+}
+export function offerSpecificConsiderations(offers:any[]){
+ if(offers.length<2)return [];
+ const name=(o:any)=>(Array.isArray(o.colleges)?o.colleges[0]:o.colleges)?.name||'School';
+ const rows=[];
+ if(new Set(offers.map(o=>o.cost_year).filter(Boolean)).size>1||offers.some(o=>!o.cost_year))rows.push({title:'Different or missing academic years',detail:offers.map(o=>name(o)+': '+(o.cost_year||'Not recorded')).join(' · ')+'. Costs may not reflect the same enrollment year.'});
+ const unknown=offers.filter(o=>offerTotals(o).extra===null);
+ if(unknown.length)rows.push({title:'Additional expenses',detail:'Not recorded for '+unknown.map(name).join(', ')+'. '+offers.filter(o=>offerTotals(o).extra!==null).map(o=>name(o)+': $'+Number(offerTotals(o).extra).toLocaleString('en-US')+'/year.').join(' ')+' Compare costs with the same expense scope.'});
+ if(offers.some(o=>o.offer_type==='estimate'||o.offer_type==='verbal'||!o.offer_type))rows.push({title:'Award certainty',detail:offers.map(o=>name(o)+': '+offerTypeLabel(o.offer_type)).join(' · ')+'. Estimates and verbal offers may change; confirm award and renewal terms.'});
+ for(const o of offers)for(const warning of offerTotals(o).warnings)rows.push({title:name(o),detail:warning});
+ return rows;
+}
