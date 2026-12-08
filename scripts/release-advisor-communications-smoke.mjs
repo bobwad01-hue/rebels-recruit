@@ -264,7 +264,7 @@ const athleteEmailWorkspace=fs.readFileSync(new URL('../components/AthleteEmailW
 const athleteEmailPage=fs.readFileSync(new URL('../app/compose-email/page.tsx',import.meta.url),'utf8');
 const athleteNav=fs.readFileSync(new URL('../components/AppShell.tsx',import.meta.url),'utf8');
 const activityForm=fs.readFileSync(new URL('../app/activity/new/NewActivityForm.tsx',import.meta.url),'utf8');
-assert(!athleteJourney.includes('CoachEmailsWorkspace')&&!athleteJourney.includes('WorkspaceTabs'));
+assert(!athleteJourney.includes('CoachEmailsWorkspace')&&athleteJourney.includes('WorkspaceTabs<JourneyTab>')&&athleteJourney.includes('label:"Timeline"')&&athleteJourney.includes('label:"Milestones"')&&athleteJourney.includes('label:"By School"'),'Athlete Journey keeps history views separate from coach email workspace');
 assert(athleteJourney.includes('JourneySearchControls')&&athleteJourney.includes('Log Interaction'));
 assert(athleteEmailPage.includes('<AthleteEmailWorkspace/>'));
 assert(athleteEmailWorkspace.includes('label="Email views"')&&athleteEmailWorkspace.includes('rows={rows} readOnly={previewReadOnly}')&&athleteEmailWorkspace.includes('inEmailWorkspace'));
