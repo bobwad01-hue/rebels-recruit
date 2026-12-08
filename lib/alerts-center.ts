@@ -1,7 +1,7 @@
 // Recipient-owned alert history. Never mark the underlying recruiting work complete.
 export type AlertRole='athlete'|'parent'|'advisor'|'admin';
 export type AlertCategory='messages'|'tasks'|'reminders'|'events'|'offers'|'access'|'support'|'google'|'coach_reply'|'email_sent'|'general';
-export type AlertRow={id:string;kind:string;title:string;body:string|null;url:string|null;created_at:string;read_at:string|null;dismissed_at:string|null;data:any};
+export type AlertRow={id:string;kind:string;title:string;body:string|null;url:string|null;created_at:string;read_at:string|null;dismissed_at:string|null;data:any;dedupe_key?:string|null};
 export type AlertItem=AlertRow&{category:AlertCategory;href:string;action:string;resolved?:boolean};
 export const refreshAlerts='rltnl:alerts-changed';
 export const categoryLabels:Record<AlertCategory,string>={messages:'Messages',tasks:'Recruiting Tasks',reminders:'Reminders & Follow-Ups',events:'Recruiting Events',offers:'Offers & Deadlines',access:'Support Team Activity',support:'RLTNL Support',google:'Google Connection',coach_reply:'Recorded coach replies',email_sent:'Athlete emails sent',general:'Account updates'};
@@ -95,15 +95,40 @@ async function alertSources(db:any,userId:string,items:AlertItem[]):Promise<Aler
  return {reminders:by(reminders),tasks:by(tasks),assignments:by(assignments),offers:by(offers),rsvps:by(rsvps,'event_id'),events:by(events),debriefs:new Set(debriefs.map(r=>String(r.event_id))),pendingParents:parents.length>0,pendingInvites:new Set(invites.map(r=>String(r.id))),googleConnected:false};
 }
 
+// Resolve sender from the actual accessible message, not notification preview text.
+export function messageAlertSourceId(row:AlertRow,userId:string){
+ const parts=String(row.dedupe_key||'').split(':');
+ return parts.length===3&&parts[0]==='message'&&parts[2]===userId?safeId(parts[1]):'';
+}
+export function enrichMessageAlert(a:AlertItem,userId:string,memberIds:Set<string>,messages:Map<string,any>,profiles:Map<string,any>):AlertItem{
+ if(a.kind!=='message')return a;
+ const conv=safeId(a.data?.conversation_id);
+ if(!conv||!memberIds.has(conv))return {...a,href:'/messages',title:'Recruiting message',action:'',resolved:true,read_at:a.read_at||a.created_at};
+ const message=messages.get(messageAlertSourceId(a,userId));
+ if(!message||message.conversation_id!==conv||message.sender_user_id===userId)return a;
+ const name=String(profiles.get(String(message.sender_user_id))?.full_name||'').trim();
+ return {...a,title:name?'New message from '+name:'New recruiting message',href:'/messages?conversation='+conv,action:'Open Conversation'};
+}
+async function enrichMessageAlerts(db:any,userId:string,items:AlertItem[]){
+ const alerts=items.filter(a=>a.kind==='message');if(!alerts.length)return items;
+ const convs=[...new Set(alerts.map(a=>safeId(a.data?.conversation_id)).filter(Boolean))];
+ const members=await sourceRows(db,'advisor_conversation_members','conversation_id',convs,'conversation_id',q=>q.eq('user_id',userId));
+ const memberIds=new Set<string>(members.map(m=>String(m.conversation_id)));
+ const ids=[...new Set(alerts.filter(a=>memberIds.has(safeId(a.data?.conversation_id))).map(a=>messageAlertSourceId(a,userId)).filter(Boolean))];
+ const messages=await sourceRows(db,'advisor_messages','id,conversation_id,sender_user_id',ids);
+ const senderIds=[...new Set<string>(messages.filter(m=>memberIds.has(String(m.conversation_id))&&m.sender_user_id!==userId).map(m=>String(m.sender_user_id)))];
+ const profiles=await sourceRows(db,'profiles','id,full_name',senderIds);
+ return items.map(a=>enrichMessageAlert(a,userId,memberIds,by(messages),by(profiles)));
+}
 export async function loadAlerts(db:any,userId:string,role:AlertRole){
  const [rows,prefs,assignments]=await Promise.all([
-  pages<AlertRow>(()=>db.from('notifications').select('id,kind,title,body,url,created_at,read_at,dismissed_at,data').eq('user_id',userId).is('dismissed_at',null).lte('scheduled_for',new Date().toISOString()).order('created_at',{ascending:false}).order('id',{ascending:false})),
+  pages<AlertRow>(()=>db.from('notifications').select('id,kind,title,body,url,created_at,read_at,dismissed_at,data,dedupe_key').eq('user_id',userId).is('dismissed_at',null).lte('scheduled_for',new Date().toISOString()).order('created_at',{ascending:false}).order('id',{ascending:false})),
   db.from('notification_preferences').select(preferenceFields).eq('user_id',userId).maybeSingle(),
   role==='advisor'||role==='admin'?pages<{athlete_user_id:string}>(()=>db.from('athlete_advisor_assignments').select('athlete_user_id').eq('advisor_user_id',userId).eq('status','active').order('athlete_user_id').order('id')):Promise.resolve([])
  ]);
  if(prefs.error)throw prefs.error;
  const approved=new Set(assignments.map(a=>a.athlete_user_id));
- const items=rows.map(r=>projectAlert(r,role,userId,approved)).filter((x):x is AlertItem=>!!x);
+ const items=await enrichMessageAlerts(db,userId,rows.map(r=>projectAlert(r,role,userId,approved)).filter((x):x is AlertItem=>!!x));
  // Muting in-app notifications hides them from the unread count and list, not from recruiting records.
  const sources=await alertSources(db,userId,items);const now=new Date();const today=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
  return {items:items.filter(r=>inAppEnabled(prefs.data,r.category)).map(r=>resolveAlert(r,sources,today)),prefs:prefs.data||{}};
