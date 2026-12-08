@@ -31,7 +31,7 @@ import RichEmailEditor, {
 } from "@/components/RichEmailEditor";
 import EmailSubjectSettings from "@/components/EmailSubjectSettings";
 import EmailSignatureSettings from "@/components/EmailSignatureSettings";
-import {AttachmentButton,DiscardButton,DraftStatus,EmailPreview,PreviewButton,SaveTemplateDialog,SignatureSummary,StartingPoint,TemplateSaveButton,emailSendClass} from "@/components/EmailComposerPresentation";
+import {DiscardButton,DraftStatus,EmailPreview,PreviewButton,SaveTemplateDialog,SignatureSummary,StartingPoint,emailSendClass} from "@/components/EmailComposerPresentation";
 import {hasEmbeddedRecruitingSignature,withRecruitingEmailSignature} from "@/lib/recruiting-email-signature";
 import RecruitingEmailReader from "@/components/RecruitingEmailReader";
 import { buildRecruitingEmailSubject, formatDraftSignaturePhones, formatEmailPhone, hasUnresolvedRecruitingSubjectFields } from "@/lib/recruiting-email-format";
@@ -1132,6 +1132,8 @@ export default function CoachActionBar({
                         attachments={attachments}
                         onAttachmentsChange={setAttachments}
                         disabled={busy}
+                        onSaveTemplate={staffMode?undefined:()=>{setTemplateNotice("");setSaveTemplateOpen(true)}}
+                        saveTemplateDisabled={busy||templateBusy||!subject.trim()||!body.trim()}
                       />
                       {hasPersonalization && (
                         <section className="mt-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs" aria-label="Email personalization preview">
@@ -1236,11 +1238,7 @@ export default function CoachActionBar({
                       </div>
                     )}
                     <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                      <div className="flex flex-wrap items-center gap-1 sm:mr-auto">
-                      <AttachmentButton inputId={attachmentInputId} disabled={busy}/>
-                      {!staffMode&&<TemplateSaveButton disabled={busy||templateBusy||!subject.trim()||!body.trim()} onClick={()=>{setTemplateNotice("");setSaveTemplateOpen(true)}}/>}
-                      </div><div className="ml-auto flex flex-wrap items-center gap-2">
-                      <DiscardButton disabled={busy} onClick={()=>{if(window.confirm("Discard this email draft?")){draftReady.current=false;try{localStorage.removeItem(draftKey)}catch{}setSubject("");setBody("");setBodyHtml("");setAttachments([]);closeEmail()}}}/>
+                      <div className="mr-auto"><DiscardButton disabled={busy} onClick={()=>{if(window.confirm("Discard this email draft?")){draftReady.current=false;try{localStorage.removeItem(draftKey)}catch{}setSubject("");setBody("");setBodyHtml("");setAttachments([]);closeEmail()}}}/></div><div className="ml-auto flex flex-wrap items-center gap-2">
                       <PreviewButton disabled={busy||!body.trim()} onClick={()=>{setMessage("");setEmailStatus("idle");setPreviewOpen(true);if(changedReplySubject&&includePreviousConversation&&!quotedPreview)void previewPreviousConversation()}}/>
                       <button
                         className={emailSendClass(sendDisabled)}

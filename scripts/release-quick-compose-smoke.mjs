@@ -118,3 +118,10 @@ assert(discard.includes("setQuery(fixedSchool?.name||'');setEmailAddress('');set
 assert(discard.includes("resetOwnSubject(fixedSchool?.name||'');setBody('');setBodyHtml('');setAttachments([])")&&discard.includes('window.localStorage.removeItem(draftKey(userId,draftSchoolId))'),'Discard resets subject for the cleared recipient and removes persisted draft');
 assert(discard.includes("!window.confirm('Discard this email draft?')")&&quick.includes('onClick={discardDraft}')&&quick.includes('choice||query.trim()'),'Recipient-only drafts can be discarded; cancellation is non-destructive');
 console.log('Discard draft recipient reset, fixed-school context, and persisted draft checks passed.');
+
+const toolbarOrder=['data-toolbar-group="typography"','title="Bold"','title="Italic"','title="Underline"','title="Text color"','title="Bulleted list"','title="Numbered list"','title="Attach Files"','title="Insert link"','aria-label="Insert Personalization"','title="Save as Template"'];
+assert(toolbarOrder.every((item,i)=>editor.includes(item)&&(!i||editor.indexOf(item)>editor.indexOf(toolbarOrder[i-1]))),'Message toolbar order matches approved layout');
+for(const source of [quick,coach]){assert(source.includes('onSaveTemplate=')&&!source.includes('<AttachmentButton')&&!source.includes('<TemplateSaveButton')&&source.includes('<div className="mr-auto">'),'Both composers use shared toolbar and left-aligned discard');}
+assert(editor.includes('onClick={()=>fileRef.current?.click()}')&&editor.includes('onClick={onSaveTemplate}')&&editor.includes('saveTemplateDisabled'),'Toolbar triggers existing attachment and save flows');
+assert(quick.includes('onSaveTemplate={readOnly?undefined:')&&coach.includes('onSaveTemplate={staffMode?undefined:'),'Existing save-template permission limits remain intact');
+console.log('Grouped shared message toolbar and simplified bottom actions checks passed.');

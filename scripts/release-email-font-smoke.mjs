@@ -64,3 +64,14 @@ assert(!unsupported.includes('Comic Sans') && !unsupported.includes('font-size:'
 const dangerous = renderEmailHtml('Coach', '<font face="Georgia" onclick="alert(1)">Coach</font><a href="javascript:alert(1)">bad</a>');
 assert(!dangerous.includes('onclick') && !dangerous.includes('javascript:'), 'Unsafe attributes and links must be stripped');
 console.log('Email font controls, exact-selection formatting, draft restoration, Gmail rendering, and style allowlist smoke tests passed.');
+
+assert.equal(fonts.emailColorCss('#AbC'),'#aabbcc');
+assert.equal(fonts.emailColorCss('rgb(185, 28, 28)'),'#b91c1c');
+for(const bad of ['red','rgb(256,0,0)','rgba(0,0,0,0.5)','url(javascript:alert(1))','#fff;position:fixed'])assert.equal(fonts.emailColorCss(bad),null);
+assert.equal(chooseEmailEditorRange('foreColor',currentlySelectedLine,previousWholeBody),currentlySelectedLine);
+assert.equal(chooseEmailEditorRange('foreColor',null,previousWholeBody),previousWholeBody);
+assert(renderEmailHtml('Color','<font color="#b91c1c">Color</font>').includes('<span style="color:#b91c1c">Color</span>'));
+assert(renderEmailHtml('Color','<span style="color:rgb(29, 78, 216);background-image:url(javascript:alert(1))">Color</span>').includes('<span style="color:#1d4ed8">Color</span>'));
+assert(!renderEmailHtml('Color','<font color="red;position:fixed">Color</font>').includes('position:fixed'));
+assert(editor.includes("command('foreColor',color)")&&editor.includes("emailColorCss(source.getAttribute('color')||'')"),'Text color supported in editor and draft restoration');
+console.log('Safe email colors, RGB normalization, selection restoration and rendered HTML checks passed.');

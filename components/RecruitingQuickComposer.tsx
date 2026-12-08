@@ -8,7 +8,7 @@ import {buildRecruitingEmailSubject,hasUnresolvedRecruitingSubjectFields} from '
 import RichEmailEditor,{type EmailAttachment} from '@/components/RichEmailEditor';
 import EmailSignatureSettings from '@/components/EmailSignatureSettings';
 import EmailSubjectSettings from '@/components/EmailSubjectSettings';
-import {AttachmentButton,DiscardButton,DraftStatus,EmailPreview,PreviewButton,SaveTemplateDialog,SignatureSummary,StartingPoint,TemplateSaveButton,emailSendClass} from '@/components/EmailComposerPresentation';
+import {DiscardButton,DraftStatus,EmailPreview,PreviewButton,SaveTemplateDialog,SignatureSummary,StartingPoint,emailSendClass} from '@/components/EmailComposerPresentation';
 import {resolveEmailPersonalization} from '@/lib/email-personalization';
 import {buildRecruitingEmailSignature,hasEmbeddedRecruitingSignature,withRecruitingEmailSignature} from '@/lib/recruiting-email-signature';
 
@@ -489,7 +489,8 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
     <label className="text-sm font-black">Message</label>
     <RichEmailEditor compact value={body} html={bodyHtml} personalizationValues={personalizationValues} attachmentInputId={attachmentInputId}
      onChange={(plain,html)=>{setBody(plain);setBodyHtml(html)}}
-     attachments={attachments} onAttachmentsChange={setAttachments} disabled={busy||readOnly}/>
+     attachments={attachments} onAttachmentsChange={setAttachments} disabled={busy||readOnly}
+     onSaveTemplate={readOnly?undefined:()=>{setTemplateNotice('');setSaveTemplateOpen(true)}} saveTemplateDisabled={busy||templateBusy||!body.trim()||!subject.trim()}/>
     <SignatureSummary signature={emailSignature} embedded={signatureAlreadyInDraft}>
      <EmailSignatureSettings compact profile={profile} disabled={busy||readOnly} onSaved={next=>setProfile((current:any)=>({...current,signature:{...(current?.signature||{}),...next}}))}/>
     </SignatureSummary>
@@ -502,11 +503,7 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
    {error&&<p role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</p>}
    {notice&&<p role="status" className="flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-sm font-semibold text-green-800"><CheckCircle2 size={17}/>{notice}</p>}
    <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t bg-white py-3 sm:justify-end">
-    <div className="flex flex-wrap items-center gap-1 sm:mr-auto">
-    <AttachmentButton inputId={attachmentInputId} disabled={busy||readOnly}/>
-    {!readOnly&&<TemplateSaveButton disabled={busy||templateBusy||!body.trim()||!subject.trim()} onClick={()=>{setTemplateNotice('');setSaveTemplateOpen(true)}}/>}
-    </div><div className="ml-auto flex flex-wrap items-center gap-2">
-    {!readOnly&&<DiscardButton disabled={busy||(!body&&!bodyHtml&&!subjectTouched&&!attachments.length&&!(manualOnly?false:choice||query.trim())&&!emailAddress.trim()&&!recipientName.trim()&&!ccCoachIds.length)} onClick={discardDraft}/>}
+    <div className="mr-auto">{!readOnly&&<DiscardButton disabled={busy||(!body&&!bodyHtml&&!subjectTouched&&!attachments.length&&!(manualOnly?false:choice||query.trim())&&!emailAddress.trim()&&!recipientName.trim()&&!ccCoachIds.length)} onClick={discardDraft}/>}</div><div className="ml-auto flex flex-wrap items-center gap-2">
     <PreviewButton disabled={busy||!body.trim()} onClick={()=>{setError('');setPreviewOpen(true)}}/>
     <button type="submit" className={emailSendClass(sendDisabled)} disabled={sendDisabled}>
      <Send size={16}/>{readOnly?'Read-only preview':busy?'Sending…':'Send Email'}

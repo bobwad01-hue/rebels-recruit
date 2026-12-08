@@ -26,11 +26,24 @@ export function emailSizeCss(input: string): string | null {
   return EMAIL_SIZES.find(size => size.value === mapped || size.css === mapped)?.css ?? null;
 }
 
+// Strict hex or browser-generated integer RGB colors only. Never retain arbitrary CSS.
+export function emailColorCss(input: string): string | null {
+  const color=input.trim().toLowerCase();
+  if(/^#[0-9a-f]{6}$/.test(color))return color;
+  if(/^#[0-9a-f]{3}$/.test(color))return '#'+color.slice(1).split('').map(c=>c+c).join('');
+  const rgb=color.match(/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/);
+  if(!rgb)return null;
+  const channels=rgb.slice(1).map(Number);
+  return channels.every(n=>n>=0&&n<=255)?'#'+channels.map(n=>n.toString(16).padStart(2,'0')).join(''):null;
+}
+
 export function safeEmailFontStyle(style: string): string {
-  // Discard every CSS property except allowlisted font-family and font-size.
+  // Discard every CSS property except validated font-family, font-size and text color.
   const family = style.match(/(?:^|;)\s*font-family\s*:\s*([^;]+)/i);
   const size = style.match(/(?:^|;)\s*font-size\s*:\s*([^;]+)/i);
   const fontCss = family ? emailFontCss(family[1]) : null;
   const sizeCss = size ? emailSizeCss(size[1]) : null;
-  return [fontCss ? `font-family:${fontCss}` : '', sizeCss ? `font-size:${sizeCss}` : ''].filter(Boolean).join(';');
+  const color=style.match(/(?:^|;)\s*color\s*:\s*([^;]+)/i);
+  const colorCss=color?emailColorCss(color[1]):null;
+  return [fontCss ? `font-family:${fontCss}` : '', sizeCss ? `font-size:${sizeCss}` : '', colorCss ? `color:${colorCss}` : ''].filter(Boolean).join(';');
 }

@@ -1,4 +1,4 @@
-import { emailFontCss, emailSizeCss, safeEmailFontStyle } from './email-fonts';
+import { emailFontCss, emailSizeCss, emailColorCss, safeEmailFontStyle } from './email-fonts';
 
 // Keep the message's visible line breaks when turning the rich-text editor into email HTML.
 // In particular, contentEditable may mix literal newlines with <div>/<br> markup.
@@ -14,7 +14,8 @@ function normalizeFontTags(value: string): string {
   return value.replace(/<font\b([^>]*)>/gi, (_, attrs: string) => {
     const family = emailFontCss(attribute(attrs, 'face'));
     const size = emailSizeCss(attribute(attrs, 'size'));
-    const styles = [family ? `font-family:${family}` : '', size ? `font-size:${size}` : ''].filter(Boolean).join(';');
+    const color = emailColorCss(attribute(attrs, 'color'));
+    const styles = [family ? `font-family:${family}` : '', size ? `font-size:${size}` : '', color ? `color:${color}` : ''].filter(Boolean).join(';');
     return styles ? `<span style="${styles}">` : '<span>';
   }).replace(/<\/font\s*>/gi, '</span>');
 }

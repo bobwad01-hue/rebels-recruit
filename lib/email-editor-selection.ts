@@ -8,6 +8,6 @@ export function chooseEmailEditorRange<T extends { collapsed: boolean }>(
   saved: T | null,
 ): T | null {
   const focusLeavingControl =
-    command === 'fontName' || command === 'fontSize' || command === 'createLink';
+    command === 'fontName' || command === 'fontSize' || command === 'foreColor' || command === 'createLink';
   return focusLeavingControl ? (live && !live.collapsed ? live : saved || live) : live;
 }
