@@ -58,3 +58,9 @@ assert.ok(workspace.includes('<ListChecks size={18} aria-hidden="true"/>Recommen
 assert.ok(reminders.includes('{!items.length&&<button')&&reminders.includes('>No reminders yet.</button>')&&!reminders.includes('Add one here or use Quick Add.'),'Empty reminder copy is concise and only shown for empty items');
 assert.ok(home.includes('reminders.error?<div role="alert"')&&home.includes('<ReminderStickyBoard initial={reminders.data || []}'),'Reminder query failures remain distinct from an empty board');
 console.log('Home tab heading, secondary actions and reminder empty state checks passed.');
+
+// The Home-only performance gauge uses the existing score and rating, not a new calculation.
+assert.ok(healthScore.includes('pathLength="100"')&&healthScore.includes("strokeDasharray={progress+' 100'}")&&healthScore.includes('Math.max(0,Math.min(100,score))'));
+assert.ok(healthScore.includes('score>=85?')&&healthScore.includes('{health}')&&healthScore.includes('out of 100'));
+assert.ok(priorityRow.includes('bg-slate-900')&&priorityRow.includes('href={ph("/health")}')&&priorityRow.includes('View details'));
+console.log('Home Recruiting Health performance gauge, score clamping, existing rating and details navigation checked.');

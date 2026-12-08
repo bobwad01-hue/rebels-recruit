@@ -396,12 +396,12 @@ export default async function Dashboard({
             <HomeNextMove moves={smartMoves.map(m=>({...m,href:ph(m.href)}))} athleteId={uid||''} preview={preview.active} unavailable={!preview.active&&!ownPlan} composeHref={ph("/compose-email")}/>
             {(recruitingStage==="momentum"||recruitingStage==="decide"||recruitingStage==="committed")&&(<Link
               href={ph("/health")}
-              className="rounded-xl border bg-slate-50 px-3 py-3 min-w-0 flex flex-col items-center justify-center gap-2.5 text-center hover:bg-slate-100 transition-colors"
+              className="group relative overflow-hidden rounded-xl border border-slate-800 bg-slate-900 px-3 py-2.5 min-w-0 flex flex-col items-center justify-center gap-1.5 text-center text-white shadow-sm transition-colors hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
             >
-              <div className="text-sm font-bold text-slate-600 leading-tight">Recruiting Health</div>
+              <div className="text-[11px] font-extrabold uppercase tracking-[.10em] text-slate-200 leading-tight">Recruiting Health</div>
               <RecruitingHealthScore score={intelligence.score} health={intelligence.health} size="home"/>
-              <div className="text-[13px] font-bold inline-flex items-center justify-center gap-1 leading-tight">
-                View details <ArrowRight size={14} className="shrink-0" />
+              <div className="text-xs font-semibold text-slate-200 inline-flex items-center justify-center gap-1 leading-tight group-hover:text-white">
+                View details <ArrowRight size={13} className="shrink-0 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:transform-none" />
               </div>
             </Link>)}
         </section>
