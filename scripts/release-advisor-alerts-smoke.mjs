@@ -86,3 +86,5 @@ assert(!categoriesFor('athlete').includes('coach_history'));
 assert.equal(alertDateGroup('2026-12-08T12:00:00Z',new Date('2026-12-08T12:00:00Z')),'Today');
 assert.match(center,/useState<'all'\|'unread'>\('unread'\)/);assert.match(center,/Dismiss All Read Alerts/);assert.match(center,/WorkspaceTabs/);assert.match(worker,/if\(kind==='coach_email'\)return false/);
 console.log('Alert polish: legacy email exclusion, resolved source checks, date groups, bulk read dismissal and shared tabs passed.');
+
+assert.match(worker,/if\(!await stillActionable\(notification\)\)/);assert.match(worker,/dismissed_at is null and scheduled_for<=now/);assert.match(read('app/api/google/callback/route.ts'),/data:\{resolved:true\}/);assert(!read('components/PushNotificationSettings.tsx').includes('Historical coach-email alerts'));

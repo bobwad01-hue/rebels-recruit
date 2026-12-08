@@ -79,7 +79,26 @@ function preferenceEnabled(kind:string,prefs:Record<string,any>){
   return true;
 }
 
+// A delayed push must not resurrect a completed or cancelled obligation.
+async function stillActionable(n:any){
+ const d=n.data||{},uid=n.user_id;
+ if(n.kind==='google_connection')return d.resolved!==true;
+ if(n.kind==='reminder'&&d.reminder_id)return !!(await sql`select 1 from public.reminders where id::text=${String(d.reminder_id)} and owner_user_id=${uid} and status='open' and due_date<=current_date limit 1`).length;
+ if(n.kind==='task'&&d.task_id)return !!(await sql`select 1 from public.advisor_tasks where id::text=${String(d.task_id)} and assigned_to_user_id=${uid} and status='open' limit 1`).length;
+ if(n.kind==='advisor_activity'&&d.assignment_id&&/request|invitation/i.test(n.title))return !!(await sql`select 1 from public.athlete_advisor_assignments where id::text=${String(d.assignment_id)} and (athlete_user_id=${uid} or advisor_user_id=${uid}) and status='pending' limit 1`).length;
+ if(n.kind==='access_request'&&/request|connection confirmation|invitation/i.test(n.title)&&!/confirmed|accepted|revoked|declined/i.test(n.title)){
+  if(n.url==='/support-invitations')return !!(await sql`select 1 from public.support_invitations i join auth.users u on lower(u.email)=lower(i.email) where u.id=${uid} and u.email_confirmed_at is not null and i.status='pending' and i.expires_at>now() and (i.id::text=${String(d.invitation_id||'')} or ${!d.invitation_id}) limit 1`).length;
+  return !!(await sql`select 1 from public.parent_guardian_access where (athlete_user_id=${uid} or parent_user_id=${uid}) and status='pending' limit 1`).length;
+ }
+ if(n.kind==='offer_deadline')return !!(await sql`select 1 from public.athlete_school_offers where id::text=${String(d.offer_id||'')} and athlete_user_id=${uid} and status='considering' and deadline_kind='fixed' and decision_deadline>=current_date and (${!d.deadline} or decision_deadline::text=${String(d.deadline||'')}) limit 1`).length;
+ if(n.kind==='event_upcoming'||n.kind==='event_followup')return !!(await sql`select 1 from public.athlete_events a join public.events e on e.id=a.event_id where e.id::text=${String(d.event_id||'')} and a.athlete_user_id=${uid} and a.status='going' and (${!d.event_date} or e.date::text=${String(d.event_date||'')}) and ((${n.kind==='event_upcoming'} and e.date>=current_date) or (${n.kind==='event_followup'} and e.date<current_date and not exists(select 1 from public.event_debriefs b where b.event_id=e.id and b.athlete_user_id=${uid}))) limit 1`).length;
+ return true;
+}
 async function processNotification(notification:any){
+  if(!await stillActionable(notification)){
+    await sql`update public.notifications set push_sent_at=now(),push_error=null where id=${notification.id}`;
+    return {id:notification.id,sent:0,skipped:true};
+  }
   const prefsRows=await sql<any[]>`select messages,coach_emails,tasks,reminders,advisor_activity,phone_preferences from public.notification_preferences where user_id=${notification.user_id} limit 1`;
   const prefs=prefsRows[0]??{};
   if(!preferenceEnabled(notification.kind,prefs)){

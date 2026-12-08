@@ -50,7 +50,7 @@ export async function pages<T>(make:()=>any):Promise<T[]>{
  const rows:T[]=[];for(let start=0;;start+=200){const r=await make().range(start,start+199);if(r.error)throw r.error;const p=r.data||[];rows.push(...p);if(p.length<200)return rows}
 }
 
-export type AlertSources={reminders:Map<string,any>;tasks:Map<string,any>;assignments:Map<string,any>;offers:Map<string,any>;rsvps:Map<string,any>;events:Map<string,any>;debriefs:Set<string>;pendingParents:boolean;pendingInvites:Set<string>;googleConnected:boolean};
+export type AlertSources={reminders:Map<string,any>;tasks:Map<string,any>;assignments:Map<string,any>;offers:Map<string,any>;rsvps:Map<string,any>;events:Map<string,any>;debriefs:Set<string>;pendingParents:boolean;pendingInvites:Set<string>;googleConnected?:boolean};
 export function alertDateGroup(date:string,now=new Date()){
  const local=(d:Date)=>d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate();
  const yesterday=new Date(now);yesterday.setDate(yesterday.getDate()-1);
@@ -64,11 +64,11 @@ export function resolveAlert(a:AlertItem,s:AlertSources,today:string):AlertItem{
  case 'advisor_activity':if(safeId(d.assignment_id)&&/request|invitation/i.test(a.title)){resolved=s.assignments.get(String(d.assignment_id))?.status!=='pending'}break;
  case 'access_request':
   if(/request|connection confirmation|invitation/i.test(a.title)&&! /confirmed|accepted|revoked|declined/i.test(a.title)){
-   resolved=safeId(d.invitation_id)?!s.pendingInvites.has(d.invitation_id):!s.pendingParents&&s.pendingInvites.size===0;
+   resolved=safeId(d.invitation_id)?!s.pendingInvites.has(d.invitation_id):a.href==='/support-invitations'?s.pendingInvites.size===0:!s.pendingParents;
   }break;
  case 'offer_deadline':{const row=s.offers.get(String(d.offer_id));resolved=!row||row.status!=='considering'||row.deadline_kind!=='fixed'||!row.decision_deadline||row.decision_deadline<today||row.decision_deadline!==d.deadline&&!!d.deadline; if(!resolved)body='Decision deadline: '+row.decision_deadline;break}
  case 'event_upcoming':case 'event_followup':{const id=String(d.event_id),event=s.events.get(id),rsvp=s.rsvps.get(id);resolved=!event||rsvp?.status!=='going'||(a.kind==='event_upcoming'?event.date<today:event.date>=today||s.debriefs.has(id))||!!d.event_date&&d.event_date!==event?.date;break}
- case 'google_connection':resolved=d.resolved===true;break;
+ case 'google_connection':resolved=d.resolved===true;if(resolved)title='Google connection restored';break;
  }
  return {...a,title,body,...(resolved?{resolved:true,read_at:a.read_at||a.created_at,action:''}:{})};
 }
@@ -90,7 +90,7 @@ async function alertSources(db:any,userId:string,items:AlertItem[]):Promise<Aler
  sourceRows(db,'event_debriefs','event_id',eids,'event_id',q=>q.eq('athlete_user_id',userId)),
  access?pages<any>(()=>db.from('parent_guardian_access').select('id').or('athlete_user_id.eq.'+userId+',parent_user_id.eq.'+userId).eq('status','pending').order('id')):Promise.resolve([]),
  // Invitation recipient visibility is separately protected by RLS.
- access?pages<any>(()=>db.from('support_invitations').select('id').or('athlete_user_id.eq.'+userId+',recipient_user_id.eq.'+userId).eq('status','pending').gt('expires_at',new Date().toISOString()).order('id')):Promise.resolve([])
+ access?fetch('/api/support-invitations',{cache:'no-store'}).then(async res=>{if(!res.ok)throw Error('Invitation status unavailable');const body=await res.json();return (body.incoming||[]).filter((r:any)=>r.status==='pending')}):Promise.resolve([])
  ]);
  return {reminders:by(reminders),tasks:by(tasks),assignments:by(assignments),offers:by(offers),rsvps:by(rsvps,'event_id'),events:by(events),debriefs:new Set(debriefs.map(r=>String(r.event_id))),pendingParents:parents.length>0,pendingInvites:new Set(invites.map(r=>String(r.id))),googleConnected:false};
 }
