@@ -88,3 +88,11 @@ assert.equal((athleteDiscovery.match(/arr\.filter\(s=>!used\.has\(s\.id\)\)\.sor
 assert.equal((athleteDiscovery.match(/variedSchools\(differentPool\.filter\(s=>!used\.has\(s\.id\)\),12,\(a,b\)=>compareRecommendationFit\(a\.fitResult,b\.fitResult\)\)/g)||[]).length,2);
 assert.ok(athleteDiscovery.includes('g.items.slice(0,expanded[g.key]?g.items.length:3)'),'Collapsed and expanded views use the same ranked list');
 console.log('Recommendation groups rank visible match tiers first, then evidence, with variety only breaking quality ties.');
+
+// Strong and Good must be visually distinguishable everywhere the shared presentation is used.
+assert.equal(fitPresentation({...full,percent:90}).tone,'text-green-900');
+assert.equal(fitPresentation({...full,percent:89}).tone,'text-emerald-700');
+assert.equal(fitPresentation({...full,percent:74}).tone,'text-amber-700');
+assert.equal(fitPresentation({...full,percent:49}).tone,'text-slate-600');
+assert.equal(fitPresentation({...full,percent:100,coverage:.25}).tone,'text-slate-600');
+console.log('Distinct Strong and Good match colors and unchanged remaining fit colors passed.');

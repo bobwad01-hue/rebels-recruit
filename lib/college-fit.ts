@@ -107,7 +107,7 @@ export function fitPresentation(result:FitResult|null|undefined){
  if(result.pending)return {label:'Checking fit…',tone:'text-slate-500',score:null};
  if(result.percent==null||result.evaluated<2||result.coverage<0.5)return {label:'Limited Data',tone:'text-slate-600',score:null};
  const label=result.percent>=90?'Strong Match':result.percent>=75?'Good Match':result.percent>=50?'Moderate Match':'Low Match';
- const tone=result.percent>=75?'text-emerald-700':result.percent>=50?'text-amber-700':'text-slate-600';
+ const tone=result.percent>=90?'text-green-900':result.percent>=75?'text-emerald-700':result.percent>=50?'text-amber-700':'text-slate-600';
  return {label,tone,score:result.percent};
 }
 export function fitRank(result:FitResult|null|undefined){if(!result||result.pending||result.percent==null)return -1;const requiredMismatch=result.factors.some(f=>!f.matched&&f.weight>=3);return result.percent*result.coverage-(requiredMismatch?100:0);}
