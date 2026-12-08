@@ -142,3 +142,10 @@ select:not([multiple]):not([size]):not(.appearance-none):not(.rr-connection-stag
 @media(forced-colors:active){select:not([multiple]):not([size]):not(.appearance-none):not(.rr-connection-stage-select):not(.rr-stage-select):not([data-custom-chevron]){appearance:auto;background-image:none!important;padding-inline-end:12px}}
 
 .rr-inbox-row.rr-inbox-has-unread:not(.rr-inbox-selected){background:#f8fafc;border-color:#e2e8f0}.rr-inbox-row.rr-inbox-has-unread:not(.rr-inbox-selected):hover{background:#f1f5f9}
+
+/* Support Team: isolate each card so lower action triggers cannot paint over the open menu. */
+.rr-support-member-card{position:relative;isolation:isolate;z-index:0;overflow:visible}
+.rr-support-member-card:has(.rr-support-member-menu[open]){z-index:40}
+.rr-support-member-menu[open]{z-index:1}
+.rr-support-request-empty{width:100%;max-width:24rem}
+.rr-app-shell dialog.rr-support-dialog[open]{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100dvh - 2rem);overflow-y:auto;overscroll-behavior:contain}
