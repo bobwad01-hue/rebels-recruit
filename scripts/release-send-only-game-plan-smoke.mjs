@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const game=read('app/game-plan/page.tsx'),smart=read('components/SmartNextMoves.tsx'),relationship=read('lib/relationship-next-step.ts'),coach=read('app/coaches/[id]/page.tsx'),activity=read('app/activity/new/NewActivityForm.tsx'),strength=read('components/RelationshipStrengthCard.tsx');
-assert(game.includes('Keep your coach conversations current'),'Game Plan must explain send-only limitations');
+assert(game.includes('Gmail replies are not imported'),'Game Plan must explain send-only limitations');
 assert(game.includes('Log Coach Reply'),'Game Plan must offer manual coach reply logging');
 assert(game.includes('Check Gmail before following up'),'Next Move disclaimer missing');
 assert(smart.includes('Check Gmail for replies or other conversations before following up'),'Stale recommendation must be qualified');
@@ -25,3 +25,13 @@ assert(read('lib/quickfill.ts').includes("['Throws / Bats',sig.throwBat]")&&read
 assert(read('components/SchoolFitDetailsModal.tsx').includes('fitInfo.requested'));
 
 await import('./release-recruiting-planning-behavior.mjs');
+
+const focus=read('components/MonthlyFocus.tsx');
+assert(game.includes('<WorkspaceTabs<GameTab>')&&game.includes("label:'Next Steps'")&&game.includes("label:'Monthly Goals'")&&game.includes("label:'School Playbooks'"),'Shared Game Plan tabs');
+assert(game.includes("hash==='#monthly-goals'")&&game.includes("hash==='#school-playbooks'")&&game.includes('#next-moves'),'Legacy deep links remain valid');
+assert(game.includes('action={uid?<Link href="/activity/new?type=Email%20Received&initiated=Coach"')&&!game.includes('Keep your coach conversations current'),'Manual coach reply in header');
+assert(game.includes('editInDialog')&&focus.includes('dialog.showModal()')&&focus.includes('setDraft(goals.map(g=>({...g})))')&&focus.includes('await onSave?.(draft)'),'Selected goals and staged editing');
+assert(game.includes('goals:nextGoals')&&focus.includes('draft.filter(x=>x.done).length>=3'),'Goal save and selection cap');
+assert(game.includes("m.kind==='event_followup'")&&game.includes('href="/events?tab=past"'),'Event follow-up in Next Steps');
+assert(game.includes("schoolView==='attention'&&schoolMoves.has(p.college_id)")&&game.includes("schoolView==='top'")&&game.includes("schoolView==='offers'")&&game.includes("schoolView==='all'"),'Actionable playbook filters');
+console.log('Athlete Game Plan tabs, staged goal editing, school filters and event follow-up checks passed.');
