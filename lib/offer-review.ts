@@ -58,3 +58,18 @@ export function editOfferAmount(o:any,key:string,value:any){
  }
  return next;
 }
+
+export function parseOfferAmount(input:string):string|null{
+ const raw=input.replace(/[$,\s]/g,'');
+ if(raw==='')return '';
+ if(!/^\d*(?:\.\d{0,2})?$/.test(raw)||!Number.isFinite(Number(raw))||Number(raw)>10000000)return null;
+ return raw;
+}
+export function formatOfferAmount(value:unknown):string{
+ if(value==null||value==='')return '';
+ const n=Number(value);
+ return Number.isFinite(n)?n.toLocaleString('en-US',{maximumFractionDigits:2}):String(value);
+}
+export function shouldPromptOfferEntry(previous:string,next:string,hasRecord:boolean,archived:boolean){
+ return next==='Offer'&&previous!=='Offer'&&!hasRecord&&!archived;
+}

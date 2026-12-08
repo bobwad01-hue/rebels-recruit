@@ -74,3 +74,12 @@ assert.equal(offerReview.offerTotals(offerReview.editOfferAmount(backToDetailed,
 assert.equal(offerReview.offerTotals(offerReview.editOfferAmount({...legacyItemized,annual_cost:56788},'tuition_fees',45940)).total,57788);
 assert.equal(offerReview.editOfferAmount({...legacyItemized,annual_cost:58000},'tuition_fees',45940).annual_cost,58000);
 console.log('Matching totals recalculate on itemized edits; differing reported totals remain explicit.');
+
+assert.equal(offerReview.formatOfferAmount(44940),'44,940');assert.equal(offerReview.formatOfferAmount(0),'0');assert.equal(offerReview.formatOfferAmount(null),'');
+assert.equal(offerReview.parseOfferAmount('$44,940.25'),'44940.25');assert.equal(offerReview.parseOfferAmount(''),'');assert.equal(offerReview.parseOfferAmount('0'),'0');assert.equal(offerReview.parseOfferAmount('-1'),null);assert.equal(offerReview.parseOfferAmount('10000001'),null);
+assert.equal(offerReview.shouldPromptOfferEntry('Visit/Camp','Offer',false,false),true);
+assert.equal(offerReview.shouldPromptOfferEntry('Offer','Offer',false,false),false);
+assert.equal(offerReview.shouldPromptOfferEntry('Interested','Offer',true,false),false);
+assert.equal(offerReview.shouldPromptOfferEntry('Interested','Offer',false,true),false);
+assert(offerWorkspace.includes('data-testid="missing-offers-grid"')&&offerWorkspace.includes('lg:grid-cols-2')&&offerWorkspace.includes('CollegeLogo')&&offerWorkspace.includes('uploadArea={<UploadArea')&&offerWorkspace.includes('sticky top-0'));
+console.log('Offer entry formatting, optional first-offer prompt and compact layout checks passed.');

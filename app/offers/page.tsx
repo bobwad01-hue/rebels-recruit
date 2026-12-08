@@ -65,8 +65,8 @@ export default async function Offers({searchParams}:{searchParams:Promise<{schoo
  const sp=await searchParams;const preview=await resolveOwnerPreview(supabase,user.id,sp);if(preview.active)redirect('/connections');
  try{await requireAthlete(supabase,user.id)}catch{redirect('/connections')}
  const [offersResult,schoolsResult,profileResult,revisionsResult]=await Promise.all([
- supabase.from('athlete_school_offers').select('*,colleges(id,name,division,state,city,logo_url,school_type)').eq('athlete_user_id',user.id).order('created_at',{ascending:false}),
- supabase.from('athlete_colleges').select('college_id,status,colleges(id,name,division,state,city,logo_url,school_type)').eq('athlete_user_id',user.id).is('archived_at',null),
+ supabase.from('athlete_school_offers').select('*,colleges(id,name,division,state,city,logo_url,school_type,website)').eq('athlete_user_id',user.id).order('created_at',{ascending:false}),
+ supabase.from('athlete_colleges').select('college_id,status,colleges(id,name,division,state,city,logo_url,school_type,website)').eq('athlete_user_id',user.id).is('archived_at',null),
  supabase.from('profiles').select('timezone').eq('id',user.id).maybeSingle(),
  supabase.from('athlete_offer_revisions').select('id,offer_id,snapshot,recorded_at').eq('athlete_user_id',user.id).order('recorded_at',{ascending:false}).limit(500)
  ]);
