@@ -49,3 +49,9 @@ export function calendarFilterValues(raw:unknown):CalendarCategory[]{
  const defaults=Object.keys(categories) as CalendarCategory[];
  return Array.isArray(raw)?defaults.filter(k=>raw.includes(k)):defaults;
 }
+
+// Opportunity overlays never create attendance records. Explicit committed identities win.
+export function availableCalendarEvents(rows:any[],committedIds:Set<string>,today:string){
+ const seen=new Set<string>();
+ return rows.filter(row=>{const id=String(row.id||'');if(!id||seen.has(id)||committedIds.has(id)||String(row.end_date||row.date||'').slice(0,10)<today||calendarEventCategory(row)==='team')return false;seen.add(id);return true});
+}

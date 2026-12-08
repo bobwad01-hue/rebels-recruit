@@ -74,3 +74,13 @@ assert(p.includes("value:'calendar',label:'Calendar'")&&p.includes("tab!=='calen
 assert(read('components/RecruitingCalendar.tsx').includes('aria-pressed={enabled.includes(k)}')&&read('components/RecruitingCalendar.tsx').includes('<Check size={12}/>')&&read('components/RecruitingCalendar.tsx').includes('rr-calendar-filters-v2:'));
 assert(parent.includes("tab==='calendar'&&<RecruitingCalendar")&&advisorEvents.includes("tab==='calendar'&&<RecruitingCalendar"));
 console.log('Calendar tabs, available opportunities, RSVP colors, checkmark filters, persisted choices and shared event modal checks passed.');
+
+// Parent and Advisor can see available camps without inventing commitments or duplicating them.
+assert.equal(cal.availableCalendarEvents([sharedCamp,sharedCamp],new Set(),'2026-12-08').length,1);
+assert.equal(cal.availableCalendarEvents([sharedCamp],new Set(['camp']),'2026-12-08').length,0);
+assert.equal(cal.availableCalendarEvents([sharedCamp],new Set(),'2026-12-16').length,0);
+assert.equal(cal.availableCalendarEvents([{...sharedCamp,name:'Team Practice'}],new Set(),'2026-12-08').length,0);
+assert.equal(history.events.find(e=>e.id==='b').calendarEventId,'google:b');
+assert(parent.includes('parentAthlete:ctx.athleteId')&&parent.includes('availableCalendarEvents(sharedEvents,committedIds,today)')&&parent.includes('Message Athlete'));
+assert(advisorEvents.includes('availableCalendarEvents(opportunities,committedIds,today)')&&advisorEvents.includes('scopedTeams.has(String(id))')&&advisorEvents.includes('scopedOrgs.has')&&advisorEvents.includes('href={recommend(calendarOpportunity)}'));
+console.log('Support calendars show scoped, deduplicated recruiting opportunities and preserve athlete-only RSVP actions.');
