@@ -1,4 +1,4 @@
-export type EventTab='mine'|'find'|'past';
+export type EventTab='calendar'|'mine'|'find'|'past';
 export function eventPrepCount(p:any){return [!!p?.conversation_reviewed,!!p?.video_ready,!!p?.target_coach_ids?.length,(p?.questions||[]).filter((q:string)=>q?.trim()).length>=3,!!p?.personal_goal?.trim()].filter(Boolean).length}
 export function eventFollowupState(debrief:any,reminders:any[]){if(!debrief)return 'debrief';if(debrief.follow_up_needed&&!reminders.some(r=>r.reminder_kind==='event_followup'&&r.status==='completed'))return 'followup';return 'complete'}
 export function eventStatus(row:any,statuses:Record<string,string>){return statuses[row.prepEventId]||statuses[row.id]||''}

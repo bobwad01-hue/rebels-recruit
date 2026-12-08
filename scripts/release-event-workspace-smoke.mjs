@@ -8,7 +8,7 @@ assert.equal(h.eventPrepCount({conversation_reviewed:true,video_ready:true,targe
 assert.equal(h.matchEventSchool({name:'Rockhurst University Camp'},[{id:'r',name:'Rockhurst University'}]).id,'r');assert.equal(h.matchEventSchool({name:'Unknown camp'},[{id:'r',name:'Rockhurst University'}]),null);
 assert(h.discoveryGroup({_college:{id:'r'},_source:'org'},new Set(['r']),{},null,120).includes('targets'));assert(h.discoveryGroup({_college:{id:'r'},_source:'org'},new Set(['r']),{},null,120).includes('organization'));
 const p=read('app/events/page.tsx'),prep=read('app/events/[id]/prep/page.tsx'),rsvp=read('app/api/events/rsvp/route.ts');
-assert(p.includes("useState<EventTab>('mine')")&&p.includes('Needs Follow-Up')&&p.includes('Event preparation'));assert(!p.includes('> Attended</span>'));assert(p.includes('data.prepEventIds')&&rsvp.includes('statuses,prepEventIds'));assert(prep.includes('onEmailSent={completeFollowUpAfterEmail}')&&prep.includes('addCalendarDays(today,1)'));assert(prep.includes('onConflict: "athlete_user_id,event_id"'));assert(read('components/OrganizationEventAttendance.tsx').includes('busy||previewReadOnly'));
+assert(p.includes("useState<EventTab>('calendar')")&&p.includes('Needs Follow-Up')&&p.includes('Event preparation'));assert(!p.includes('> Attended</span>'));assert(p.includes('data.prepEventIds')&&rsvp.includes('statuses,prepEventIds'));assert(prep.includes('onEmailSent={completeFollowUpAfterEmail}')&&prep.includes('addCalendarDays(today,1)'));assert(prep.includes('onConflict: "athlete_user_id,event_id"'));assert(read('components/OrganizationEventAttendance.tsx').includes('busy||previewReadOnly'));
 console.log('Event workspace, RSVP state, preparation, follow-up and discovery checks passed.');
 
 assert(read('app/game-plan/page.tsx').includes('href={`/events/${e.id}/prep`}'));assert(read('app/dashboard/page.tsx').includes('upcomingEventCards'));assert(prep.includes('debriefSaveLock.current'));
@@ -58,3 +58,19 @@ assert(p.includes('title="Calendar"')&&p.includes('<RecruitingCalendar')&&p.inde
 console.log('Consolidated calendar views, date ranges, deduplication, all-day export and role-scoped integration verified.');
 
 assert(read('components/RecruitingCalendar.tsx').includes(".eq('status','confirmed')"));assert(read('app/manage-access/MemberControls.tsx').includes("rpc('request_recruiting_checkin'"));assert(read('components/CheckInRequest.tsx').includes("rpc('respond_recruiting_checkin'"));console.log('Confirmed appointments only and structured check-in request/response wiring verified.');
+
+// Calendar event semantics: source is not purpose, and available camps are not RSVPs.
+const sharedCamp={id:'camp',name:'University Winter Hitting Camp',type:'College Camp',date:'2026-12-15',_source:'org',allTeams:true};
+assert.equal(cal.calendarEventCategory(sharedCamp),'event');
+assert.equal(cal.athleteCalendarCategory(sharedCamp,'','2026-12-08',false),'available');
+assert.equal(cal.athleteCalendarCategory(sharedCamp,'going','2026-12-08',false),'event');
+assert.equal(cal.athleteCalendarCategory(sharedCamp,'not_going','2026-12-08',false),null);
+assert.equal(cal.athleteCalendarCategory(sharedCamp,'','2026-12-16',false),null);
+assert.equal(cal.athleteCalendarCategory(sharedCamp,'going','2026-12-16',false),'event');
+assert.equal(cal.athleteCalendarCategory({...sharedCamp,name:'Team Practice'},'','2026-12-08',false),'team');
+assert.equal(cal.athleteCalendarCategory({...sharedCamp,name:'Campus Visit',_source:'local'},'','2026-12-08',true),'event');
+assert(cal.calendarFilterValues(null).includes('available'));assert.equal(cal.calendarFilterValues([]).length,0);assert.equal(cal.calendarFilterValues(['event','bogus']).join(','),'event');
+assert(p.includes("value:'calendar',label:'Calendar'")&&p.includes("tab!=='calendar'")&&p.includes('directEventDetails')&&p.includes('actions={<div')&&p.includes('shared||personal||recordedHistory')&&p.includes('selectedEvent&&<CalendarAttendanceModal'));
+assert(read('components/RecruitingCalendar.tsx').includes('aria-pressed={enabled.includes(k)}')&&read('components/RecruitingCalendar.tsx').includes('<Check size={12}/>')&&read('components/RecruitingCalendar.tsx').includes('rr-calendar-filters-v2:'));
+assert(parent.includes("tab==='calendar'&&<RecruitingCalendar")&&advisorEvents.includes("tab==='calendar'&&<RecruitingCalendar"));
+console.log('Calendar tabs, available opportunities, RSVP colors, checkmark filters, persisted choices and shared event modal checks passed.');

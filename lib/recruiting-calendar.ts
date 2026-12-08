@@ -1,6 +1,6 @@
-export type CalendarCategory='appointment'|'event'|'team'|'task'|'reminder'|'offer';
+export type CalendarCategory='appointment'|'event'|'team'|'task'|'reminder'|'offer'|'available';
 export type ScheduleItem={id:string;title:string;date:string;endDate?:string;category:CalendarCategory;href?:string;detail?:string;startsAt?:string;endsAt?:string};
-export const categories:Record<CalendarCategory,string>={appointment:'Appointments',event:'Recruiting Events',team:'Team Events',task:'Tasks',reminder:'Reminders',offer:'Offer Deadlines'};
+export const categories:Record<CalendarCategory,string>={appointment:'Appointments',event:'Recruiting Events',team:'Team Events',task:'Tasks',reminder:'Reminders',offer:'Offer Deadlines',available:'Available Events'};
 export function dayKey(d:Date){return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 export function dateAt(day:string){return new Date(day+'T12:00:00')}
 export function shiftDay(day:string,n:number){const d=dateAt(day);d.setDate(d.getDate()+n);return dayKey(d)}
@@ -26,4 +26,26 @@ export function exportCalendarItem(item:ScheduleItem){
  const start=item.startsAt?'DTSTART:'+instant(item.startsAt):'DTSTART;VALUE=DATE:'+date(item.date);
  const end=item.startsAt&&item.endsAt?'DTEND:'+instant(item.endsAt):item.startsAt?'DTEND:'+instant(new Date(new Date(item.startsAt).getTime()+30*60000).toISOString()):'DTEND;VALUE=DATE:'+date(shiftDay(item.endDate||item.date,1));
  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//RLTNL//Recruiting Calendar//EN','BEGIN:VEVENT','UID:'+clean(item.id)+'@rltnl.com','DTSTAMP:'+instant(new Date().toISOString()),start,end,'SUMMARY:'+clean(item.title),'END:VEVENT','END:VCALENDAR',''].join('\r\n')
+}
+
+// Event purpose is independent of its subscription or organization provenance.
+export function calendarEventCategory(row:any):'event'|'team'{
+ const title=String(row.name||'').toLowerCase(),type=String(row.type||'').toLowerCase();
+ const teamTitle=/\b(team|club|organization)\s+(practice|workout|training|meeting|tournament|showcase|dinner|event)\b|\bpractice\b/;
+ if(teamTitle.test(title)&&!/\b(college|university|prospect|camp|clinic|visit)\b/.test(title))return 'team';
+ if(/\b(camp|clinic|prospect|visit|recruiting|college showcase)\b/.test(title))return 'event';
+ if(/\b(camp|clinic|prospect|visit|recruiting)\b/.test(type))return 'event';
+ if(teamTitle.test(type)||((row.organization_id||row.organizationId||row.team_id)&&/\btournament\b/.test(title+' '+type)))return 'team';
+ return 'event';
+}
+export function athleteCalendarCategory(row:any,status:string,today:string,personal:boolean,recordedHistory=false):CalendarCategory|null{
+ if(status==='not_going')return null;
+ const category=calendarEventCategory(row),past=String(row.end_date||row.date||'').slice(0,10)<today;
+ const scheduledTeam=category==='team'&&Boolean(row.team_id||row.allTeams===true||row.teamIds?.length);
+ if(personal||status==='going'||scheduledTeam||past&&recordedHistory)return category;
+ return past?null:'available';
+}
+export function calendarFilterValues(raw:unknown):CalendarCategory[]{
+ const defaults=Object.keys(categories) as CalendarCategory[];
+ return Array.isArray(raw)?defaults.filter(k=>raw.includes(k)):defaults;
 }
