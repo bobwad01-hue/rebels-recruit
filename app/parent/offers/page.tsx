@@ -29,7 +29,7 @@ export default async function ParentOffers({searchParams}:{searchParams:Promise<
  const admin=createAdminClient();
  const [offers,schools,profile]=await Promise.all([
   // Existing owner-only table RLS remains unchanged. This read-only server projection deliberately excludes personal notes.
-  admin.from('athlete_school_offers').select('id,college_id,status,offer_date,decision_deadline,tuition_fees,housing_meals,other_costs,academic_aid,athletic_aid,other_grants,entry_method,annual_cost,combined_aid,quoted_balance,quote_basis,student_loans,work_study,cost_year,offer_type,deadline_kind,cost_scope,aid_conditions,renewal_terms,athletic_opportunity,academic_notes,colleges(id,name,division,state,city,school_type)').eq('athlete_user_id',athleteId).order('created_at',{ascending:false}),
+  admin.from('athlete_school_offers').select('id,college_id,status,offer_date,decision_deadline,tuition_fees,housing_meals,other_costs,academic_aid,athletic_aid,other_grants,entry_method,annual_cost,combined_aid,quoted_balance,quote_basis,student_loans,work_study,additional_annual_expenses,cost_year,offer_type,deadline_kind,cost_scope,aid_conditions,renewal_terms,athletic_opportunity,academic_notes,colleges(id,name,division,state,city,school_type)').eq('athlete_user_id',athleteId).order('created_at',{ascending:false}),
   c.from('athlete_colleges').select('id,college_id,status,archived_at,colleges(id,name)').eq('athlete_user_id',athleteId).is('archived_at',null),
   c.from('profiles').select('full_name,timezone').eq('id',athleteId).maybeSingle()
  ]);

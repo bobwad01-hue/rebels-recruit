@@ -12,6 +12,9 @@ export function offerTotals(o:any){
  const aid=known(o.combined_aid)??(o.entry_method==='itemized'||!o.entry_method?itemAid:null);
  const quoted=known(o.quoted_balance),loans=known(o.student_loans),work=known(o.work_study);
  const net=total!==null&&aid!==null?Math.max(0,total-aid):o.quote_basis==='net'?quoted:null;
+ const extra=known(o.additional_annual_expenses);
+ const adjustedNet=net===null||extra===null?null:net+extra;
+ const adjustedFourYear=adjustedNet===null?null:adjustedNet*4;
  const coverage=total!==null&&total>0&&aid!==null?aid/total*100:null;
  const warnings:string[]=[];
  if(total!==null&&itemCost!==null&&Math.abs(total-itemCost)>.01)warnings.push('Reported total differs from itemized costs.');
@@ -19,7 +22,7 @@ export function offerTotals(o:any){
  if(total!==null&&aid!==null&&aid>total)warnings.push('Scholarships exceed reported cost. Check cost scope.');
  if(quoted!==null&&net!==null&&o.quote_basis==='net'&&Math.abs(quoted-net)>.01)warnings.push('Quoted net cost differs from calculated net cost.');
  if(quoted!==null&&net!==null&&o.quote_basis==='financed'&&loans!==null&&work!==null&&Math.abs(quoted-Math.max(0,net-loans-work))>.01)warnings.push('Quoted balance differs from calculated balance.');
- return {total,aid,net,coverage,quoted,loans,work,fourYear:net===null?null:net*4,afterLoans:net===null||loans===null?null:Math.max(0,net-loans),afterResources:net===null||loans===null||work===null?null:Math.max(0,net-loans-work),warnings};
+ return {total,aid,net,coverage,quoted,loans,work,extra,adjustedNet,adjustedFourYear,fourYear:net===null?null:net*4,afterLoans:net===null||loans===null?null:Math.max(0,net-loans),afterResources:net===null||loans===null||work===null?null:Math.max(0,net-loans-work),warnings};
 }
 export function offerStageWithoutRecord(schools:any[],offers:any[]){
  const ids=new Set(offers.map(o=>String(o.college_id)));
