@@ -13,7 +13,7 @@ console.log('Shared Player 360 column layout, planned events, compact activity a
 const sharedFocus=read('components/MonthlyFocus.tsx'),parentGame=read('app/parent/goals/page.tsx'),athleteGame=read('app/game-plan/page.tsx');
 assert(parentGame.includes('title="Game Plan"')&&read('components/AppShell.tsx').includes("[parentHref('/parent/goals'),'Game Plan',Target]"));
 assert(parentGame.includes('<MonthlyFocus')&&athleteGame.includes('<MonthlyFocus')&&parentGame.includes('name={name} readOnly'));
-assert(sharedFocus.includes('return readOnly?<div')&&sharedFocus.includes('!readOnly&&<button')&&sharedFocus.includes('Previously selected'));
+assert(sharedFocus.includes('return readOnly||editInDialog?<div')&&sharedFocus.includes('!readOnly&&<button')&&sharedFocus.includes('editInDialog&&editing&&!readOnly&&<dialog')&&sharedFocus.includes('Previously selected'),'Parent remains read-only; athlete can open a staged goal editor');
 assert(parentGame.includes("m.kind!=='task'")&&parentGame.includes('Current Next Steps')&&parentGame.includes("parentCan(ctx,'view_game_plan')"));
 assert(loader.includes('goalProgress,plannedEvents')&&athleteGame.includes('result.goalProgress'));
 console.log('Shared Game Plan naming, monthly goal progress and read-only rendering checks passed.');
@@ -21,7 +21,7 @@ console.log('Shared Game Plan naming, monthly goal progress and read-only render
 const supportRows=read('components/ParentSupportRows.tsx');
 assert(read('app/parent/page.tsx').includes('<ParentSupportRows items={help} hrefFor={ph}/>')&&parentGame.includes('<ParentSupportRows items={support} hrefFor={ph}/>'));
 assert(supportRows.includes('divide-y')&&supportRows.includes('ChevronRight'));
-assert(sharedFocus.includes('readOnly&&rows.length===3?"xl:grid-cols-3"'));
+assert(sharedFocus.includes('(readOnly||editInDialog)&&rows.length===3?"xl:grid-cols-3"'));
 assert(parentGame.includes('{moves.length>0&&nextStepsSection}')&&parentGame.includes('{!moves.length&&nextStepsSection}'));
 assert(parentGame.indexOf('{moves.length>0&&nextStepsSection}')<parentGame.indexOf('CURRENT RECRUITING FOCUS')&&parentGame.indexOf('{!moves.length&&nextStepsSection}')>parentGame.indexOf('<MonthlyFocus'));
 console.log('Parent Game Plan compact shared guidance, responsive goals and outstanding-task priority checks passed.');
@@ -31,7 +31,7 @@ assert(parentGame.includes('<ContextInfo label="How recruiting recommendations w
 assert(contextInfo.includes('aria-expanded={open}')&&contextInfo.includes('aria-controls={id}')&&contextInfo.includes("event.key==='Escape'")&&contextInfo.includes("'pointerdown'"));
 assert(!parentGame.includes('<b>Your role:</b>')&&parentGame.includes('No outstanding Next Steps.'));
 assert(sharedFocus.includes('carry||priorCount>0')&&!sharedFocus.includes('selected&&!isStageGoal(stage,g.title)')&&sharedFocus.includes('aria-pressed={selected}'));
-assert(sharedFocus.includes('Progress temporarily unavailable.')&&sharedFocus.includes('Progress tracked manually.')&&sharedFocus.includes('role="progressbar"'));
+assert(sharedFocus.includes('Progress temporarily unavailable.')&&sharedFocus.includes('Review this goal manually; no automatic completion metric.')&&sharedFocus.includes('role="progressbar"'));
 assert(athleteGame.includes('Gmail replies are not imported')&&athleteGame.includes('Check Gmail before following up'));
 console.log('Game Plan concise copy, accessible contextual help, goal notice and visible warnings checks passed.');
 
