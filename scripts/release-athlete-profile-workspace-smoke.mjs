@@ -8,7 +8,7 @@ assert.ok(fit.includes('<ProfileWorkspaceHeader active="fit"')&&fit.includes('rr
 assert.ok(quick.includes('<ProfileWorkspaceHeader active="quickfill"')&&quick.includes('return companion?body:<AppShell>')&&quick.includes("get('school')"));
 const nav=shell.slice(shell.indexOf('const athleteCore='),shell.indexOf('const parentNav:'));
 assert.match(nav,/Home.*My Profile.*Find Schools.*Connections.*Game Plan.*Recruiting Email/s);
-assert.match(nav,/Events.*Journey.*Messages.*Support Team/s);
+assert.match(nav,/Calendar.*Journey.*Messages.*Support Team/s);
 assert.doesNotMatch(nav,/Recruiting QuickFill/);
 assert.ok(shell.includes("['/profile','/fit-profile','/recruiting-quickfill'].includes(path)"));
 assert.ok(read('app/discover/page.tsx').includes('Edit School Fit'));
