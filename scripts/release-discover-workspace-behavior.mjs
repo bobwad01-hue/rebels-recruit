@@ -96,3 +96,15 @@ assert.equal(fitPresentation({...full,percent:74}).tone,'text-amber-700');
 assert.equal(fitPresentation({...full,percent:49}).tone,'text-slate-600');
 assert.equal(fitPresentation({...full,percent:100,coverage:.25}).tone,'text-slate-600');
 console.log('Distinct Strong and Good match colors and unchanged remaining fit colors passed.');
+
+const {fitLabelClass}=fm.exports;
+assert.equal(fitLabelClass({...full,percent:90}),'text-green-900 inline-block rounded-md bg-green-100 px-1.5 py-0.5');
+assert.equal(fitLabelClass({...full,percent:89}),'text-emerald-700');
+assert.equal(fitLabelClass({...full,percent:74}),'text-amber-700');
+assert.equal(fitLabelClass({...full,percent:100,coverage:.25}),'text-slate-600');
+assert.equal(fitLabelClass({...full,percent:90},true),'text-green-900 bg-green-100 border-green-200');
+assert.equal(fitLabelClass({...full,percent:89},true),'text-emerald-700 bg-slate-50 border-slate-200');
+for(const path of ['app/discover/page.tsx','app/parent/discover/page.tsx','app/advisors/discover/page.tsx','components/SchoolFitDetailsModal.tsx','components/SchoolFitCompatibility.tsx','components/SchoolCompare.tsx']){
+ assert.ok(readFileSync(new URL('../'+path,import.meta.url),'utf8').includes('fitLabelClass('),'Shared match emphasis: '+path);
+}
+console.log('Strong Match label highlight and consistent cross-role presentation passed.');

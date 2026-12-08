@@ -110,6 +110,13 @@ export function fitPresentation(result:FitResult|null|undefined){
  const tone=result.percent>=90?'text-green-900':result.percent>=75?'text-emerald-700':result.percent>=50?'text-amber-700':'text-slate-600';
  return {label,tone,score:result.percent};
 }
+// Only the highest match tier receives a green fill. Keep the background
+// confined to its label rather than highlighting the entire card or row.
+export function fitLabelClass(result:FitResult|null|undefined,pill=false){
+ const presentation=fitPresentation(result);
+ if(presentation.label==='Strong Match')return presentation.tone+(pill?' bg-green-100 border-green-200':' inline-block rounded-md bg-green-100 px-1.5 py-0.5');
+ return presentation.tone+(pill?' bg-slate-50 border-slate-200':'');
+}
 export function fitRank(result:FitResult|null|undefined){if(!result||result.pending||result.percent==null)return -1;const requiredMismatch=result.factors.some(f=>!f.matched&&f.weight>=3);return result.percent*result.coverage-(requiredMismatch?100:0);}
 // Recommendation order matches the visible fit label first; coverage-weighted
 // fit, priority mismatches and evidence break ties within that label.

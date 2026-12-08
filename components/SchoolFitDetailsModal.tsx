@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useId,useRef} from 'react';
 import {CheckCircle2,X,XCircle} from 'lucide-react';
-import {fitPresentation,fitMatchSummary,type FitResult} from '@/lib/college-fit';
+import {fitPresentation,fitLabelClass,fitMatchSummary,type FitResult} from '@/lib/college-fit';
 
 export default function SchoolFitDetailsModal({schoolName,fitInfo,onClose}:{schoolName:string;fitInfo:FitResult;onClose:()=>void}){
  const titleId=useId();
@@ -20,7 +20,7 @@ export default function SchoolFitDetailsModal({schoolName,fitInfo,onClose}:{scho
     <div><p className="text-xs font-black uppercase tracking-wide text-red-600">School Fit</p><h3 id={titleId} className="mt-1 text-lg font-black">{schoolName}</h3></div>
     <button ref={closeRef} type="button" aria-label="Close match details" onClick={onClose} className="shrink-0 rounded-lg border p-2 text-slate-600 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600"><X size={18}/></button>
    </div>
-   <p className={"mt-4 text-xl font-black "+fitPresentation(fitInfo).tone}>{fitPresentation(fitInfo).label}</p>{fitMatchSummary(fitInfo)&&<p className="mt-1 text-sm font-semibold text-slate-600">{fitMatchSummary(fitInfo)}</p>}
+   <p className="mt-4 text-xl font-black"><span className={fitLabelClass(fitInfo)}>{fitPresentation(fitInfo).label}</span></p>{fitMatchSummary(fitInfo)&&<p className="mt-1 text-sm font-semibold text-slate-600">{fitMatchSummary(fitInfo)}</p>}
    {fitInfo.requested>0&&!fitMatchSummary(fitInfo)&&<p className="mt-1 text-sm text-slate-600">{fitInfo.pending?"Checking available school information.":fitInfo.evaluated===0?"Not enough school information to calculate a match.":fitInfo.evaluated<fitInfo.requested?"Based on available school information.":"Based on all your selected preferences."}</p>}
    {fitInfo.requested>0&&<p className="mt-2 text-sm font-semibold">{fitInfo.evaluated} of {fitInfo.requested} preferences evaluated</p>}{fitInfo.factors.length>0&&<><h4 className="mt-5 text-sm font-black">How this school fits your preferences</h4>
    <ul className="mt-3 divide-y rounded-xl border border-slate-200">
