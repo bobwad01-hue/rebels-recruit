@@ -46,6 +46,12 @@ assert(athlete.includes("r.status==='revoked'||r.status==='declined'")&&athlete.
 assert(athlete.includes('Private offer documents must be shared individually')&&athlete.includes('role permissions are not configurable'),'Fixed role and document privacy explanations remain explicit');
 assert(supportFamily.includes("action:'family_status'")&&supportFamily.includes('window.confirm'),'Family changes reuse the existing endpoint and confirm destructive actions');
 assert(supportAdvisor.includes(".eq('athlete_user_id',user.id).eq('status','active').select('id')")&&supportAdvisor.includes('window.confirm'),'Advisor revocation remains athlete scoped and verifies affected row');
-assert(!athlete.includes('Invite Member')&&!athlete.includes('href="/messages?to='),'No unimplemented invitation or messaging shortcuts');
+assert(athlete.includes('<SupportWorkspace')&&athlete.includes('<MemberControls'),'Support Team uses shared tabs and member actions');
 assert(!supportFamily.includes('permissions:')&&!supportAdvisor.includes('permissions:'),'No changes to granular permissions');
 console.log('Support Team layout, role boundaries, connection history and revocation safeguards verified.');
+
+const supportWorkspace=read('app/manage-access/SupportWorkspace.tsx'),memberControls=read('app/manage-access/MemberControls.tsx');
+assert(supportWorkspace.includes('WorkspaceTabs<Tab>')&&supportWorkspace.includes('My Support Team')&&supportWorkspace.includes('Access & Privacy'));
+assert(athlete.includes('sm:grid-cols-2 xl:grid-cols-3')&&memberControls.includes('showModal()')&&memberControls.includes('revoke'));
+assert(memberControls.includes("'/messages?to='+encodeURIComponent(recipient)")&&memberControls.includes('sessionStorage.setItem')&&memberControls.includes('No private offer documents or amounts will be attached.'));
+console.log('Support Team compact cards, tabs, access modal and scoped message request actions verified.');

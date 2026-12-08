@@ -51,3 +51,7 @@ assert(page.includes("data-message-menu")&&page.includes("setArchived(selected,!
 assert(page.includes('<AthleteAvatar')&&page.includes('participant_profiles:')&&page.includes('messageRoleLabel(person?.app_role)'),'Scoped profile avatar and account role presentation');
 assert(page.includes('rr-inbox-has-unread')&&page.includes('btn btn-red rr-inbox-send'),'Unread and enabled send presentation');
 console.log('Cross-role message tabs, active-first sorting, scoped profile presentation, and compact history checks passed.');
+
+assert(page.includes("if(r==='athlete'){const [family,advisors]")&&page.includes("eq('athlete_user_id',user.id).eq('status','active')")&&page.includes('support_relationship'));
+assert(page.includes('applySupportDraft(existing.id,targetIds)')&&page.includes('applySupportDraft(conversationId,targetIds)')&&page.includes('sessionStorage.removeItem(key)'));
+assert(page.includes('targetIds.every(id=>contacts.some')&&page.includes("qs.get('fromSupport')!=='1'"),'Prepared drafts stay scoped to approved recipients');
