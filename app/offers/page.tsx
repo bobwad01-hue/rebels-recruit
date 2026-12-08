@@ -41,9 +41,9 @@ async function updateStatus(form:FormData){
  const supabase=await createClient();const {data:{user}}=await supabase.auth.getUser();if(!user)redirect('/login');await requireAthlete(supabase,user.id);
  const id=String(form.get('id')||'');const status=String(form.get('status')||'');
  if(!['received','considering','accepted','declined','withdrawn'].includes(status))throw Error('Invalid status');
- const {error}=await supabase.from('athlete_school_offers').update({status,updated_at:new Date().toISOString()}).eq('id',id).eq('athlete_user_id',user.id);
- if(error)throw Error('Could not update status');
- revalidatePath('/offers');revalidatePath('/connections');revalidatePath('/colleges/[id]','page');redirect('/offers');
+ const {data:updated,error}=await supabase.from('athlete_school_offers').update({status,updated_at:new Date().toISOString()}).eq('id',id).eq('athlete_user_id',user.id).select('id').maybeSingle();
+ if(error||!updated)throw Error('Could not update status');
+ revalidatePath('/offers');revalidatePath('/connections');revalidatePath('/colleges/[id]','page');revalidatePath('/dashboard');revalidatePath('/game-plan');
 }
 async function deleteOffer(form:FormData){
  'use server';

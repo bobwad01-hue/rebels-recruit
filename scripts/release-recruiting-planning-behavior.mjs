@@ -56,3 +56,14 @@ const completeSummary={college_id:'s1',status:'considering',entry_method:'summar
 const offerReviewMove=buildSmartNextMoves({colleges:schools,offers:[completeSummary]}).find(m=>m.kind==='offer_review');assert(offerReviewMove.detail.includes('1 offer-stage school without a recorded offer'));assert(!offerReviewMove.detail.includes('deadline'));
 assert(buildSmartNextMoves({colleges:schools,offers:[{...completeSummary,combined_aid:null}]}).find(m=>m.kind==='offer_review').detail.includes('more financial details'));
 console.log('Offer recommendations respect missing records, partial finances and explicitly absent deadlines.');
+
+const legacyItemized={entry_method:'itemized',tuition_fees:44940,housing_meals:11848,other_costs:0,academic_aid:28000,athletic_aid:3000,other_grants:750};
+const summarySwitch=offerReview.changeOfferEntryMethod(legacyItemized,'summary');
+assert.equal(summarySwitch.annual_cost,56788);assert.equal(summarySwitch.combined_aid,31750);assert.equal(offerReview.offerTotals(summarySwitch).net,25038);
+assert.equal(offerReview.changeOfferEntryMethod(summarySwitch,'itemized').tuition_fees,44940);
+assert.equal(offerReview.changeOfferEntryMethod({...legacyItemized,other_costs:null},'summary').annual_cost,null);
+assert.equal(offerReview.offerTotals(offerReview.changeOfferEntryMethod({entry_method:'quoted',quoted_balance:19000,quote_basis:'net'},'summary')).net,19000);
+assert(offerReview.offerAcademicYears('2026-12-07','2020–21').includes('2020–21'));
+assert(offerReview.sortOffersByRank({college_id:'b'},{college_id:'a'},{a:1,b:2})>0);
+assert(offerWorkspace.includes('xl:grid-cols-2')&&offerWorkspace.includes('onDrop=')&&offerWorkspace.includes('Use Itemized Totals')&&offerWorkspace.includes('save={p.updateStatus}'));
+console.log('Offer layout, entry mode preservation, academic year, rank sorting and upload controls checked.');

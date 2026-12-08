@@ -28,3 +28,19 @@ export function offerStageWithoutRecord(schools:any[],offers:any[]){
 export function deadlineRows(offers:any[],today:string){
  return offers.filter(o=>['received','considering'].includes(String(o.status||'').toLowerCase())).map(o=>({...o,deadlineStatus:o.deadline_kind==='none'?'No fixed deadline':!o.decision_deadline?'Not recorded':o.decision_deadline<today?'Past deadline':o.decision_deadline===today?'Due today':'Upcoming'})).sort((a,b)=>String(a.decision_deadline||'9999-12-31').localeCompare(String(b.decision_deadline||'9999-12-31')));
 }
+
+export function changeOfferEntryMethod(o:any,method:string){
+ if(method===o.entry_method)return o;
+ const t=offerTotals(o);
+ // Preserve reported amounts and itemized source values on mode changes.
+ return {...o,entry_method:method,...(method!=='itemized'?{annual_cost:t.total,combined_aid:t.aid}:{})};
+}
+export function sortOffersByRank(a:any,b:any,ranks:Record<string,number>){
+ const name=(o:any)=>(Array.isArray(o.colleges)?o.colleges[0]:o.colleges)?.name||'';
+ return (ranks[a.college_id]??9999)-(ranks[b.college_id]??9999)||name(a).localeCompare(name(b));
+}
+export function offerAcademicYears(today:string,existing?:string|null){
+ const year=Number(today.slice(0,4))||new Date().getFullYear();
+ const years=Array.from({length:12},(_,i)=>{const y=year-4+i;return y+'–'+String(y+1).slice(-2)});
+ return existing&&!years.includes(existing)?[existing,...years]:years;
+}
