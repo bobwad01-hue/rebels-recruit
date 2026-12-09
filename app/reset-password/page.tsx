@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase-browser';
+import { PrimaryBrand } from '@/components/BrandLogo';
 
 export default function ResetPassword() {
   const [password, setPassword] = useState('');
@@ -42,7 +43,7 @@ export default function ResetPassword() {
     if (error) {
       setError(error.message);
     } else {
-      setMessage('Your password has been updated. You can now sign in on your phone.');
+      setMessage('Your password has been updated. You can now sign in with your new password.');
       setPassword('');
       setConfirm('');
     }
@@ -50,9 +51,9 @@ export default function ResetPassword() {
   }
 
   return (
-    <div className="min-h-screen grid place-items-center p-6">
-      <form onSubmit={submit} className="card p-8 w-full max-w-md">
-        <div className="font-black text-2xl"><span className="text-red-600">REBELS</span> RECRUIT</div>
+    <div className="min-h-screen grid place-items-center p-4 sm:p-6 bg-slate-50">
+      <form onSubmit={submit} className="card p-6 sm:p-8 w-full max-w-md bg-white">
+        <PrimaryBrand className="text-xl justify-center"/>
         <h1 className="text-2xl font-black mt-8">Set a new password</h1>
         <p className="muted mt-1">Choose a new password for your RLTNL Recruiting account.</p>
 
@@ -80,7 +81,7 @@ export default function ResetPassword() {
             />
             {message && <p className="text-sm text-green-700">{message}</p>}
             {error && <p className="text-sm text-red-600">{error}</p>}
-            <button disabled={busy} className="btn btn-primary w-full">
+            <button disabled={busy} className="btn btn-red w-full min-h-12 font-black disabled:opacity-40">
               {busy ? 'Updating...' : 'Update password'}
             </button>
             {message && <Link href="/login" className="btn w-full text-center">Back to sign in</Link>}
