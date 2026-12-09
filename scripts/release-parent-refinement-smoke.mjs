@@ -72,7 +72,7 @@ assert(parentEventLoader.includes("fetch('/api/parent/events?'+q,{cache:'no-stor
 assert(parentHome.includes("href:athlete?ph('/parent/offers?view=compare'):undefined")&&parentHome.includes('Check Connection Status'));
 console.log('Parent Home, Game Plan and Player 360 use authorized event history; onboarding links carry athlete context.');
 
-assert(parentHome.includes('WorkspaceTabs<ParentTab>')&&parentHome.includes('label="Parent Home views"')&&parentHome.includes("type ParentTab='overview'|'next'|'goals'|'profile'")&&parentHome.includes('score={plan.health.score}')&&parentHome.includes('size="home" compact/>')&&!parentHome.includes('More recruiting tools')&&read('app/parent/journey/page.tsx').includes('Import Recruiting History')&&read('app/parent/offers/page.tsx').includes("id:'deadlines',label:'Decision Timelines'"));
+assert(parentHome.includes('WorkspaceTabs<ParentTab>')&&parentHome.includes('label="Parent Home views"')&&parentHome.includes("type ParentTab='overview'|'next'|'goals'|'profile'")&&parentHome.includes('score={plan.health.score}')&&parentHome.includes('size="home" compact/>')&&!parentHome.includes('More recruiting tools')&&read('app/parent/journey/page.tsx').includes('Import History')&&read('app/parent/offers/page.tsx').includes("id:'deadlines',label:'Decision Timelines'"));
 console.log('Parent Home tabs, shared Recruiting Health and retained tools checks passed.');
 
 assert(player360.includes('label="Parent Player 360 views"')&&player360.includes('enabled={parent}')&&player360.includes('showProfile&&can("view_fit")')&&player360.includes('showActivity&&can("view_activity")'));

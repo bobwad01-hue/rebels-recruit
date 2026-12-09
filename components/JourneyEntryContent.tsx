@@ -53,28 +53,28 @@ function debriefFields(note: string) {
   return result;
 }
 
-export function JourneyEntryPreview({ entry, expanded = false }: { entry: JourneyEntry; expanded?: boolean }) {
+export function JourneyEntryPreview({ entry, expanded = false, compact = false }: { entry: JourneyEntry; expanded?: boolean; compact?: boolean }) {
   if (expanded) return null;
   const note = displayNote(entry.note);
   if (isEmail(entry)) {
     const { subject, body, summary } = emailFields(entry);
     const value = subject || shortText((body || summary || note).replace(/\s+/g, " "), 175);
     if (!value) return null;
-    return <p className="mt-2 text-sm sm:text-[15px] leading-6 text-slate-700 line-clamp-2 break-words">
+    return <p className={compact?"mt-0.5 text-xs leading-5 text-slate-600 line-clamp-1 break-words":"mt-2 text-sm sm:text-[15px] leading-6 text-slate-700 line-clamp-2 break-words"}>
       <span className="font-bold text-slate-600">{subject ? "Subject: " : "Recorded detail: "}</span>{value}
     </p>;
   }
   if (!note) return null;
   const fields = entry.type === "Event Debrief" ? debriefFields(note) : [];
   const preview = fields.length ? fields.map(field => field.value).join(" · ") : note;
-  return <p className="mt-2 text-sm sm:text-[15px] leading-6 text-slate-600 line-clamp-2 break-words">{shortText(preview.replace(/\s+/g, " "), 220)}</p>;
+  return <p className={compact?"mt-0.5 text-xs leading-5 text-slate-600 line-clamp-1 break-words":"mt-2 text-sm sm:text-[15px] leading-6 text-slate-600 line-clamp-2 break-words"}>{shortText(preview.replace(/\s+/g, " "), 220)}</p>;
 }
 
-export function JourneyEntryDetails({ entry }: { entry: JourneyEntry }) {
+export function JourneyEntryDetails({ entry, compact = false }: { entry: JourneyEntry; compact?: boolean }) {
   const note = displayNote(entry.note);
   if (isEmail(entry)) {
     const { subject, emailType, body, summary, extra } = emailFields(entry);
-    return <div className="space-y-4 text-sm sm:text-[15px] text-slate-700">
+    return <div className={compact?"space-y-3 text-sm text-slate-700":"space-y-4 text-sm sm:text-[15px] text-slate-700"}>
       <dl className="grid gap-3 sm:grid-cols-2">
         <div className="min-w-0">
           <dt className="text-xs font-black uppercase tracking-wide text-slate-500">Subject</dt>
@@ -85,12 +85,12 @@ export function JourneyEntryDetails({ entry }: { entry: JourneyEntry }) {
           <dd className="mt-1 break-words">{emailType ? readableEmailType(emailType) : "Not recorded"}</dd>
         </div>
       </dl>
-      {body ? <div className="border-t pt-4">
+      {body ? <div className={compact?"border-t pt-3":"border-t pt-4"}>
         <h4 className="text-xs font-black uppercase tracking-wide text-slate-500 mb-2">Recorded message</h4>
-        <div role="region" aria-label="Recorded email message" tabIndex={0} className="max-h-[22rem] overflow-y-auto overscroll-contain rounded-lg border bg-white p-4 focus-visible:outline focus-visible:outline-red-600"><p className="whitespace-pre-wrap break-words leading-7">{body}</p></div>
-      </div> : summary ? <div className="border-t pt-4">
+        <div role="region" aria-label="Recorded email message" tabIndex={0} className={"max-h-[22rem] overflow-y-auto overscroll-contain rounded-lg border bg-white focus-visible:outline focus-visible:outline-red-600 "+(compact?"p-3":"p-4")}><p className={compact?"whitespace-pre-wrap break-words leading-6":"whitespace-pre-wrap break-words leading-7"}>{body}</p></div>
+      </div> : summary ? <div className={compact?"border-t pt-3":"border-t pt-4"}>
         <h4 className="text-xs font-black uppercase tracking-wide text-slate-500 mb-2">Recorded summary</h4>
-        <p className="whitespace-pre-wrap break-words leading-7">{summary}</p>
+        <p className={compact?"whitespace-pre-wrap break-words leading-6":"whitespace-pre-wrap break-words leading-7"}>{summary}</p>
       </div> : <p className="border-t pt-3 text-slate-500">No message body was recorded for this email.</p>}
       {extra && <div className="border-t pt-3">
         <h4 className="text-xs font-black uppercase tracking-wide text-slate-500 mb-1">Additional recorded details</h4>

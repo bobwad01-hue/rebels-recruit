@@ -69,7 +69,7 @@ assert.doesNotMatch(player360,/setPermissions\(a\.permissions/,'Player 360 ignor
 const importPage=read('app/import/page.tsx');
 const parentImportRpc=read('supabase/migrations/20261012191500_parent_import_only_rpc.sql');
 assert.ok(parentJourney.includes("href={ph('/import?athlete='+encodeURIComponent(athleteId))}"),'Parent Journey preserves selected athlete when linking to Import History');
-assert.match(parentJourney,/Import Recruiting History/,'Parent Journey retains the recruiting-history import action');
+assert.match(parentJourney,/Import History/,'Parent Journey retains the recruiting-history import action');
 assert.ok(importPage.includes("if(accessLoading||loadError||(role==='parent'&&!athletes.length))"),'Parent import UI is available only after approved access loads');
 assert.ok(importPage.includes("if(accessLoading||loadError||!me||(role==='parent'&&!athletes.length))"),'Parent import handler requires approved athlete access');
 assert.ok(importPage.includes("if(!athletes.some(a=>a.id===athleteId))"),'Parent import only submits rows for linked athletes');

@@ -37,3 +37,12 @@ assert.match(parent,/recruiting activity and relationship history\./,'Parent Jou
 
 assert(!athlete.includes('What this means:')&&!athlete.includes('Activity does not move a school automatically.'));
 assert(athlete.includes('Earliest known date')&&athlete.includes('Back to By School')&&athlete.includes('Recorded events / visits'));
+
+const controls=read('components/JourneySearchControls.tsx'),emails=read('components/CoachEmailsWorkspace.tsx'),reader=read('components/RecruitingEmailReader.tsx');
+assert(parent.includes('data-parent-journey-toolbar')&&parent.includes('compact singleRow')&&parent.includes('orderControl=')&&parent.includes('advancedFilters=')&&controls.includes('if(compact&&singleRow)')&&controls.includes('aria-controls={advancedId}'));
+assert(!parent.includes('eyebrow="PARENT SUPPORT"')&&parent.includes('Import History')&&parent.includes('lg:grid-cols-[64px_minmax(0,1fr)]')&&parent.includes('data-parent-month-heading')&&parent.split('{monthLabel(g.key)}').length===2);
+assert(parent.includes('<JourneyEntryPreview entry={x} expanded={open} compact/>')&&parent.includes('<JourneyEntryDetails entry={x} compact/>')&&shared.includes('compact = false'));
+assert(parent.includes('schoolLogos={schoolLogos}')&&parent.includes("rows.map(r=>r.college_id)")&&parent.includes(".select('id,logo_url,website').in('id',ids.slice(i,i+80))"));
+assert(emails.includes('data-parent-email-panes')&&emails.includes('lg:h-[max(20rem,calc(100dvh-20rem))]')&&emails.includes('lg:flex-1 lg:min-h-0 lg:overscroll-contain')&&emails.includes('lg:min-h-0 lg:overscroll-contain')&&emails.includes('parentView&&<CollegeLogo')&&emails.includes('line-clamp-2')&&emails.includes('embedded dense={parentView}'));
+assert(reader.includes('dense = false')&&reader.includes('dense={dense}')&&reader.includes('View saved text')&&reader.includes('{body}</div>'));
+console.log('Parent compact Journey toolbar, timeline, independent email panes, logo lookup and preserved saved text checks passed.');

@@ -5,9 +5,9 @@ import { FileText, Image as ImageIcon, Paperclip } from 'lucide-react';
 import { emailLinkParts, formatRecruitingEmail } from '@/lib/recruiting-email-display';
 import type { EmailAttachmentMetadata } from '@/lib/recruiting-email-display';
 
-function ReadableText({ value }: { value: string }) {
-  const parts = useMemo(() => emailLinkParts(value), [value]);
-  return <div className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">
+function ReadableText({ value, dense = false }: { value: string; dense?: boolean }) {
+  const parts = useMemo(() => emailLinkParts(dense?value.replace(/\n{3,}/g,"\n\n"):value), [value,dense]);
+  return <div className={"whitespace-pre-wrap break-words text-sm text-slate-800 "+(dense?"leading-6":"leading-7")}>
     {parts.map((part, index) => part.href
       ? <a key={index} href={part.href} target={part.href.startsWith('mailto:') ? undefined : '_blank'} rel={part.href.startsWith('mailto:') ? undefined : 'noopener noreferrer'} className="font-medium text-blue-700 underline decoration-blue-300 underline-offset-2 hover:text-blue-900" title={part.href}>{part.text}</a>
       : <span key={index}>{part.text}</span>)}
@@ -22,7 +22,7 @@ function humanSize(size: number | null) {
 }
 
 export default function RecruitingEmailReader({
-  body, summary, attachments, attachmentMetadataChecked, compact = false, embedded = false,
+  body, summary, attachments, attachmentMetadataChecked, compact = false, embedded = false, dense = false,
 }: {
   body: string | null;
   summary: string | null;
@@ -30,6 +30,7 @@ export default function RecruitingEmailReader({
   attachmentMetadataChecked?: boolean;
   compact?: boolean;
   embedded?: boolean;
+  dense?: boolean;
 }) {
   const [showSaved, setShowSaved] = useState(false);
   const formatted = useMemo(() => formatRecruitingEmail(body || ''), [body]);
@@ -38,22 +39,22 @@ export default function RecruitingEmailReader({
   const mentioned = formatted.attachmentMentioned;
   const hasAttachmentNotice = files.length > 0 || inline.length > 0 || mentioned;
 
-  return <div className="mt-4">
+  return <div className={dense?"mt-2.5":"mt-4"}>
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h4 className="text-[11px] font-black uppercase tracking-wide text-slate-500">{body ? 'Email message' : 'Recorded summary'}</h4>
       {body && <button type="button" onClick={() => setShowSaved(value => !value)} aria-pressed={showSaved} className="text-xs font-bold text-slate-600 underline-offset-2 hover:text-slate-950 hover:underline">
         {showSaved ? 'Show clean view' : 'View saved text'}
       </button>}
     </div>
-    {body ? <div className={embedded ? "mt-3 max-w-prose" : compact ? "mt-2 max-h-[260px] overflow-auto rounded-xl border bg-slate-50 p-3 sm:max-h-[320px] sm:p-4" : "mt-2 max-h-[460px] overflow-auto rounded-xl border bg-slate-50 p-4"}>
+    {body ? <div className={dense&&embedded ? "mt-2 max-w-prose" : embedded ? "mt-3 max-w-prose" : compact ? "mt-2 max-h-[260px] overflow-auto rounded-xl border bg-slate-50 p-3 sm:max-h-[320px] sm:p-4" : "mt-2 max-h-[460px] overflow-auto rounded-xl border bg-slate-50 p-4"}>
       {showSaved ? <>
         <p className="mb-3 text-xs text-slate-500">Text as stored by RLTNL. This is not the original Gmail HTML or MIME message.</p>
         <div className="whitespace-pre-wrap break-words font-mono text-xs leading-6 text-slate-700">{body}</div>
       </> : <>
-        <ReadableText value={formatted.message} />
+        <ReadableText value={formatted.message} dense={dense} />
         {formatted.signature && <details className="mt-5 border-t border-slate-200 pt-3">
           <summary className="cursor-pointer text-xs font-bold text-slate-600 hover:text-slate-900">Show email signature</summary>
-          <div className="mt-3 rounded-lg bg-white p-3"><ReadableText value={formatted.signature} /></div>
+          <div className="mt-3 rounded-lg bg-white p-3"><ReadableText value={formatted.signature} dense={dense} /></div>
         </details>}
       </>}
     </div> : <div className={embedded?"mt-2 max-w-prose text-sm leading-6 text-slate-700":"mt-2 rounded-xl border bg-slate-50 p-4 text-sm leading-6 text-slate-700"}>
