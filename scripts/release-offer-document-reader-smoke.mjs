@@ -52,7 +52,7 @@ console.log('Offer comparison considerations default to a compact accessible pop
 // Flat offer accordion: all sections are peers; only the summary is initially open.
 assert(compareGrid.includes('function CompareSection(')&&compareGrid.includes('useState(initialOpen)')&&compareGrid.includes('initialOpen=false'));
 assert(compareGrid.includes('aria-expanded={open}')&&compareGrid.includes('hidden={!open}'));
-assert(compareGrid.includes('<CompareSection title="Your Offer Comparison"')&&compareGrid.includes('<CompareSection title="Your Offer Comparison" initialOpen>'));
+assert(compareGrid.includes('<CompareSection title={parentView?"Offer Comparison":"Your Offer Comparison"}')&&compareGrid.includes('<CompareSection title={parentView?"Offer Comparison":"Your Offer Comparison"} initialOpen>'));
 assert(compareGrid.includes('<CompareSection title="Annual Cost Breakdown"')&&compareGrid.includes('<CompareSection title="Affordability Calculator"')&&compareGrid.includes('groups.map(g=><CompareSection'));
 assert(!compareGrid.includes('<details')&&!compareGrid.includes('>Detailed Comparison</h3>'));
 assert(compareGrid.includes('<Affordability chosen={chosen}/>')&&compareGrid.includes('<ComparisonTable chosen={chosen} rows={g.rows}'));
@@ -60,11 +60,11 @@ console.log('Flat offer comparison accordion, accessible section controls and pr
 
 assert(compareGrid.includes('flex min-h-12 w-full')&&compareGrid.includes('flex-1 text-left text-sm font-bold')&&!compareGrid.includes('description&&<span'));
 assert(compareGrid.includes('About these estimates')&&compareGrid.includes('Blank amounts are unknown, not zero')&&compareGrid.includes('Cost breakdown and affordability'));
-assert(compareGrid.includes('chosen.length>=2&&<div ref={considerationsRef}')&&!compareGrid.includes('mt-auto border-t pt-3'));
+assert(compareGrid.includes('(chosen.length>=2||additionalConsiderations.length>0)&&<div ref={considerationsRef}')&&!compareGrid.includes('mt-auto border-t pt-3'));
 console.log('Offer comparison headers align consistently; duplicate context moved to the always-accessible considerations control.');
 
 // Summary tells the financial story in order, without changing offer totals.
-const summaryCards=compareGrid.slice(compareGrid.indexOf('<CompareSection title="Your Offer Comparison"'),compareGrid.indexOf('<CompareSection title="Annual Cost Breakdown"'));
+const summaryCards=compareGrid.slice(compareGrid.indexOf('<CompareSection title={parentView?"Offer Comparison":"Your Offer Comparison"}'),compareGrid.indexOf('<CompareSection title="Annual Cost Breakdown"'));
 const summaryLabels=['Annual Gross Cost','Scholarships &amp; Grants','Annual Net Cost','Estimated 4-Year Net Cost','Additional expenses:'];
 assert(summaryLabels.every((label,i)=>summaryCards.includes(label)&&(i===0||summaryCards.indexOf(label)>summaryCards.indexOf(summaryLabels[i-1]))));
 assert(summaryCards.includes('{money(t.total)}')&&summaryCards.includes('{money(t.aid)}')&&summaryCards.includes("t.aid!==null&&t.aid>0")&&summaryCards.includes('t.coverage!==null')&&summaryCards.includes('Coverage not recorded'));

@@ -39,7 +39,7 @@ const parentOffers=read('app/parent/offers/page.tsx'),offerComparison=read('comp
 for(const page of [parentGame,read('app/parent/page.tsx')]){assert(page.includes("href:'/parent/offers?view=compare'")&&page.includes("href:'/parent/offers?view=deadlines'")&&page.includes("title:'Discuss your athlete’s top schools'"))}
 assert(parentOffers.includes(".eq('parent_user_id',user.id).eq('athlete_user_id',athleteId).eq('status','active')")&&parentOffers.includes("if(error||!access)return <Unavailable/>"));
 assert(parentOffers.indexOf("if(error||!access)return <Unavailable/>")<parentOffers.indexOf('const admin=createAdminClient()')&&parentOffers.includes(".eq('role','super_owner')"));
-assert(parentOffers.includes("view={view==='recorded'?'compare':'deadlines'} readOnly")&&!/\.upsert\(|\.insert\(|\.update\(|\.delete\(|<form\b|['"]use server['"]/.test(parentOffers));
+assert(parentOffers.includes('<ParentOfferReview')&&parentOffers.includes('showDocuments={!isPreview}')&&!/\.upsert\(|\.insert\(|\.update\(|\.delete\(|<form\b|['"]use server['"]/.test(parentOffers));
 assert(offerComparison.includes('!readOnly&&renderStatus')&&offerComparison.includes('!readOnly&&renderManage')&&offerComparison.includes('!readOnly&&<p')&&ownOffers.includes('<OffersWorkspace')&&read('components/OffersWorkspace.tsx').includes('save={p.updateStatus}'));
 assert(loader.includes("(parent?admin:c).from('athlete_school_offers')"));
 assert(player360.includes('/parent/offers?view=deadlines')&&parentGame.includes("m.kind==='offer_deadline'?'/parent/offers?view=deadlines'"));
@@ -100,6 +100,12 @@ const compactConnections=read('components/ParentConnectionsList.tsx'),parentConn
 assert(connectionCopy.includes("parentCan(ctx,'view_connections')")&&connectionCopy.includes("params.get('view')==='coaches'")&&connectionCopy.includes('hrefFor={contextHref}'));
 assert(compactConnections.includes('data-parent-compact-connections')&&compactConnections.includes('rows.sort(headCoachFirst)')&&compactConnections.includes('aria-expanded={open}')&&compactConnections.includes('aria-expanded={filters}')&&compactConnections.includes('No matching relationships')&&compactConnections.includes('coachRows.map(r=>renderCoach(r))'));
 assert(!['.insert(','.update(','.upsert(','.delete(','Email Coach','Stop Pursuing'].some(term=>compactConnections.includes(term)));
-assert(parentConnectionNav.includes("href:'/parent/offers?view=recorded'")&&parentConnectionNav.includes('aria-current={view===t.id')&&parentOffers.includes('<ParentConnectionsNav view="offers"')&&parentOffers.includes("view==='recorded'&&!isPreview")&&parentOffers.includes('offerStageWithoutRecord'));
+assert(parentConnectionNav.includes("href:'/parent/offers?view=recorded'")&&parentConnectionNav.includes('aria-current={view===t.id')&&parentOffers.includes('<ParentConnectionsNav view="offers"')&&parentOffers.includes('showDocuments={!isPreview}')&&parentOffers.includes('offerStageWithoutRecord'));
 assert(parentHome.includes("card.label==='Coach Relationships'?'/parent/connections?view=coaches'"));
 console.log('Parent Connections: compact school rows, read-only coach list, scoped offer tabs and direct navigation checks passed.');
+
+const parentOfferReview=read('components/ParentOfferReview.tsx');
+assert(parentOffers.includes('ranks={ranks}')&&parentOffers.includes('loadParentRecruitingPlan(athleteId,isPreview)')&&parentOffers.includes('additionalConsiderations={additionalConsiderations}'));
+assert(parentOfferReview.includes('data-parent-recorded-offers')&&parentOfferReview.includes('data-parent-unified-deadlines')&&parentOfferReview.includes('<details key={o.id}')&&parentOfferReview.includes('offerTotals(o)')&&parentOfferReview.includes('deadlineRows(offers,today)')&&parentOfferReview.includes('sortOffersByRank')&&parentOfferReview.includes('showDocuments&&<OfferDocumentAccess athleteId={athleteId} offerId={o.id} readOnly/>'));
+assert(compactConnections.includes('schoolInfo?.logo_url')&&compactConnections.includes('!nested&&relationship&&<RecruitingStagePill'));
+console.log('Parent offer and Connections polish checks passed.');
