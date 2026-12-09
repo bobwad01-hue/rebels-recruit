@@ -91,8 +91,8 @@ console.log('Parent import-only write permissions and follow-up labeling regress
 
 assert.match(accessRequestPage,/title=\{isParent\?"Access":isAdvisor\?"Organization Access":"Organization & Athlete Access"\}/);
 assert.match(accessRequestPage,/r\.role==="parent"&&r\.status==="approved"&&!!r\.athlete_user_id/);
-assert.ok(accessRequestPage.indexOf('Connected Athletes (')<accessRequestPage.indexOf('Connect Another Athlete'));
-assert.ok(accessRequestPage.includes('href={`/players/${id}?athlete=${id}`}')&&accessRequestPage.includes('href={`/parent?athlete=${id}`}'));
+assert.ok(accessRequestPage.includes('Connected Athletes (')&&accessRequestPage.includes('Connect to an Athlete')&&accessRequestPage.includes('data-parent-connected-athletes'));
+assert.ok(!accessRequestPage.includes('View Player 360°')&&!accessRequestPage.includes('View Athlete Home')&&accessRequestPage.includes('href={`/parent?athlete=${id}`}')&&accessRequestPage.includes('View Recruiting Overview'));
 assert.ok(accessRequestPage.includes('Only the athlete can restore access.')&&accessRequestPage.includes('Your athlete must approve your access.')&&accessRequestPage.includes('loadFailed ?'));
 assert.ok(accessRequestApi.includes('.eq("parent_user_id", user.id)')&&accessRequestApi.includes('status: p.status === "active" ? "approved" : p.status')&&accessRequestApi.includes('visibleRequests.filter(isActiveParent)')&&accessRequestApi.includes('...(isActiveParent(r)?{athlete_class_year:'));
 console.log('Parent Athlete Access active connections, scoped metadata and navigation checks passed.');
@@ -110,3 +110,9 @@ assert(parentNavSource.includes("parentAthlete?")&&parentNavSource.includes("par
 assert(!parentHome.includes('Manage Athletes'));
 assert(appShell.includes("parentNav.filter((x:any)=>['Home','Connections','Journey','Calendar'].includes(x[1]))"));
 console.log('Parent sidebar order, Access label and preserved mobile shortcuts checks passed.');
+
+assert.ok(accessRequestPage.includes('eyebrow={isParent?undefined:')&&accessRequestPage.includes('Add Athlete</button>')&&accessRequestPage.includes('athleteDialog.current.showModal()')&&accessRequestPage.includes('aria-labelledby="connect-athlete-title"'));
+assert.ok(accessRequestPage.includes('type="email" required')&&accessRequestPage.includes('athleteEmail:athleteEmail.trim()')&&accessRequestPage.includes('athleteRequestError&&')&&accessRequestPage.includes('onCancel={e=>{if(busy)e.preventDefault()}}'));
+assert.ok(accessRequestPage.includes('athleteDialog.current?.close();setAthleteEmail("")')&&accessRequestPage.includes('!isParent&&(!isAdvisor||requestOpen)')&&!accessRequestPage.includes('Return to Home →')&&!accessRequestPage.includes('>Refresh</button>'));
+assert.ok(accessRequestPage.includes('action:"cancel",requestId:r.id')&&accessRequestPage.includes('Only the athlete can restore access.')&&accessRequestPage.includes('loadFailed ?'));
+console.log('Parent Access compact athlete rows, accessible add-athlete modal and existing approval workflows checks passed.');
