@@ -22,23 +22,31 @@ body:has(a[href="/events"][aria-current="page"]) main,body:has(a[href="/game-pla
 }
 .btn.rr-email-send:disabled svg { color: #475569 !important; }
 
-/* Discovery card actions: content-sized desktop buttons, comfortable mobile hit targets. */
-.btn.rr-school-card-action {
+/* Discovery card actions: fit the three actions in one row when space allows.
+   Higher specificity keeps the authenticated shell's general button styling from
+   overriding compact school-card controls. Existing wrapping remains responsive. */
+.rr-app-shell .btn.rr-school-card-action,
+.rr-app-shell .rr-school-card-compare {
   width: auto;
   min-width: 0;
   min-height: 32px;
-  padding: 5px 10px;
-  gap: 5px;
+  padding: 5px 6px;
+  gap: 4px;
   font-size: 12px;
   line-height: 1.2;
   border-radius: 8px;
   flex: 0 0 auto;
+  white-space: nowrap;
 }
-@media(max-width:640px){.btn.rr-school-card-action{min-height:44px;padding:8px 12px}}
-
-/* Match the compact Add School / Pass actions without changing selected compare colors. */
-.rr-school-card-compare{min-height:32px;padding:5px 10px;gap:5px;font-size:12px;line-height:1.2;border-radius:8px;flex:0 0 auto;white-space:nowrap}
-@media(max-width:640px){.rr-school-card-compare{min-height:44px;padding:8px 12px}}
+.rr-app-shell .rr-school-card-compare svg { flex-shrink: 0; }
+@media(max-width:640px){
+  .rr-app-shell .btn.rr-school-card-action,
+  .rr-app-shell .rr-school-card-compare {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 8px 12px;
+  }
+}
 
 /* Shared recruiting stage palette; text remains the primary stage indicator. */
 .rr-stage-researching{--stage-bg:#f1f5f9;--stage-fg:#475569;--stage-border:#cbd5e1}
