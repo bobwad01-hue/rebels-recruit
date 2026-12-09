@@ -83,24 +83,17 @@ const days = (d: any) =>
     : "";
 const REPORTS: Report[] = [
   {
-    id: "weekly",
-    title: "Weekly Recruiting Action Report",
-    description:
-      "Current recruiting priorities, open Next Steps and players needing attention for weekly check-ins.",
-    icon: CheckSquare,
-  },
-  {
     id: "players",
     title: "Player Recruiting Summary",
     description:
-      "One row per player with Connections, Journey, Next Steps, events and recruiting activity.",
+      "One row per player with recruiting progress, workload, recent activity and suggested focus.",
     icon: Users,
   },
   {
     id: "journey",
-    title: "Recruiting Journey Report",
+    title: "School Relationships",
     description:
-      "Current school-by-school stage, relationship activity and next step.",
+      "School-by-school recruiting stage, player interest, coach coverage, activity and next step.",
     icon: Flag,
   },
   {
@@ -133,25 +126,9 @@ const REPORTS: Report[] = [
   },
   {
     id: "archived",
-    title: "Archived / All-Time Relationships",
+    title: "Archived Relationships",
     description: "Stopped-pursuing schools with preserved history, regardless of Relationship Scope.",
     icon: History,
-  },
-  {
-    id: "organization",
-    title: "Organization Recruiting Overview",
-    description:
-      "Executive player-by-player view of recruiting progress and workload.",
-    ownerOnly: true,
-    icon: Users,
-  },
-  {
-    id: "school_interest",
-    title: "School Interest Report",
-    description:
-      "Schools attracting multiple organization players and their furthest stages.",
-    ownerOnly: true,
-    icon: School,
   },
   {
     id: "outcomes",
@@ -162,25 +139,14 @@ const REPORTS: Report[] = [
   },
   {
     id: "workbook",
-    title: "Complete Organization Recruiting Report",
+    title: "Recruiting Activity & Relationships",
     description:
-      "Multi-sheet workbook covering players, Connections, communication, Next Steps, events and outcomes.",
-    ownerOnly: true,
+      "Complete multi-sheet workbook of all available focused reports, using the current report filters.",
     multi: true,
     icon: FileSpreadsheet,
   },
 ];
 const REPORT_DEPS: Record<string, Dataset[]> = {
-  weekly: [
-    "profiles",
-    "athleteProfiles",
-    "schools",
-    "coaches",
-    "interactions",
-    "reminders",
-    "tasks",
-    "events",
-  ],
   players: [
     "profiles",
     "athleteProfiles",
@@ -191,23 +157,12 @@ const REPORT_DEPS: Record<string, Dataset[]> = {
     "tasks",
     "events",
   ],
-  journey: ["profiles", "schools", "coaches", "interactions"],
+  journey: ["profiles", "athleteProfiles", "schools", "coaches", "interactions"],
   coaches: ["profiles", "schools", "coaches"],
   communication: ["profiles", "interactions"],
   next_moves: ["profiles", "reminders", "tasks"],
   events: ["profiles", "events"],
   archived: ["profiles", "schools"],
-  organization: [
-    "profiles",
-    "athleteProfiles",
-    "schools",
-    "coaches",
-    "interactions",
-    "reminders",
-    "tasks",
-    "events",
-  ],
-  school_interest: ["profiles", "schools"],
   outcomes: ["profiles", "athleteProfiles", "schools"],
   workbook: [
     "profiles",
@@ -260,6 +215,8 @@ export default function Exports() {
   const [preview, setPreview] = useState<{
       report: Report;
       sheets: Sheet[];
+      download?: () => void;
+      description?: string;
     } | null>(null),
     [sheetIndex, setSheetIndex] = useState(0),
     [missingProfilesOpen,setMissingProfilesOpen]=useState(false);
@@ -589,13 +546,17 @@ export default function Exports() {
         Division: s.division || "",
         Conference: s.conference || "",
         State: s.state || "",
+        "Class Year": am.get(String(x.athlete_user_id))?.class_year || "",
         "Journey Stage": normalizeJourneyStage(x.status),
+        "Coach Relationships": coaches.filter(c=>String(c.athlete_user_id)===String(x.athlete_user_id)&&c.college_id===x.college_id&&!c.archived_at).length,
+        "Recorded Activity": interactions.filter(i=>String(i.athlete_user_id)===String(x.athlete_user_id)&&i.college_id===x.college_id).length,
+        "Last Initiator": ii.filter(i=>i.date===last).sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)))[0]?.initiated_by||"",
         "Last Activity Date": last || "",
         "Days Since Activity": days(last),
         "Next Step": next,
         Archived: x.archived_at ? "Yes" : "No",
       };
-    });
+    }).sort((a,b)=>String(a.School).localeCompare(String(b.School))||String(a.Player).localeCompare(String(b.Player)));
   }
   function coachRows() {
     return coaches
@@ -727,15 +688,6 @@ export default function Exports() {
         Reason: cleanDisplayNote(x.archived_reason),
       }));
   }
-  function schoolInterestRows() {
-    return colleges.filter(schoolOK).map((x) => {
-      const school=one(x.colleges)||{}, athleteId=String(x.athlete_user_id);
-      const relCoaches=coaches.filter(c=>String(c.athlete_user_id)===athleteId&&c.college_id===x.college_id&&!c.archived_at);
-      const relInts=interactions.filter(i=>String(i.athlete_user_id)===athleteId&&i.college_id===x.college_id);
-      const dated=relInts.filter(i=>i.date_precision==="exact"&&i.date).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-      return {School:school.name||"",Division:school.division||"",Conference:school.conference||"",Player:name(athleteId),Team:team(athleteId),"Class Year":am.get(athleteId)?.class_year||"","Journey Stage":normalizeJourneyStage(x.status),"Coach Relationships":relCoaches.length,"Last Contact":dated[0]?.date||"","Last Initiator":dated[0]?.initiated_by||"","Recorded Activity":relInts.length};
-    }).sort((a,b)=>String(a.School).localeCompare(String(b.School))||String(a.Player).localeCompare(String(b.Player)));
-  }
   function outcomeRows() {
     return colleges
       .filter(
@@ -751,7 +703,7 @@ export default function Exports() {
         Division: one(x.colleges)?.division || "",
       }));
   }
-  function weeklyRows() {
+  function playerSummaryRows() {
     return playerRows().map((x) => ({
       ...x,
       "Suggested Focus":
@@ -769,22 +721,10 @@ export default function Exports() {
     const oneSheet = (name: string, title: string, rows: any[]): Sheet[] => [
       { name, title, rows },
     ];
-    if (k === "weekly")
-      return oneSheet("Weekly", "Advisor Weekly Report", weeklyRows());
-    if (k === "players" || k === "organization")
-      return oneSheet(
-        "Players",
-        k === "organization"
-          ? "Organization Recruiting Overview"
-          : "Player Recruiting Summary",
-        playerRows(),
-      );
+    if (k === "players")
+      return oneSheet("Players", "Player Recruiting Summary", playerSummaryRows());
     if (k === "journey")
-      return oneSheet(
-        "Connections",
-        "Recruiting Journey Report",
-        journeyRows(),
-      );
+      return oneSheet("Schools", "School Relationships", journeyRows());
     if (k === "coaches")
       return oneSheet("Coaches", "Coach Relationships", coachRows());
     if (k === "communication")
@@ -800,14 +740,8 @@ export default function Exports() {
     if (k === "archived")
       return oneSheet(
         "Archived",
-        "Archived / All-Time Relationships",
+        "Archived Relationships",
         archivedRows(),
-      );
-    if (k === "school_interest")
-      return oneSheet(
-        "School Interest",
-        "School Interest Report",
-        schoolInterestRows(),
       );
     if (k === "outcomes")
       return oneSheet(
@@ -816,15 +750,7 @@ export default function Exports() {
         outcomeRows(),
       );
     if (k === "workbook")
-      return [
-        ["Players", "Player Overview", playerRows()],
-        ["Connections", "Connections & Journey", journeyRows()],
-        ["Coaches", "Coach Relationships", coachRows()],
-        ["Communication", "Communication Activity", communicationRows()],
-        ["Next Steps", "Next Steps & Tasks", nextMoveRows()],
-        ["Events", "Events & Attendance", eventRows()],
-        ["Commitments", "Recruiting Outcomes", outcomeRows()],
-      ].map(([name, title, rows]: any) => ({ name, title, rows }));
+      return REPORTS.filter(r=>!r.multi&&(!r.ownerOnly||owner)).flatMap(r=>sheets(r.id));
     return [];
   }
   function validateSheets(ss: Sheet[]) {
@@ -904,14 +830,14 @@ export default function Exports() {
       }),
       a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `rebels-recruit-${safe(REPORTS.find((r) => r.id === kind)?.title || kind)}-${today()}.xlsx`;
+    a.download = `rltnl-${safe(REPORTS.find((r) => r.id === kind)?.title || kind)}-${today()}.xlsx`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 500);
   }
   const unavailable = (r: Report) => [
     ...new Set((REPORT_DEPS[r.id] || []).filter((d) => warnings[d])),
   ];
-  async function run(kind: string, format: "xlsx" | "csv") {
+  async function run(kind: string, format: "xlsx" | "csv", snapshot?: Sheet[]) {
     const report = REPORTS.find((r) => r.id === kind);
     if (!report || (report.ownerOnly && !owner)) return;
     if (readOnlyPreview || invalidDates) return;
@@ -925,7 +851,7 @@ export default function Exports() {
     setBusy(`${kind}-${format}`);
     setMsg("");
     try {
-      const ss = sheets(kind);
+      const ss = snapshot ?? sheets(kind);
       validateSheets(ss);
       const count = ss.reduce((n, s) => n + s.rows.length, 0);
       if (!count) {
@@ -936,9 +862,9 @@ export default function Exports() {
       else {
         if (report.multi)
           throw new Error(
-            "The complete organization report is a multi-sheet Excel workbook. Download Excel for the full report.",
+            "The complete report is a multi-sheet Excel workbook. Download Excel for the full report.",
           );
-        csv(`rebels-recruit-${safe(ss[0].name)}-${today()}.csv`, ss[0].rows);
+        csv(`rltnl-${safe(ss[0].name)}-${today()}.csv`, ss[0].rows);
       }
       setMsg("Report prepared successfully.");
     } catch (e) {
@@ -1001,7 +927,7 @@ export default function Exports() {
           title="Reports"
           subtitle={
             owner
-              ? "Create organization-wide recruiting reports, review the data before downloading and export only what you need."
+              ? "Review and export organization recruiting data."
               : "Create recruiting reports for the players you advise."
           }
         />
@@ -1039,13 +965,9 @@ export default function Exports() {
           </div>
         )}
         {missingProfileCount > 0 && (
-          <div className="mb-5">
-            <StatePanel
-              tone="warning"
-              title="Some players have not completed their recruiting profile"
-              description={`${missingProfileCount} accessible player${missingProfileCount === 1 ? " is" : "s are"} still included in organization reports, but profile-only fields such as class year may be blank.`}
-              action={<button className="btn" onClick={()=>setMissingProfilesOpen(true)}>View Players</button>}
-            />
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
+            <p className="text-sm text-amber-900"><strong>{missingProfileCount} incomplete recruiting profile{missingProfileCount===1?"":"s"}.</strong> Players remain included; profile-only fields may be blank.</p>
+            <button className="btn !min-h-[32px] !px-3 !py-1 text-xs" onClick={()=>setMissingProfilesOpen(true)}>View Players</button>
           </div>
         )}
         {!accessibleIds.length ? (
@@ -1055,13 +977,13 @@ export default function Exports() {
           />
         ) : (
           <>
-            <section className="card p-5 mb-6">
+            <section className="card p-5 mb-5">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet size={19} />
                 <h2 className="font-black text-lg">Report Filters</h2>
               </div>
               <p className="muted text-sm mt-1">
-                Choose the players, timeframe and recruiting context you want included. Date Range filters activity, due dates, events and archive dates; current-state summaries remain snapshots.
+                Choose the recruiting context for the reports. Filters apply where relevant; current-state summaries remain snapshots.
               </p>
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
                 <Select
@@ -1182,6 +1104,7 @@ export default function Exports() {
                 {msg}
               </div>
             )}
+            <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3"><h2 className="font-black text-xl">Focused Reports</h2><p className="muted text-xs">Preview or download individual datasets.</p></div>
             <div className="grid md:grid-cols-2 gap-4">
               {visible.map((r) => {
                 const I = r.icon,
@@ -1189,14 +1112,16 @@ export default function Exports() {
                   blocked = missing.length > 0;
                 return (
                   <section
+                    id={r.multi?"recruiting-intelligence":undefined}
                     key={r.id}
-                    className={`card p-5 flex flex-col ${r.multi ? "md:col-span-2" : ""} ${blocked ? "opacity-75" : ""}`}
+                    className={`card p-5 flex flex-col scroll-mt-4 ${r.multi ? "md:col-span-2 border-slate-300" : ""} ${blocked ? "opacity-75" : ""}`}
                   >
                     <div className="flex gap-3 flex-1">
                       <div className="h-10 w-10 shrink-0 rounded-xl bg-slate-100 flex items-center justify-center">
                         <I size={20} />
                       </div>
                       <div>
+                        {r.multi&&<div className="rr-eyebrow !mb-1">COMPLETE REPORT</div>}
                         <h3 className="font-black text-lg">{r.title}</h3>
                         <p className="muted text-sm mt-1">{r.description}</p>
                         {blocked && (
@@ -1250,10 +1175,11 @@ export default function Exports() {
                         </button>
                       )}
                     </div>
+                    {r.multi&&(role==="advisor"||role==="admin"&&!!reportOrgId)&&!readOnlyPreview&&<div className="mt-5 pt-4 border-t"><RecruitingIntelligenceExport endpoint={role==="admin"?"/api/organization/recruiting-intelligence?organizationId="+encodeURIComponent(reportOrgId):"/api/advisors/intelligence"} reportCard key={intelligenceAthlete||"all"} selectedAthlete={intelligenceAthlete} allowedAthleteIds={accessibleIds} athleteOptions={accessibleIds.map(id=>({id,name:name(id)}))} onPreview={(ss,download,description)=>{setSheetIndex(0);setPreview({report:{...r,title:"Recruiting Activity & Relationships · ChatGPT-ready export"},sheets:ss,download,description})}}/></div>}
                   </section>
                 );
               })}
-              {(role==="advisor"||role==="admin"&&!!reportOrgId)&&!readOnlyPreview&&<div id="recruiting-intelligence" className="scroll-mt-4 flex"><RecruitingIntelligenceExport endpoint={role==="admin"?"/api/organization/recruiting-intelligence?organizationId="+encodeURIComponent(reportOrgId):"/api/advisors/intelligence"} reportCard key={intelligenceAthlete||"all"} selectedAthlete={intelligenceAthlete} allowedAthleteIds={accessibleIds} athleteOptions={accessibleIds.map(id=>({id,name:name(id)}))}/></div>}
+              
             </div>
           </>
         )}
@@ -1285,7 +1211,7 @@ export default function Exports() {
                   {preview.report.title} Preview
                 </h2>
                 <p className="muted text-sm">
-                  Current filters. Review the rows before downloading.
+                  {preview.description||"Current filters. Review the rows before downloading."}
                 </p>
               </div>
               <button
@@ -1317,11 +1243,12 @@ export default function Exports() {
                   {(active?.rows.length || 0) > 50 ? " | first 50 shown" : ""}
                 </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2 flex-wrap">
+                {preview.download?<button className="btn btn-red" disabled={readOnlyPreview} onClick={preview.download}><Download size={16}/>Download Report</button>:<>
                 <button
                   className="btn btn-red"
                   disabled={readOnlyPreview || !!busy || invalidDates}
-                  onClick={() => run(preview.report.id, "xlsx")}
+                  onClick={() => run(preview.report.id, "xlsx",preview.sheets)}
                 >
                   Download Excel
                 </button>
@@ -1329,11 +1256,11 @@ export default function Exports() {
                   <button
                     className="btn"
                     disabled={readOnlyPreview || !!busy || invalidDates}
-                    onClick={() => run(preview.report.id, "csv")}
+                    onClick={() => run(preview.report.id, "csv",preview.sheets)}
                   >
                     Download CSV
                   </button>
-                )}
+                )}</>}
               </div>
             </div>
             <div className="flex-1 overflow-auto">

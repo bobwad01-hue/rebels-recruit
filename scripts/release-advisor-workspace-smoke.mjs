@@ -24,13 +24,18 @@ console.log('Advisor QA: Recruiting Emails, consolidated access, scoped Next Ste
 
 const reports=read('app/exports/page.tsx'),exporter=read('components/RecruitingIntelligenceExport.tsx');
 assert(board.includes('min-w-[980px]')&&board.includes('76px_64px_64px')&&board.includes('>Class Year</SortHead>')&&board.includes('>Position</SortHead>')&&board.includes('{!advisorWorkspace&&!adminWorkspace&&<div className="text-center">Activity</div>}')&&board.includes('{!advisorWorkspace&&!adminWorkspace&&<div className="flex justify-center"><button type="button"'));
-assert(reports.includes('resolveStaffAthleteScope(c,user.id,me')&&reports.includes('id="recruiting-intelligence"')&&reports.includes('allowedAthleteIds={accessibleIds}')&&reports.includes('role==="advisor"||role==="admin"&&!!reportOrgId'));
+assert(reports.includes('resolveStaffAthleteScope(c,user.id,me')&&reports.includes('id={r.multi?"recruiting-intelligence":undefined}')&&reports.includes('allowedAthleteIds={accessibleIds}')&&reports.includes('role==="advisor"||role==="admin"&&!!reportOrgId'));
 assert(exporter.includes('athleteOptions.filter(a=>allowedAthleteIds.includes(a.id))')&&exporter.includes('allowed.has(a.id)&& (!targetId||a.id===targetId)'));
 assert(!shell.includes("'/insights','/intelligence','/exports'].includes(path)"));
 console.log('Restored Advisor table, visible Reports navigation, and scoped intelligence report checks passed.');
 
-assert(reports.indexOf('Report Filters</h2>')<reports.indexOf('id="recruiting-intelligence"')&&reports.indexOf('{visible.map((r)')<reports.indexOf('id="recruiting-intelligence"')&&reports.includes('<RecruitingIntelligenceExport endpoint=')&&reports.includes('reportCard key='));
-assert(exporter.includes('Recruiting Activity &amp; Relationships')&&exporter.includes('Report Filters above do not apply.'));
+assert(reports.indexOf('Report Filters</h2>')<reports.indexOf('id={r.multi?"recruiting-intelligence":undefined}')&&reports.indexOf('{visible.map((r)')<reports.indexOf('id={r.multi?"recruiting-intelligence":undefined}')&&reports.includes('<RecruitingIntelligenceExport endpoint=')&&reports.includes('reportCard key=')&&reports.includes('onPreview={(ss,download,description)'));
+assert(exporter.includes('ChatGPT-ready export')&&exporter.includes('Report Filters above do not apply.')&&exporter.includes('Preview Report')&&exporter.includes('onPreview(sheets,save,'));
+const reportIds=[...reports.slice(reports.indexOf('const REPORTS:'),reports.indexOf('const REPORT_DEPS:')).matchAll(/id: "([^"]+)"/g)].map(m=>m[1]);
+assert.deepEqual(reportIds,['players','journey','coaches','communication','next_moves','events','archived','outcomes','workbook']);
+assert(reports.includes('playerSummaryRows()')&&reports.includes('"Suggested Focus"')&&reports.includes('"Recorded Activity"')&&reports.includes('"Last Initiator"'));
+assert(reports.includes('REPORTS.filter(r=>!r.multi&&(!r.ownerOnly||owner)).flatMap(r=>sheets(r.id))')&&reports.includes('snapshot ?? sheets(kind)'));
+assert(exporter.includes("if(format!=='md')sheets.push")&&exporter.includes("if(format!=='csv')sheets.push"));
 assert(conn.includes("advanced?'':'btn-red'")&&!conn.includes("schoolGroups.length+' schools':coachGroups.length+' coaches'"));
 console.log('Advisor report collection, simplified Big Board and prominent relationship analysis checks passed.');
 
