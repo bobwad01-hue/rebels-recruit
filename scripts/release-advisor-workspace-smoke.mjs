@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const home=read('app/advisors/page.tsx'),board=read('app/organization/recruiting-board/page.tsx'),intel=read('app/intelligence/page.tsx'),conn=read('components/StaffConnectionsBoard.tsx'),shell=read('components/AppShell.tsx');
 assert(home.includes('if(unifiedAdvisor)return <RecruitingBoard/>'));
-assert(board.includes('setAdvisorWorkspace(advisorOnly)')&&board.includes("!advisorWorkspace&&view==='warroom'")&&board.includes('label:"Big Board"')&&board.includes('label:"Next Steps"')&&board.includes('label:"Insights"'));
+assert(board.includes('setAdvisorWorkspace(advisorOnly)')&&board.includes("!consolidated&&view==='warroom'")&&board.includes('label:"Big Board"')&&board.includes('label:"Next Steps"')&&board.includes('label:"Insights"'));
 assert(board.includes('Assigned Athletes')&&board.includes('Overdue Next Steps')&&board.includes("!['offer','momentum'].includes")&&board.includes('Offer deadline approaching'));
 assert(board.includes('limit={7}')&&board.includes('allowedAthleteIds={scopedIds}')&&board.includes('AdvisorWorkspaceContext.Provider'));
 assert(board.includes("mineQuery.eq('organization_id',m.organization_id)")&&board.includes(".eq('advisor_user_id',user.id).eq('status','active')")&&board.includes("c.rpc('my_team_admin_athlete_ids')"));
@@ -23,13 +23,22 @@ assert(intel.includes('groupedSchools')&&intel.includes('workspace?.section===\'
 console.log('Advisor QA: Recruiting Emails, consolidated access, scoped Next Steps, ranked school connections and export dialog verified.');
 
 const reports=read('app/exports/page.tsx'),exporter=read('components/RecruitingIntelligenceExport.tsx');
-assert(board.includes('min-w-[980px]')&&board.includes('76px_64px_64px')&&board.includes('>Class Year</SortHead>')&&board.includes('>Position</SortHead>')&&board.includes('{!advisorWorkspace&&<div className="text-center">Activity</div>}')&&board.includes('{!advisorWorkspace&&<div className="flex justify-center"><button type="button"'));
-assert(reports.includes('resolveStaffAthleteScope(c,user.id,me')&&reports.includes('id="recruiting-intelligence"')&&reports.includes('allowedAthleteIds={accessibleIds}')&&reports.includes('role==="advisor"&&!readOnlyPreview'));
+assert(board.includes('min-w-[980px]')&&board.includes('76px_64px_64px')&&board.includes('>Class Year</SortHead>')&&board.includes('>Position</SortHead>')&&board.includes('{!advisorWorkspace&&!adminWorkspace&&<div className="text-center">Activity</div>}')&&board.includes('{!advisorWorkspace&&!adminWorkspace&&<div className="flex justify-center"><button type="button"'));
+assert(reports.includes('resolveStaffAthleteScope(c,user.id,me')&&reports.includes('id="recruiting-intelligence"')&&reports.includes('allowedAthleteIds={accessibleIds}')&&reports.includes('role==="advisor"||role==="admin"&&!!reportOrgId'));
 assert(exporter.includes('athleteOptions.filter(a=>allowedAthleteIds.includes(a.id))')&&exporter.includes('allowed.has(a.id)&& (!targetId||a.id===targetId)'));
 assert(!shell.includes("'/insights','/intelligence','/exports'].includes(path)"));
 console.log('Restored Advisor table, visible Reports navigation, and scoped intelligence report checks passed.');
 
-assert(reports.indexOf('Report Filters</h2>')<reports.indexOf('id="recruiting-intelligence"')&&reports.indexOf('{visible.map((r)')<reports.indexOf('id="recruiting-intelligence"')&&reports.includes('<RecruitingIntelligenceExport reportCard'));
+assert(reports.indexOf('Report Filters</h2>')<reports.indexOf('id="recruiting-intelligence"')&&reports.indexOf('{visible.map((r)')<reports.indexOf('id="recruiting-intelligence"')&&reports.includes('<RecruitingIntelligenceExport endpoint=')&&reports.includes('reportCard key='));
 assert(exporter.includes('Recruiting Activity &amp; Relationships')&&exporter.includes('Report Filters above do not apply.'));
 assert(conn.includes("advanced?'':'btn-red'")&&!conn.includes("schoolGroups.length+' schools':coachGroups.length+' coaches'"));
 console.log('Advisor report collection, simplified Big Board and prominent relationship analysis checks passed.');
+
+const adminNav=shell.slice(shell.indexOf('const leaderNav='),shell.indexOf('const teamAdminNav='));
+assert.deepEqual([...adminNav.matchAll(/\['[^']+','([^']+)',/g)].map(m=>m[1]),['Home','Find Schools','Connections','Journey','Calendar','Messages','Reports','Access']);
+assert(board.includes('!teamAdminMode&&!supportOrg&&m.role===\'admin\'')&&board.includes('label:"Teams"')&&board.includes('OrganizationOverview onTeam=')&&board.includes('matchesTeamFilter(workspaceTeam,r.teamIds)'));
+const teams=read('app/organization/OrganizationCommandCenter.tsx'),setup=read('app/organization/setup/page.tsx'),history=read('app/organization/recruiting-history/page.tsx');
+assert(teams.includes('Unassigned athletes')&&teams.includes('aria-sort=')&&teams.includes('Open Big Board for '));
+assert(setup.includes('section==="requests"')&&setup.includes('section==="onboarding"')&&setup.includes('AccessReviewQueue')&&history.includes('Import Team History'));
+assert(read('app/advisors/activity/page.tsx').includes('Recruiting Emails')&&reports.includes('/api/organization/recruiting-intelligence?organizationId='));
+console.log('Organization Admin navigation, team board, management and scoped reporting checks passed.');

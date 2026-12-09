@@ -47,7 +47,7 @@ type Organization = {
 };
 const empty = { name: "", branchName: "", city: "", state: "", organizationType: "" };
 export default function OrganizationSetup() {
-  const params=useSearchParams();const router=useRouter();const previewReadOnly=!!params.get("previewRole");
+  const params=useSearchParams();const router=useRouter();const previewReadOnly=!!params.get("previewRole");const section=params.get("section")||"teams";
   const [organizations, setOrganizations] = useState<Organization[]>([]),
     [canCreate,setCanCreate]=useState(false),
     [selected, setSelected] = useState(""),
@@ -254,15 +254,16 @@ export default function OrganizationSetup() {
       <div className="max-w-5xl mx-auto px-4 sm:px-5 md:px-8 py-6">
         <PageHeader
           eyebrow={canCreate?"PLATFORM SETUP":"ADMIN SETTINGS"}
-          title="Teams & Staff"
+          title={canCreate||previewReadOnly||!params.has("section")?"Teams & Staff":"Access"}
           subtitle="Manage organization details, team rosters, onboarding links and staff roles in one place."
           action={
             <Link href={canCreate ? "/platform-admin/organizations" : "/organization"} className="btn">
               <ArrowLeft size={16} />
-              {canCreate ? "All Organizations" : "Organization"}
+              {canCreate ? "All Organizations" : "Home"}
             </Link>
           }
         />
+        {!canCreate&&!previewReadOnly&&params.has("section")&&<nav aria-label="Organization management" className="flex flex-wrap gap-5 border-b mb-5 text-sm font-bold"><Link href="/organization/setup?section=teams" className={section==="teams"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="teams"?"page":undefined}>Teams &amp; Staff</Link><Link href="/organization/setup?section=onboarding" className={section==="onboarding"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="onboarding"?"page":undefined}>Onboarding</Link><Link href="/organization/setup?section=requests" className={section==="requests"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="requests"?"page":undefined}>Access Requests</Link><Link href="/organization/recruiting-history" className={section==="history"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="history"?"page":undefined}>Recruiting History</Link><Link href="/access-requests" className={section==="mine"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="mine"?"page":undefined}>My Access</Link></nav>}
         {error && (
           <div
             role="alert"
@@ -294,10 +295,10 @@ export default function OrganizationSetup() {
                 </select>
               </div>
             )}
-            {org&&<section className="card p-5 sm:p-6 mb-5"><div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><div className="rr-eyebrow">ORGANIZATION</div><h2 className="text-2xl font-black">{org.name}{org.branch_name?` · ${org.branch_name}`:""}</h2><p className="muted text-sm mt-1">{[org.city,org.state].filter(Boolean).join(", ")}</p></div><div className="flex gap-2"><button className="btn" onClick={()=>setOrgEditOpen(true)} disabled={previewReadOnly}><Settings2 size={15}/>Edit Organization</button><button className="btn" disabled={!org.canManageStaff||previewReadOnly} onClick={()=>setStaffOpen(true)}><UserCog size={15}/>Manage Admins & Staff</button></div></div></section>}
-            {org && <AccessReviewQueue organizationId={org.id} teams={org.teams || []} readOnly={previewReadOnly} />}
-            {org&&!previewReadOnly&&<OrganizationOnboarding teams={org.teams||[]} roster={org.roster||[]} staff={org.staff||[]}/>}
-            {!creating && org && (
+            {org&&(canCreate||previewReadOnly||!params.has("section")||section==="teams")&&<section className="card p-5 sm:p-6 mb-5"><div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"><div><div className="rr-eyebrow">ORGANIZATION</div><h2 className="text-2xl font-black">{org.name}{org.branch_name?` · ${org.branch_name}`:""}</h2><p className="muted text-sm mt-1">{[org.city,org.state].filter(Boolean).join(", ")}</p></div><div className="flex gap-2"><button className="btn" onClick={()=>setOrgEditOpen(true)} disabled={previewReadOnly}><Settings2 size={15}/>Edit Organization</button><button className="btn" disabled={!org.canManageStaff||previewReadOnly} onClick={()=>setStaffOpen(true)}><UserCog size={15}/>Manage Admins & Staff</button></div></div></section>}
+            {org && (canCreate||previewReadOnly||!params.has("section")||section==="requests") && <AccessReviewQueue organizationId={org.id} teams={org.teams || []} readOnly={previewReadOnly} />}
+            {org&&!previewReadOnly&&(canCreate||!params.has("section")||section==="onboarding")&&<OrganizationOnboarding teams={org.teams||[]} roster={org.roster||[]} staff={org.staff||[]}/>}
+            {!creating && org && (canCreate||previewReadOnly||!params.has("section")||section==="teams"||section==="onboarding") && (
               <>
                 <section className="card p-5 sm:p-6">
                   <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3"><div><div className="rr-eyebrow">TEAMS</div><h2 className="font-black text-lg">Teams & Access</h2><p className="muted text-sm mt-1">Manage each team's roster, parent links, advisors and onboarding from one place.</p></div></div>

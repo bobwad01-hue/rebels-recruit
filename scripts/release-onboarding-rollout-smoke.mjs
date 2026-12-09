@@ -10,5 +10,5 @@ assert.ok(read('components/AccessReviewQueue.tsx').includes('source==="link"?"/a
 assert.ok(setup.includes('action==="rotateTeamSignup"')&&setup.includes('token:randomUUID(),signup_code:familySignupCode()')&&setup.includes('.eq("team_id",teamId).eq("role","family").eq("active",true)')&&setup.includes('scope?.team_ids?.includes(teamId)'));
 assert.ok(setup.includes('.in("athlete_user_id",scopedAthleteIds)')&&setup.includes('profile_completed_at')&&counts.includes('Expected roster sizes are not configured')&&counts.includes('profile?.profile_completed_at'));
 assert.ok(checklist.includes('rltnl:onboarding:v1:')&&checklist.includes('sp.has("previewRole")')&&checklist.includes('Skip for Now')&&checklist.includes('s.completed===undefined'));
-for(const p of ['app/parent/page.tsx','app/advisors/page.tsx','app/organization/page.tsx'])assert.ok(read(p).includes('<RoleGettingStarted'));
+for(const p of ['app/parent/page.tsx','app/advisors/page.tsx','app/organization/recruiting-board/page.tsx'])assert.ok(read(p).includes('<RoleGettingStarted'));
 console.log('Invitation-only onboarding, role routing, scoped roster counts, safe code replacement and getting-started source checks passed.');

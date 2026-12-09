@@ -15,6 +15,7 @@ import {
   RECRUITING_JOURNEY,
   normalizeJourneyStage,
 } from "@/lib/recruiting-journey";
+import { UNASSIGNED_TEAM } from "@/lib/advisor-team-scope";
 import { cleanDisplayNote } from "@/lib/display-notes";
 
 import { resolveStaffOrganizationContext } from "@/lib/owner-preview";
@@ -47,7 +48,8 @@ type AccountAction = {
   teams: string;
 };
 
-export default function OrganizationCommandCenter() {
+export default function OrganizationCommandCenter({onTeam}:{onTeam?:(id:string)=>void}={}) {
+  const [teamSort,setTeamSort]=useState<{key:"name"|"athletes"|"relationships"|"needsAttention"|"overdue";dir:1|-1}>({key:"athletes",dir:-1});
   const c = createClient();
   const [me, setMe] = useState<any>(null),
     [members, setMembers] = useState<any[]>([]),
@@ -429,7 +431,7 @@ export default function OrganizationCommandCenter() {
   );
   const recruitingByTeam = useMemo(() => {
     const activeAthletes = new Set(athletes.map((a: any) => a.user_id));
-    return accountTeams
+    const result = accountTeams
       .filter((team: any) => team.organization_id === me?.organization_id)
       .map((team: any) => {
         const ids = [...new Set([
@@ -442,7 +444,10 @@ export default function OrganizationCommandCenter() {
         const withoutCoaches = ids.filter((id) => !teamCoaches.some((c: any) => c.athlete_user_id === id));
         const needingAttention = new Set([...withoutCoaches, ...teamOverdue.map((item: any) => item.athlete_user_id)]);
         return { id: team.id, name: team.name, age: team.age_group, ids, attentionIds: ids.filter((id) => needingAttention.has(id)), otherIds: ids.filter((id) => !needingAttention.has(id)), withoutCoachIds: withoutCoaches, overdueIds: [...new Set(teamOverdue.map((item: any) => item.athlete_user_id))], relationships: teamCoaches.length, overdue: teamOverdue.length, needsAttention: needingAttention.size, withoutCoaches: withoutCoaches.length };
-      }).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
+      });
+    const assigned=new Set(result.flatMap(t=>t.ids));const ids=[...activeAthletes].filter(id=>!assigned.has(id));
+    if(ids.length){const teamCoaches=coaches.filter(c=>ids.includes(c.athlete_user_id)),teamOverdue=overdue.filter(t=>ids.includes(t.athlete_user_id)),withoutCoachIds=ids.filter(id=>!teamCoaches.some(c=>c.athlete_user_id===id)),overdueIds=[...new Set(teamOverdue.map(t=>t.athlete_user_id))],attentionIds=[...new Set([...withoutCoachIds,...overdueIds])];result.push({id:UNASSIGNED_TEAM,name:"Unassigned athletes",age:null,ids,attentionIds,otherIds:ids.filter(id=>!attentionIds.includes(id)),withoutCoachIds,overdueIds,relationships:teamCoaches.length,overdue:teamOverdue.length,needsAttention:attentionIds.length,withoutCoaches:withoutCoachIds.length});}
+    return result;
   }, [accountTeams, accountTeamMembers, accountAthletes, athletes, me?.organization_id, coaches, overdue]);
   const filteredActivity = useMemo(
     () =>
@@ -693,125 +698,26 @@ export default function OrganizationCommandCenter() {
           </div>,
           document.body,
         )}
-      {tab!=="overview"&&<div className="mb-4 flex items-center justify-between gap-3 rounded-xl border bg-slate-50 p-3"><button className="btn" onClick={()=>setTab("overview")}>← Back to Organizational Health</button><span className="text-xs font-bold uppercase tracking-wide text-slate-500">{tabLabel(tab)}</span></div>}
-      {tab === "overview" && (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
-          <section className="card flex flex-col p-4 sm:p-5">
-            <h2 className="font-black text-lg">Organizational Health</h2>
-            <p className="muted text-sm mt-1">
-              See recruiting activity and follow-through at a glance. Open a metric to review the athletes behind it.
-            </p>
-            <div className="mt-auto grid grid-cols-1 gap-2 pt-4 sm:grid-cols-2 xl:grid-cols-3">
-              {[
-                ["Recruitable Players", athletes.length, "players" as Tab],
-                [
-                  "Activity Last 7 Days",
-                  activityAvailable
-                    ? activity.filter((a) => {
-                        const d = exactDate(a);
-                        if (!d) return false;
-                        const activityDate = new Date(`${d}T12:00:00`).getTime();
-                        return Date.now() - activityDate <= 7 * 86400000;
-                      }).length
-                    : "—",
-                  "activity" as Tab,
-                ],
-                ["Advisors / Staff", advisors.length, "advisors" as Tab],
-                ["Overdue Next Steps", overdue.length, "players" as Tab],
-                ["Players Without Coaches", noCoach.length, "players" as Tab],
-              ].map(([label, value, dest]) => (
-                <button
-                  type="button"
-                  key={String(label)}
-                  onClick={() => setTab(dest as Tab)}
-                  className="group flex min-w-0 items-center justify-between gap-2 rounded-lg border bg-white px-3 py-2 text-left hover:border-slate-400 hover:bg-slate-50"
-                >
-                  <span>
-                    <span className="block text-[11px] font-bold leading-tight text-slate-500">{label === "Recruitable Players" ? <span className="whitespace-nowrap">Recruitable Players</span> : label === "Activity Last 7 Days" ? <span className="whitespace-nowrap text-[10px]">Activity Last 7 Days</span> : label}</span>
-                    <span className="block text-lg font-black leading-tight text-slate-900">{value}</span>
-                  </span>
-                  <ArrowRight size={13} className="opacity-40 group-hover:opacity-100" />
-                </button>
-              ))}
-            </div>
-          </section>
-
-          <section className="card flex flex-col p-4 sm:p-5">
-            <h2 className="font-black text-lg">Where Relationships Stand</h2>
-            <p className="muted text-sm mt-1">
-              Open a stage to review its relationships.
-            </p>
-            <div className="mt-auto grid grid-cols-2 gap-2 pt-4 sm:grid-cols-4">
-              {RECRUITING_JOURNEY.map((stage) => (
-                <Link
-                  href={`/advisors/colleges?stage=${encodeURIComponent(stage)}`}
-                  className="group flex items-center justify-between gap-2 rounded-md border bg-white px-2.5 py-1.5 text-xs hover:border-slate-400 hover:bg-slate-50"
-                  key={stage}
-                >
-                  <RecruitingStagePill stage={stage}/>
-                  <span className="flex items-center gap-1">
-                    <b>{stageCount(stage)}</b>
-                    <ArrowRight size={13} className="opacity-40 group-hover:opacity-100" />
-                  </span>
-                </Link>
-              ))}
-            </div>
-          </section>
+      {tab!=="overview"&&<div className="mb-4 flex items-center justify-between gap-3 rounded-xl border bg-slate-50 p-3"><button className="btn" onClick={()=>setTab("overview")}>← Back to Teams</button><span className="text-xs font-bold uppercase tracking-wide text-slate-500">{tabLabel(tab)}</span></div>}
+      {tab === "overview" && <>
+        <div className="grid grid-cols-2 sm:grid-cols-5 divide-x rounded-xl border bg-white overflow-hidden">
+        {[
+          ["Recruitable Athletes",athletes.length,"players"],
+          ["Activity Last 7 Days",activityAvailable?activity.filter(a=>{const d=exactDate(a);return !!d&&Date.now()-new Date(d+"T12:00:00").getTime()<=7*86400000}).length:"—","activity"],
+          ["Advisors / Staff",advisors.length,"advisors"],
+          ["Overdue Next Steps",overdue.length,"players"],
+          ["Without Coach Relationships",noCoach.length,"players"]
+        ].map(([label,value,dest])=><button type="button" key={String(label)} onClick={()=>setTab(dest as Tab)} className="px-3 py-3 text-left hover:bg-slate-50"><span className="block text-xs font-semibold text-slate-600">{label}</span><span className="block text-2xl font-black tabular-nums">{value}</span></button>)}
         </div>
-      )}
-      {tab === "overview" && (
-        <section className="card mt-4 overflow-hidden">
-          <div className="border-b px-4 py-4 sm:px-5">
-            <h2 className="font-black text-lg">Recruiting by Team</h2>
-            <p className="muted text-sm mt-1">Team-level recruiting coverage and follow-through. Select a team to see its athletes.</p>
-          </div>
-          {recruitingByTeam.length ? (
-            <div className="divide-y">
-              {recruitingByTeam.map((team) => (
-                <div key={team.id}>
-                  <button type="button" aria-expanded={expandedTeamId === team.id} onClick={() => setExpandedTeamId(expandedTeamId === team.id ? null : team.id)} className="w-full px-4 py-3 sm:px-5 text-left hover:bg-slate-50">
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_auto] sm:items-center">
-                      <div className="col-span-2 sm:col-span-1 min-w-0"><div className="font-black">{team.name}</div>{team.age && <div className="muted text-xs">{team.age}</div>}</div>
-                      {([["Athletes",team.ids.length],["Coach Relationships",team.relationships],["Need Attention",team.needsAttention],["Overdue",team.overdue]] as const).map(([label,value])=><div key={label}><div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">{label}</div><div className="text-base font-black">{value}</div></div>)}
-                      <ArrowRight size={16} className={`hidden sm:block text-slate-400 transition-transform ${expandedTeamId === team.id ? "rotate-90" : ""}`}/>
-                    </div>
-                  </button>
-                  {expandedTeamId === team.id && (
-                    <div className="border-t bg-slate-50 px-4 py-3 sm:px-5">
-                      <div className="space-y-4">
-                        <div>
-                          <h3 className="text-sm font-black text-slate-900">Needs Attention ({team.attentionIds.length})</h3>
-                          <p className="text-xs text-slate-500 mt-1">Athletes without coach relationships or with overdue Next Steps.</p>
-                          <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                            {team.attentionIds.length ? team.attentionIds.map((id: string) => (
-                              <Link key={id} href={`/players/${id}`} className="flex items-center justify-between gap-3 rounded-lg border border-amber-200 bg-white px-3 py-2 hover:border-amber-400">
-                                <span className="min-w-0">
-                                  <span className="block text-sm font-bold text-slate-900">{pm.get(id)?.full_name || "Athlete"}</span>
-                                  <span className="block text-xs text-amber-800">{[team.withoutCoachIds.includes(id) ? "No coach relationships" : "", team.overdueIds.includes(id) ? "Overdue Next Steps" : ""].filter(Boolean).join(" · ")}</span>
-                                </span>
-                                <ArrowRight size={14} className="shrink-0 text-slate-400"/>
-                              </Link>
-                            )) : <p className="text-sm text-slate-600">No athletes currently meet these attention criteria.</p>}
-                          </div>
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-black text-slate-900">Other Athletes ({team.otherIds.length})</h3>
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            {team.otherIds.length ? team.otherIds.map((id: string) => (
-                              <Link key={id} href={`/players/${id}`} className="rounded-lg border bg-white px-3 py-2 text-sm font-semibold hover:border-slate-400">{pm.get(id)?.full_name || "Athlete"} <ArrowRight size={12} className="inline"/></Link>
-                            )) : <span className="text-sm text-slate-500">No other athletes on this team.</span>}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          ) : <p className="px-5 py-6 text-sm text-slate-500">No active teams found for this organization.</p>}
-          <p className="border-t px-4 py-3 sm:px-5 text-xs text-slate-500">Athletes on multiple teams appear in each relevant team, but organization totals count each athlete once.</p>
+        <section className="card overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b"><h2 className="font-black text-lg">Recruiting by Team</h2><span className="text-xs text-slate-500">Select a team to view its Big Board</span></div>
+          <div className="overflow-x-auto"><table className="w-full min-w-[690px] text-sm"><thead className="bg-slate-50 text-xs text-slate-600"><tr>{([["name","Team"],["athletes","Athletes"],["relationships","Coach Relationships"],["needsAttention","Need Attention"],["overdue","Overdue"]] as const).map(([key,label])=><th key={key} aria-sort={teamSort.key===key?(teamSort.dir===1?"ascending":"descending"):"none"} className={key==="name"?"px-4 py-3 text-left":"px-3 py-3 text-center"}><button type="button" className="font-bold" onClick={()=>setTeamSort(s=>({key,dir:s.key===key?(s.dir===1?-1:1):key==="name"?1:-1}))}>{label} {teamSort.key===key?(teamSort.dir===1?"▲":"▼"):"↕"}</button></th>)}<th className="w-10"/></tr></thead><tbody className="divide-y">
+          {[...recruitingByTeam].sort((a,b)=>{const k=teamSort.key;return (k==="name"?a.name.localeCompare(b.name):k==="athletes"?a.ids.length-b.ids.length:a[k]-b[k])*teamSort.dir||a.name.localeCompare(b.name)}).map(team=><tr key={team.id} className="hover:bg-slate-50"><td className="px-4 py-2.5"><button type="button" className="text-left font-bold hover:text-red-700 hover:underline" onClick={()=>onTeam?onTeam(team.id):window.location.assign("/organization?view=board&team="+encodeURIComponent(team.id))}>{team.name}</button>{team.age&&<span className="block text-xs text-slate-500">{team.age}</span>}</td><td className="text-center tabular-nums">{team.ids.length}</td><td className="text-center tabular-nums">{team.relationships}</td><td className={`text-center tabular-nums ${team.needsAttention?"font-bold text-amber-700":""}`}>{team.needsAttention}</td><td className={`text-center tabular-nums ${team.overdue?"font-bold text-red-700":""}`}>{team.overdue}</td><td className="px-3"><button type="button" aria-label={"Open Big Board for "+team.name} onClick={()=>onTeam?onTeam(team.id):window.location.assign("/organization?view=board&team="+encodeURIComponent(team.id))}><ArrowRight size={15}/></button></td></tr>)}
+          </tbody></table></div>
+          {!recruitingByTeam.length&&<p className="px-4 py-4 text-sm text-slate-500">No active teams found.</p>}
+          <p className="border-t px-4 py-2 text-xs text-slate-500">Athletes on multiple teams appear in each relevant team; organization totals count each athlete once. Need Attention means no recorded coach relationships or overdue follow-through.</p>
         </section>
-      )}
+      </>}
       {tab === "players" && (
         <section className="card p-4 sm:p-5">
           <Header

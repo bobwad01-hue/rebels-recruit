@@ -229,7 +229,7 @@ export default function Exports() {
     [msg, setMsg] = useState(""),
     [role, setRole] = useState("advisor"),
     [readOnlyPreview,setReadOnlyPreview]=useState(false),
-    [orgName, setOrgName] = useState("Rebels"),[intelligenceAthlete,setIntelligenceAthlete]=useState("");
+    [reportOrgId,setReportOrgId]=useState(""),[orgName, setOrgName] = useState("RLTNL"),[intelligenceAthlete,setIntelligenceAthlete]=useState("");
   const [accessibleIds, setAccessibleIds] = useState<string[]>([]),
     [warnings, setWarnings] = useState<Partial<Record<Dataset, string>>>({});
   const [profiles, setProfiles] = useState<any[]>([]),
@@ -284,7 +284,7 @@ export default function Exports() {
       if (me?.error) throw me.error;
       if(qs.get("previewRole")&&!me?.preview)throw new Error("This report preview is unavailable.");
       const resolved=await resolveStaffAthleteScope(c,user.id,me,window.localStorage.getItem("rr-active-view"));
-      setRole(resolved.role);
+      setRole(resolved.role);setReportOrgId(me?.organization_id||"");
       setReadOnlyPreview(Boolean(me?.preview));
       setOrgName(one(me?.organizations)?.name || "RLTNL");
       const athleteIds=resolved.ids;
@@ -1253,7 +1253,7 @@ export default function Exports() {
                   </section>
                 );
               })}
-              {role==="advisor"&&!readOnlyPreview&&<div id="recruiting-intelligence" className="scroll-mt-4 flex"><RecruitingIntelligenceExport reportCard key={intelligenceAthlete||"all"} selectedAthlete={intelligenceAthlete} allowedAthleteIds={accessibleIds} athleteOptions={accessibleIds.map(id=>({id,name:name(id)}))}/></div>}
+              {(role==="advisor"||role==="admin"&&!!reportOrgId)&&!readOnlyPreview&&<div id="recruiting-intelligence" className="scroll-mt-4 flex"><RecruitingIntelligenceExport endpoint={role==="admin"?"/api/organization/recruiting-intelligence?organizationId="+encodeURIComponent(reportOrgId):"/api/advisors/intelligence"} reportCard key={intelligenceAthlete||"all"} selectedAthlete={intelligenceAthlete} allowedAthleteIds={accessibleIds} athleteOptions={accessibleIds.map(id=>({id,name:name(id)}))}/></div>}
             </div>
           </>
         )}
