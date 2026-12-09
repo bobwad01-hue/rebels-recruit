@@ -107,5 +107,11 @@ console.log('Parent Connections: compact school rows, read-only coach list, scop
 const parentOfferReview=read('components/ParentOfferReview.tsx');
 assert(parentOffers.includes('ranks={ranks}')&&parentOffers.includes('loadParentRecruitingPlan(athleteId,isPreview)')&&parentOffers.includes('additionalConsiderations={additionalConsiderations}'));
 assert(parentOfferReview.includes('data-parent-recorded-offers')&&parentOfferReview.includes('data-parent-unified-deadlines')&&parentOfferReview.includes('<details key={o.id}')&&parentOfferReview.includes('offerTotals(o)')&&parentOfferReview.includes('deadlineRows(offers,today)')&&parentOfferReview.includes('sortOffersByRank')&&parentOfferReview.includes('showDocuments&&<OfferDocumentAccess athleteId={athleteId} offerId={o.id} readOnly/>'));
-assert(compactConnections.includes('schoolInfo?.logo_url')&&compactConnections.includes('!nested&&relationship&&<RecruitingStagePill'));
+assert(compactConnections.includes('schoolInfo?.logo_url')&&compactConnections.includes('relationship&&<RecruitingStagePill')&&compactConnections.includes('data-coach-stage-column')&&compactConnections.includes('data-coach-contact-column'));
 console.log('Parent offer and Connections polish checks passed.');
+
+assert(compactConnections.includes('sm:w-[108px]')&&compactConnections.includes('sm:w-[144px]'));
+assert(parentOfferReview.includes('data-parent-four-year-net')&&parentOfferReview.includes('Est. 4-year net')&&parentOfferReview.includes('money(t.fourYear)')&&parentOfferReview.includes('lg:hidden col-span-2 grid grid-cols-2 sm:grid-cols-4'));
+for(const heading of ['Offer Overview','College Costs & Scholarships','Net Costs & Financial Resources','Scholarship Conditions & Renewal','Athletic Opportunity & School Fit'])assert(parentOfferReview.includes('title="'+heading+'"'));
+assert(parentOfferReview.includes('prose?"font-normal leading-relaxed":"font-semibold"')&&parentOfferReview.includes('title="Scholarship Conditions & Renewal" prose')&&parentOfferReview.includes('data-parent-offer-detail-section'));
+console.log('Parent Connections final polish: aligned coach columns, four-year summary and grouped readable offer details.');
