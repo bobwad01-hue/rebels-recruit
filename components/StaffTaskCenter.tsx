@@ -10,7 +10,7 @@ import {createClient} from '@/lib/supabase-browser';
 type Mode='individual'|'group'|'all';
 type Group={id:string;name:string;memberIds:string[]};
 
-export default function StaffTaskCenter({assignOpen,onAssignOpen}:{assignOpen:boolean;onAssignOpen:(value:boolean)=>void}){
+export default function StaffTaskCenter({assignOpen,onAssignOpen,allowedAthleteIds,embedded=false}:{assignOpen:boolean;onAssignOpen:(value:boolean)=>void;allowedAthleteIds?:string[];embedded?:boolean}){
  const c=createClient();
  const [me,setMe]=useState<any>(null),[orgId,setOrgId]=useState('');
  const [players,setPlayers]=useState<any[]>([]),[tasks,setTasks]=useState<any[]>([]),[reminders,setReminders]=useState<any[]>([]),[groups,setGroups]=useState<Group[]>([]);
@@ -25,12 +25,13 @@ export default function StaffTaskCenter({assignOpen,onAssignOpen}:{assignOpen:bo
  async function load(){
   setLoading(true);setLoadError('');setWarnings([]);
   const {data:{user},error:authError}=await c.auth.getUser();if(authError){setLoadError('We could not verify your account. Please try again.');setLoading(false);return}if(!user){setLoadError('Sign in to manage player Next Steps.');setLoading(false);return}setMe(user);
-  const om=await resolveStaffOrganizationContext(c,user.id,new URLSearchParams(window.location.search));
+  const om=await resolveStaffOrganizationContext(c,user.id,new URLSearchParams(window.location.search));if(embedded&&om&&localStorage.getItem('rr-active-view')==='advisor')om.role='advisor';
   if(!om||om.error||om.preview||!['owner','admin','advisor'].includes(om.role)){setLoadError('Active staff access is required to manage Next Steps.');setLoading(false);return}setOrgId(om.organization_id);
   const {data:members,error:membersError}=await c.from('organization_members').select('user_id,role').eq('organization_id',om.organization_id).eq('status','active');if(membersError){setLoadError('The organization roster could not be loaded.');setLoading(false);return}
   let pids:string[]=[];
   if(['owner','admin'].includes(om.role))pids=(members||[]).filter((m:any)=>m.role==='athlete').map((m:any)=>String(m.user_id));
   else{const {data:rels,error:relsError}=await c.from('athlete_advisor_assignments').select('athlete_user_id').eq('advisor_user_id',user.id).eq('organization_id',om.organization_id).eq('status','active');if(relsError){setLoadError('Your assigned players could not be loaded.');setLoading(false);return}pids=[...new Set<string>((rels||[]).map((x:any)=>String(x.athlete_user_id)))];}
+  if(allowedAthleteIds){const permitted=new Set(allowedAthleteIds);pids=pids.filter(id=>permitted.has(id));}
   let advisorScope:Awaited<ReturnType<typeof loadAdvisorTeamScope>>|null=null;
   if(om.role==='advisor'){try{advisorScope=await loadAdvisorTeamScope(c,user.id,pids,om.organization_id)}catch{setLoadError('Your team filters could not be verified.');setLoading(false);return}}
   const [{data:profiles,error:profilesError},{data:teamRows,error:teamError},{data:tm,error:tmError}]=await Promise.all([pids.length?c.from('profiles').select('id,full_name,email').in('id',pids):Promise.resolve({data:[],error:null}),advisorScope?Promise.resolve({data:advisorScope.teams,error:null}):c.from('teams').select('id,name').eq('organization_id',om.organization_id).is('archived_at',null).order('name'),advisorScope?Promise.resolve({data:advisorScope.members,error:null}):pids.length?c.from('team_members').select('team_id,user_id').in('user_id',pids):Promise.resolve({data:[],error:null})]);

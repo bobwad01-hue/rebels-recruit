@@ -250,7 +250,8 @@ export default function AdvisorAccessPage() {
   return (
     <AppShell>
       <div className="max-w-6xl mx-auto px-4 sm:px-5 md:px-8 py-5 sm:py-6">
-        <PageHeader title="Player Access" subtitle="Manage access to your athletes." action={!previewReadOnly&&!loading&&!loadError&&viewerId?<button type="button" className="btn btn-red" disabled={Boolean(busy)} onClick={openRequest}><UserPlus size={17}/>Request Access</button>:undefined}/>
+        <PageHeader title="Access" subtitle="Manage access to your athletes." action={!previewReadOnly&&!loading&&!loadError&&viewerId?<button type="button" className="btn btn-red" disabled={Boolean(busy)} onClick={openRequest}><UserPlus size={17}/>Request Access</button>:undefined}/>
+        {!previewReadOnly&&<nav aria-label="Access views" className="flex gap-5 border-b mb-4 text-sm font-semibold"><Link href="/advisors/access" aria-current="page" className="border-b-2 border-red-600 text-red-700 py-2">Athlete Access</Link><Link href="/access-requests" className="py-2 text-slate-600 hover:text-red-700">Organization Access</Link></nav>}
         {loadError ? (
           <div role="alert" className="card border-red-200 bg-red-50 p-5">
             <div className="font-black">Player access could not be loaded</div>

@@ -132,7 +132,7 @@ function Communications() {
 
   return <AppShell><div className="mx-auto max-w-7xl px-4 py-6 sm:px-5 md:px-8">
     <header className="flex flex-wrap items-start justify-between gap-3 mb-5">
-      <div className="min-w-0"><h1 className="rr-section-title">Communications</h1><p className="rr-section-subtitle">Recorded athlete and college coach conversations.</p></div>
+      <div className="min-w-0"><h1 className="rr-section-title">Recruiting Emails</h1><p className="rr-section-subtitle">Recorded athlete and college coach conversations.</p></div>
       <button type="button" className="btn text-sm" aria-expanded={showPreferences} aria-controls="communication-alerts" onClick={() => setShowPreferences(v => !v)}><Bell size={16}/> Manage Alerts</button>
     </header>
     {showPreferences && <section id="communication-alerts" className="rounded-2xl border bg-white p-4 mb-5"><h2 className="font-black text-base">Communication alerts</h2>

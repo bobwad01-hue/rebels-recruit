@@ -12,3 +12,12 @@ assert(conn.includes('setCompact(!adminView)')&&conn.includes('Relationship anal
 const nav=shell.slice(shell.indexOf('const advisorNav='),shell.indexOf('const advisorOrgNav='));
 assert(!nav.includes('Recruiting HQ')&&!nav.includes("'Insights'")&&!nav.includes("'Reports'")&&nav.includes("'Home'")&&nav.includes("'Find Schools'"));
 console.log('Advisor unified workspace, scoped views, attention classification, retained actions and navigation checks passed.');
+
+const emails=read('app/advisors/communications/page.tsx'),access=read('app/advisors/access/page.tsx'),orgAccess=read('app/access-requests/page.tsx'),tasks=read('components/StaffTaskCenter.tsx');
+assert(nav.includes("'Recruiting Emails'")&&nav.includes("'Access'")&&!nav.includes("'Player Access'"));
+assert(emails.includes('>Recruiting Emails</h1>')&&emails.includes('Needs Follow-Through'));
+assert(access.includes('aria-label="Access views"')&&orgAccess.includes('aria-label="Access views"'));
+assert(board.includes('Top Ranked Schools')&&board.includes('AdvisorRowActions')&&board.includes('!advisorWorkspace&&!previewReadOnly&&managing')&&board.includes('<StaffTaskCenter')&&board.includes('AdvisorExportDialog'));
+assert(tasks.includes('pids=pids.filter(id=>permitted.has(id))')&&conn.includes('connectionTabs.slice(0,2)')&&conn.includes('relationshipMatch')&&conn.includes('Rank #'));
+assert(intel.includes('groupedSchools')&&intel.includes('workspace?.section===\'next\'')&&intel.includes('Math.max(1,...Object.values(journeyCounts).map(Number))'));
+console.log('Advisor QA: Recruiting Emails, consolidated access, scoped Next Steps, ranked school connections and export dialog verified.');

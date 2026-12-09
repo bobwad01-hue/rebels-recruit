@@ -89,7 +89,7 @@ assert.match(parentImportRpc,/GRANT EXECUTE ON FUNCTION public.parent_import_rec
 assert.match(player360,/Suggested Recruiting Follow-Ups/,'Player 360 keeps suggestions distinct from actual Next Steps');
 console.log('Parent import-only write permissions and follow-up labeling regression checks passed');
 
-assert.match(accessRequestPage,/title=\{isParent\?"Access":isAdvisor\?"Organization Access":"Organization & Athlete Access"\}/);
+assert.match(accessRequestPage,/title=\{isParent\|\|isAdvisor\?"Access":"Organization & Athlete Access"\}/);
 assert.match(accessRequestPage,/r\.role==="parent"&&r\.status==="approved"&&!!r\.athlete_user_id/);
 assert.ok(accessRequestPage.includes('Connected Athletes (')&&accessRequestPage.includes('Connect to an Athlete')&&accessRequestPage.includes('data-parent-connected-athletes'));
 assert.ok(!accessRequestPage.includes('View Player 360°')&&!accessRequestPage.includes('View Athlete Home')&&accessRequestPage.includes('href={`/parent?athlete=${id}`}')&&accessRequestPage.includes('View Recruiting Overview'));
@@ -111,7 +111,7 @@ assert(!parentHome.includes('Manage Athletes'));
 assert(appShell.includes("parentNav.filter((x:any)=>['Home','Connections','Journey','Calendar'].includes(x[1]))"));
 console.log('Parent sidebar order, Access label and preserved mobile shortcuts checks passed.');
 
-assert.ok(accessRequestPage.includes('eyebrow={isParent?undefined:')&&accessRequestPage.includes('Add Athlete</button>')&&accessRequestPage.includes('athleteDialog.current.showModal()')&&accessRequestPage.includes('aria-labelledby="connect-athlete-title"'));
+assert.ok(accessRequestPage.includes('eyebrow={isParent||isAdvisor?undefined:')&&accessRequestPage.includes('Add Athlete</button>')&&accessRequestPage.includes('athleteDialog.current.showModal()')&&accessRequestPage.includes('aria-labelledby="connect-athlete-title"'));
 assert.ok(accessRequestPage.includes('type="email" required')&&accessRequestPage.includes('athleteEmail:athleteEmail.trim()')&&accessRequestPage.includes('athleteRequestError&&')&&accessRequestPage.includes('onCancel={e=>{if(busy)e.preventDefault()}}'));
 assert.ok(accessRequestPage.includes('athleteDialog.current?.close();setAthleteEmail("")')&&accessRequestPage.includes('!isParent&&(!isAdvisor||requestOpen)')&&!accessRequestPage.includes('Return to Home →')&&!accessRequestPage.includes('>Refresh</button>'));
 assert.ok(accessRequestPage.includes('action:"cancel",requestId:r.id')&&accessRequestPage.includes('Only the athlete can restore access.')&&accessRequestPage.includes('loadFailed ?'));
