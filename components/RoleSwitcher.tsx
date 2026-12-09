@@ -42,7 +42,7 @@ export default function RoleSwitcher({activeRole,platformView=false}:{activeRole
   window.location.assign(role==='admin'&&teamAdminOnly?'/advisors':homes[role]||'/dashboard');
  }
  return <div className="mb-2 rounded-xl border bg-slate-50 p-2">
-  <div className="px-2 pb-1 text-[10px] font-black uppercase tracking-[.12em] text-slate-400">Switch View</div>
+  <div title="Use one account to switch between your authorized roles." className="px-2 pb-1 text-[10px] font-black uppercase tracking-[.12em] text-slate-400">Switch View</div>
   {superOwner&&<button type="button" onClick={()=>choose('super_owner')} aria-current={platformView?'true':undefined} className={`w-full rounded-lg px-2.5 py-2 text-left text-xs font-bold ${platformView?'bg-white text-slate-950 shadow-sm':'text-slate-600 hover:bg-white'}`}>Super Owner</button>}
   {roles.map(r=><button type="button" key={r} onClick={()=>choose(r)} aria-current={!platformView&&activeRole===r?'true':undefined} className={`w-full rounded-lg px-2.5 py-2 text-left text-xs font-bold ${!platformView&&activeRole===r?'bg-white text-slate-950 shadow-sm':'text-slate-600 hover:bg-white'}`}>{r==='admin'&&teamAdminOnly?'Team Admin':labels[r]||r}</button>)}
  </div>;

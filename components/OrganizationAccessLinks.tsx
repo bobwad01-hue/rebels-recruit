@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Check, Copy, ShieldCheck } from "lucide-react";
+import { Check, Copy, ShieldCheck, RotateCcw } from "lucide-react";
 
 type Team = { id: string; name: string; age_group?: string | null; archived_at?: string | null };
 type AccessLink = {
@@ -15,6 +15,7 @@ export default function OrganizationAccessLinks({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
+  const [rotating,setRotating]=useState("");const [message,setMessage]=useState("");
 
   async function load() {
     if (readOnly) return;
@@ -35,6 +36,15 @@ export default function OrganizationAccessLinks({
   }
   useEffect(() => { setLinks([]); setError(""); setCopied(""); if (!readOnly) void load(); }, [organizationId, readOnly]);
 
+  async function rotate(team:Team,link:AccessLink){
+    if(readOnly||rotating||!window.confirm("Replace the signup link and code for "+team.name+"? Previously shared links and codes will stop working. Existing members keep their access."))return;
+    setRotating(link.id);setError("");setMessage("");
+    try{
+      const r=await fetch("/api/organization/setup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"rotateTeamSignup",organizationId,teamId:team.id,linkId:link.id})});
+      const d=await r.json();if(!r.ok)throw Error(d.error||"Could not replace the signup link.");
+      setLinks(old=>old.filter(l=>l.id!==link.id));setCopied("");await load();setMessage("Signup link and code replaced. Share the new invitation with your team.");
+    }catch(e){setError(e instanceof Error?e.message:"Could not replace the signup link.");}finally{setRotating("")}
+  }
   async function copy(value: string, key: string) {
     try {
       await navigator.clipboard.writeText(value);
@@ -50,6 +60,7 @@ export default function OrganizationAccessLinks({
     <h2 className="font-black text-lg">Team Signup Links & Codes</h2>
     <p className="muted text-sm mt-1">Each team has one reusable signup link and code for both Athletes and Parents/Guardians. The link opens signup with the team already selected. Existing members use their current account.</p>
     {error && <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm font-semibold text-red-700">{error}</div>}
+    {message&&<p role="status" className="mt-3 text-sm font-semibold text-green-700">{message}</p>}
     {loading && !links.length && <div className="mt-5 rounded-xl border bg-slate-50 p-4 text-sm font-semibold text-slate-600">Loading team signup codes…</div>}
     {!readOnly && !!links.length && <div className="mt-5 space-y-3">
       {teams.filter(t => !t.archived_at).map(team => {
@@ -67,6 +78,7 @@ export default function OrganizationAccessLinks({
               <button className="btn px-3 py-2 text-xs" disabled={!family?.signup_code} onClick={() => family?.signup_code && copy(family.signup_code, family.id + ":code")}>
                 {copied === family?.id + ":code" ? <Check size={14}/> : <Copy size={14}/>} Copy Team Code
               </button>
+              <button type="button" className="btn px-3 py-2 text-xs" disabled={!family||!!rotating||loading} onClick={()=>family&&rotate(team,family)}><RotateCcw size={14}/>{rotating===family?.id?"Replacing…":"Replace Code & Link"}</button>
             </div>
           </div>
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">

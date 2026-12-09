@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes,randomUUID } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase-server";
 import { createAdminClient } from "@/lib/supabase-admin";
@@ -101,15 +101,21 @@ export async function GET() {
       .in("id", ids)
       .order("name");
     if (error) throw new Error(error.message);
-    const teamIds=[...new Set((organizations||[]).flatMap((o:any)=>(o.teams||[]).map((t:any)=>t.id)))];
-    const [{data:teamMembers},{data:teamRoles},{data:orgRoles},{data:parentLinks}]=await Promise.all([
-      teamIds.length?admin.from("team_members").select("team_id,user_id").in("team_id",teamIds):Promise.resolve({data:[] as any[]}),
-      teamIds.length?admin.from("team_user_roles").select("team_id,user_id,role,status").in("team_id",teamIds).eq("status","active"):Promise.resolve({data:[] as any[]}),
-      admin.from("organization_user_roles").select("organization_id,user_id,role,status").in("organization_id",ids).eq("status","active"),
-      admin.from("parent_guardian_access").select("parent_user_id,athlete_user_id,status").eq("status","active")
+    const teamIds=[...new Set((organizations||[]).flatMap((o:any)=>(o.teams||[]).filter((t:any)=>{const scope:any=scopeByOrg.get(String(o.id));return scope?.organization_admin!==false||scope?.team_ids?.includes(String(t.id))}).map((t:any)=>t.id)))];
+    const orgAdminIds=ids.filter(id=>(scopeByOrg.get(String(id)) as any)?.organization_admin!==false);
+    const [membersResult,teamRolesResult,orgRolesResult]=await Promise.all([
+      teamIds.length?admin.from("team_members").select("team_id,user_id").in("team_id",teamIds):Promise.resolve({data:[] as any[],error:null}),
+      teamIds.length?admin.from("team_user_roles").select("team_id,user_id,role,status").in("team_id",teamIds).eq("status","active"):Promise.resolve({data:[] as any[],error:null}),
+      orgAdminIds.length?admin.from("organization_user_roles").select("organization_id,user_id,role,status").in("organization_id",orgAdminIds).eq("status","active"):Promise.resolve({data:[] as any[],error:null})
     ]);
-    const allUserIds=[...new Set([...(organizations||[]).flatMap((o:any)=>(o.organization_members||[]).map((m:any)=>m.user_id)),...(teamMembers||[]).map((x:any)=>x.user_id),...(teamRoles||[]).map((x:any)=>x.user_id),...(parentLinks||[]).flatMap((x:any)=>[x.parent_user_id,x.athlete_user_id])])];
-    const {data:staffProfiles}=allUserIds.length?await admin.from("profiles").select("id,full_name,email").in("id",allUserIds):{data:[] as any[]};
+    if(membersResult.error||teamRolesResult.error||orgRolesResult.error)throw Error("Could not load the scoped onboarding roster.");
+    const teamMembers=membersResult.data||[],teamRoles=teamRolesResult.data||[],orgRoles=orgRolesResult.data||[];
+    const scopedAthleteIds=[...new Set([...teamMembers.map((m:any)=>m.user_id),...teamRoles.filter((r:any)=>r.role==="athlete").map((r:any)=>r.user_id)])];
+    const {data:parentLinks,error:parentError}=scopedAthleteIds.length?await admin.from("parent_guardian_access").select("parent_user_id,athlete_user_id,status").eq("status","active").in("athlete_user_id",scopedAthleteIds):{data:[],error:null};
+    if(parentError)throw Error("Could not load approved parent connections.");
+    const allUserIds=[...new Set([...(organizations||[]).filter((o:any)=>orgAdminIds.includes(o.id)).flatMap((o:any)=>(o.organization_members||[]).map((m:any)=>m.user_id)),...teamMembers.map((x:any)=>x.user_id),...teamRoles.map((x:any)=>x.user_id),...(parentLinks||[]).flatMap((x:any)=>[x.parent_user_id,x.athlete_user_id])])];
+    const {data:staffProfiles,error:staffProfileError}=allUserIds.length?await admin.from("profiles").select("id,full_name,email,profile_completed_at").in("id",allUserIds):{data:[] as any[],error:null};
+    if(staffProfileError)throw Error("Could not load member profile status.");
     const {data:staffInvites}=ids.length?await admin.from("organization_staff_invites").select("id,organization_id,email,role,organization_view_access,status,invited_at,invite_token").in("organization_id",ids).eq("status","pending"):{data:[] as any[]};
     const staffById=new Map((staffProfiles||[]).map((p:any)=>[String(p.id),p]));
     return NextResponse.json({
@@ -226,6 +232,18 @@ export async function POST(req: NextRequest) {
         { error: "Admin access is required for this organization." },
         { status: 403 },
       );
+    if(action==="rotateTeamSignup"){
+      const teamId=String(body.teamId||""),linkId=String(body.linkId||"");
+      if(!/^[0-9a-f-]{36}$/i.test(teamId)||!/^[0-9a-f-]{36}$/i.test(linkId))return NextResponse.json({error:"Select a valid team signup link."},{status:400});
+      if(scope?.organization_admin===false&&!scope?.team_ids?.includes(teamId))return NextResponse.json({error:"You can only replace links for your assigned teams."},{status:403});
+      const{data:team,error:teamError}=await admin.from("teams").select("id").eq("id",teamId).eq("organization_id",organizationId).is("archived_at",null).maybeSingle();
+      if(teamError||!team)return NextResponse.json({error:"Active team not found."},{status:404});
+      // Replace the existing family token and code in one update; memberships are untouched.
+      const{data:rotated,error:rotateError}=await admin.from("organization_join_links").update({token:randomUUID(),signup_code:familySignupCode()}).eq("id",linkId).eq("organization_id",organizationId).eq("team_id",teamId).eq("role","family").eq("active",true).select("id").maybeSingle();
+      if(rotateError)throw Error(rotateError.message);
+      if(!rotated)return NextResponse.json({error:"Active family signup link not found."},{status:404});
+      return NextResponse.json({ok:true});
+    }
     if (action === "getJoinLinks") {
       const {data:organization,error:orgError}=await admin.from("organizations").select("id,name,teams(id,name,age_group,archived_at)").eq("id",organizationId).single();
       if(orgError)throw new Error(orgError.message);

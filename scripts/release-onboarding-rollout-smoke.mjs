@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const join=read('app/api/join/route.ts'),status=read('app/api/signup/status/route.ts'),middleware=read('middleware.ts'),callback=read('app/auth/callback/route.ts'),setup=read('app/api/organization/setup/route.ts'),checklist=read('components/RoleGettingStarted.tsx'),counts=read('components/OrganizationOnboarding.tsx');
+assert.ok(join.includes('priorTeamRole.status!=="active"')&&join.includes('ignoreDuplicates:true')&&join.includes('Staff invitation awaiting approval'));
+assert.ok(status.includes('.eq("user_id",user.id)')&&status.includes('profile.account_status==="suspended"')&&middleware.includes("pathname==='/api/signup/status'&&request.method==='GET'"));
+assert.ok(middleware.includes(".eq('role',preferred).maybeSingle()")&&callback.includes("role==='admin'&&organizationAdmin?'/organization'"));
+assert.ok(read('app/parent/connect/page.tsx').includes('Copy Athlete Signup Link')&&read('app/api/parent/connect/route.ts').includes('hasParentTeamAccess(admin, teamId, user.id)'));
+assert.ok(read('components/AccessReviewQueue.tsx').includes('source==="link"?"/api/organization/access')&&read('app/api/organization/access/route.ts').includes('RLTNL staff access approved'));
+assert.ok(setup.includes('action==="rotateTeamSignup"')&&setup.includes('token:randomUUID(),signup_code:familySignupCode()')&&setup.includes('.eq("team_id",teamId).eq("role","family").eq("active",true)')&&setup.includes('scope?.team_ids?.includes(teamId)'));
+assert.ok(setup.includes('.in("athlete_user_id",scopedAthleteIds)')&&setup.includes('profile_completed_at')&&counts.includes('Expected roster sizes are not configured')&&counts.includes('profile?.profile_completed_at'));
+assert.ok(checklist.includes('rltnl:onboarding:v1:')&&checklist.includes('sp.has("previewRole")')&&checklist.includes('Skip for Now')&&checklist.includes('s.completed===undefined'));
+for(const p of ['app/parent/page.tsx','app/advisors/page.tsx','app/organization/page.tsx'])assert.ok(read(p).includes('<RoleGettingStarted'));
+console.log('Invitation-only onboarding, role routing, scoped roster counts, safe code replacement and getting-started source checks passed.');
