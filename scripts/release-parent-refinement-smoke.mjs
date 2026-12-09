@@ -99,7 +99,7 @@ console.log('Parent Home independent overview columns, empty Next Steps layout, 
 const compactConnections=read('components/ParentConnectionsList.tsx'),parentConnectionNav=read('components/ParentConnectionsNav.tsx');
 assert(connectionCopy.includes("parentCan(ctx,'view_connections')")&&connectionCopy.includes("params.get('view')==='coaches'")&&connectionCopy.includes('hrefFor={contextHref}'));
 assert(compactConnections.includes('data-parent-compact-connections')&&compactConnections.includes('rows.sort(headCoachFirst)')&&compactConnections.includes('aria-expanded={open}')&&compactConnections.includes('aria-expanded={filters}')&&compactConnections.includes('No matching relationships')&&compactConnections.includes('coachRows.map(r=>renderCoach(r))'));
-assert(!/\\.(?:insert|update|upsert|delete)\\(|Email Coach|Stop Pursuing/.test(compactConnections));
+assert(!['.insert(','.update(','.upsert(','.delete(','Email Coach','Stop Pursuing'].some(term=>compactConnections.includes(term)));
 assert(parentConnectionNav.includes("href:'/parent/offers?view=recorded'")&&parentConnectionNav.includes('aria-current={view===t.id')&&parentOffers.includes('<ParentConnectionsNav view="offers"')&&parentOffers.includes("view==='recorded'&&!isPreview")&&parentOffers.includes('offerStageWithoutRecord'));
 assert(parentHome.includes("card.label==='Coach Relationships'?'/parent/connections?view=coaches'"));
 console.log('Parent Connections: compact school rows, read-only coach list, scoped offer tabs and direct navigation checks passed.');

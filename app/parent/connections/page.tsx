@@ -33,7 +33,7 @@ function ParentConnectionsContent(){
  const contextHref=(href:string)=>{const u=new URL(href,'https://rltnl.com');u.searchParams.set('athlete',athleteId);return addPreviewToHref(u.pathname+u.search+u.hash,preview)};
  if(loading)return <AppShell><PageFrame><div className="card p-10 text-center muted">Loading Connections...</div></PageFrame></AppShell>;
  if(!allowed||loadError)return <AppShell><PageFrame size="5xl"><StatePanel tone="error" title="Connections access unavailable" description={loadError||'Your Parent / Guardian connection is awaiting approval or has been revoked. Once approved or restored by your athlete, all Parent sections become available.'}/></PageFrame></AppShell>;
- return <AppShell><PageFrame><PageHeader title="Connections" subtitle={name+"'s school and coach relationships."}/><ParentConnectionsNav view={view} schoolCount={schools.length} coachCount={coaches.length} hrefFor={contextHref}/><ParentConnectionsList key={athleteId} schools={schools} coaches={coaches} ranks={ranks} view={view} hrefFor={contextHref}/></PageFrame></AppShell>
+ return <AppShell><PageFrame><PageHeader title="Connections" subtitle={name+"'s school and coach relationships."}/><ParentConnectionsNav view={view} schoolCount={schools.length} coachCount={coaches.length} hrefFor={contextHref}/><ParentConnectionsList key={athleteId+':'+view} schools={schools} coaches={coaches} ranks={ranks} view={view} hrefFor={contextHref}/></PageFrame></AppShell>
 }
 
 export default function ParentConnections(){return <AthleteContextBoundary page={ParentConnectionsContent}/>;}
