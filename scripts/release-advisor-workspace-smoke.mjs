@@ -42,3 +42,8 @@ assert(teams.includes('Unassigned athletes')&&teams.includes('aria-sort=')&&team
 assert(setup.includes('section==="requests"')&&setup.includes('section==="onboarding"')&&setup.includes('AccessReviewQueue')&&history.includes('Import Team History'));
 assert(read('app/advisors/activity/page.tsx').includes('Recruiting Emails')&&reports.includes('/api/organization/recruiting-intelligence?organizationId='));
 console.log('Organization Admin navigation, team board, management and scoped reporting checks passed.');
+
+assert(board.includes("setShowFilters(true)")&&board.includes('id={adminWorkspace?"admin-board-filters":undefined}')&&board.includes('!adminWorkspace&&<div className="flex items-center justify-between gap-3 mb-2"'));
+assert(board.includes('...(adminWorkspace?[]:[{value:"next" as const,label:"Next Steps"')&&board.includes("advisorWorkspace&&workspaceTab==='next'&&!previewReadOnly"));
+assert(teams.includes('max-w-[1120px]')&&teams.includes('activeSchoolKeys.has')&&intel.includes('organizationSummary')&&intel.includes('Most Ranked Schools'));
+console.log('Admin-only compact filters, organization oversight and active relationship scope checks passed.');
