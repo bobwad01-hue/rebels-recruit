@@ -62,3 +62,12 @@ assert(compareGrid.includes('flex min-h-12 w-full')&&compareGrid.includes('flex-
 assert(compareGrid.includes('About these estimates')&&compareGrid.includes('Blank amounts are unknown, not zero')&&compareGrid.includes('Cost breakdown and affordability'));
 assert(compareGrid.includes('chosen.length>=2&&<div ref={considerationsRef}')&&!compareGrid.includes('mt-auto border-t pt-3'));
 console.log('Offer comparison headers align consistently; duplicate context moved to the always-accessible considerations control.');
+
+// Summary tells the financial story in order, without changing offer totals.
+const summaryCards=compareGrid.slice(compareGrid.indexOf('<CompareSection title="Your Offer Comparison"'),compareGrid.indexOf('<CompareSection title="Annual Cost Breakdown"'));
+const summaryLabels=['Annual Gross Cost','Scholarships &amp; Grants','Annual Net Cost','Estimated 4-Year Net Cost','Additional expenses:'];
+assert(summaryLabels.every((label,i)=>summaryCards.includes(label)&&(i===0||summaryCards.indexOf(label)>summaryCards.indexOf(summaryLabels[i-1]))));
+assert(summaryCards.includes('{money(t.total)}')&&summaryCards.includes('{money(t.aid)}')&&summaryCards.includes("t.aid!==null&&t.aid>0")&&summaryCards.includes('t.coverage!==null')&&summaryCards.includes('Coverage not recorded'));
+assert(summaryCards.includes('sm:[grid-template-rows:subgrid]')&&summaryCards.includes('sm:row-span-5')&&summaryCards.includes('t.adjustedNet!==null'));
+assert(!summaryCards.includes('Four-year costs assume unchanged costs and aid.')&&compareGrid.includes('Four-year estimates assume unchanged costs and aid.'));
+console.log('Offer summary: gross cost, aid, coverage, net costs, aligned rows and retained estimate assumptions checked.');
