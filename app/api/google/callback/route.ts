@@ -3,6 +3,8 @@ import {createClient} from '@/lib/supabase-server';
 import {createAdminClient} from '@/lib/supabase-admin';
 import {encryptGoogleToken} from '@/lib/google-token-crypto';
 import {safeGoogleReturnTo} from '@/lib/google-oauth-return';
+import {isSendOnlyGmailScope} from '@/lib/gmail-feature-mode';
+import {revokeGoogleRefreshToken} from '@/lib/google-token-revoke';
 
 const STATE_COOKIE='rr_google_oauth_state';
 const SCOPES={
@@ -63,8 +65,11 @@ export async function GET(req:NextRequest){
     if(!tokenRes.ok||tokens.error)return redirect(req,'token-exchange-failed',saved.returnTo);
     if(!tokens.refresh_token)return redirect(req,'refresh-token-missing',saved.returnTo);
     if(saved.service==='gmail'&&tokens.scope&&!tokens.scope.split(/\s+/).includes('https://www.googleapis.com/auth/gmail.send'))return redirect(req,'send-permission-missing',saved.returnTo);
-    // Never save a newly exchanged token with an unexpected restricted Gmail grant.
-    if(saved.service==='gmail'&&tokens.scope?.split(/\s+/).includes('https://www.googleapis.com/auth/gmail.readonly'))return redirect(req,'unexpected-read-permission',saved.returnTo);
+    // Accept only the exact requested grant. OAuth may omit scope when unchanged.
+    if(saved.service==='gmail'&&!isSendOnlyGmailScope(tokens.scope||SCOPES[saved.service])){
+      await revokeGoogleRefreshToken(tokens.refresh_token);
+      return redirect(req,'unexpected-read-permission',saved.returnTo);
+    }
 
     const encrypted=encryptGoogleToken(tokens.refresh_token);
     const admin=createAdminClient();

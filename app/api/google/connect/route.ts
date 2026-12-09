@@ -1,6 +1,8 @@
 import {NextRequest,NextResponse} from 'next/server';
 import {createClient} from '@/lib/supabase-server';
 import {safeGoogleReturnTo} from '@/lib/google-oauth-return';
+import {createAdminClient} from '@/lib/supabase-admin';
+import {GMAIL_INBOX_MONITORING_ENABLED,isSendOnlyGmailScope} from '@/lib/gmail-feature-mode';
 
 const SCOPES={
   gmail:['https://www.googleapis.com/auth/gmail.send']
@@ -16,6 +18,15 @@ export async function GET(req:NextRequest){
   const failure=(code:string)=>{const target=new URL(safeReturnTo||'/settings',req.nextUrl.origin);target.searchParams.set('google',code);return NextResponse.redirect(target)};
   const service=req.nextUrl.searchParams.get('service') as keyof typeof SCOPES;
   if(!service||!SCOPES[service])return failure('invalid');
+
+  // Retire the older grant before replacing its saved refresh token.
+  if(service==='gmail'&&!GMAIL_INBOX_MONITORING_ENABLED){
+    try{
+      const {data,error}=await createAdminClient().from('google_workspace_tokens').select('scope').eq('user_id',user.id).eq('service','gmail').maybeSingle();
+      if(error)return failure('connection-failed');
+      if(data&&!isSendOnlyGmailScope(data.scope))return failure('legacy-grant');
+    }catch{return failure('connection-failed')}
+  }
 
   const clientId=process.env.GOOGLE_WORKSPACE_CLIENT_ID||process.env.GOOGLE_CLIENT_ID;
   if(!clientId)return failure('not-configured');

@@ -1,5 +1,6 @@
 import {createAdminClient} from '@/lib/supabase-admin';
 import {decryptGoogleToken} from '@/lib/google-token-crypto';
+import {GMAIL_INBOX_MONITORING_ENABLED,isSendOnlyGmailScope} from '@/lib/gmail-feature-mode';
 
 type Service='gmail'|'calendar';
 type GoogleTokenResponse={access_token?:string;expires_in?:number;scope?:string;token_type?:string;error?:string;error_description?:string};
@@ -17,6 +18,8 @@ export async function getGoogleAccessToken(userId:string,service:Service){
     .maybeSingle();
   if(error)throw new Error('Could not load the Google connection.');
   if(!data)throw new Error(`${service==='gmail'?'Gmail':'Google Calendar'} is not connected.`);
+
+  if(service==='gmail'&&!GMAIL_INBOX_MONITORING_ENABLED&&!isSendOnlyGmailScope(data.scope))throw new Error('Disconnect and revoke your previous Gmail authorization, then reconnect for sending only.');
 
   const refreshToken=decryptGoogleToken(data.refresh_token_ciphertext,data.refresh_token_iv,data.refresh_token_tag);
   const tokenRes=await fetch('https://oauth2.googleapis.com/token',{
@@ -41,5 +44,7 @@ export async function getGoogleAccessToken(userId:string,service:Service){
     }
     throw new Error(tokens.error_description||'Google authorization needs to be refreshed.');
   }
-  return {accessToken:tokens.access_token,grantedScopes:data.scope||tokens.scope||''};
+  const grantedScopes=tokens.scope||data.scope||'';
+  if(service==='gmail'&&!GMAIL_INBOX_MONITORING_ENABLED&&!isSendOnlyGmailScope(grantedScopes))throw new Error('Google returned permissions beyond sending. Disconnect and revoke Gmail, then reconnect.');
+  return {accessToken:tokens.access_token,grantedScopes};
 }
