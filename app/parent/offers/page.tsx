@@ -4,6 +4,8 @@ import AppShell from '@/components/AppShell';
 import PageHeader from '@/components/PageHeader';
 import {PageFrame,StatePanel} from '@/components/ProductUI';
 import OfferComparison from '@/components/OfferComparison';
+import ParentConnectionsNav from '@/components/ParentConnectionsNav';
+import {offerStageWithoutRecord} from '@/lib/offer-review';
 import OfferCompareGrid from '@/components/OfferCompareGrid';
 import OfferDocumentAccess from '@/components/OfferDocumentAccess';
 import {createClient} from '@/lib/supabase-server';
@@ -27,22 +29,21 @@ export default async function ParentOffers({searchParams}:{searchParams:Promise<
   const {data:access,error}=await c.from('parent_guardian_access').select('id').eq('parent_user_id',user.id).eq('athlete_user_id',athleteId).eq('status','active').maybeSingle();if(error||!access)return <Unavailable/>;
  }
  const admin=createAdminClient();
- const [offers,schools,profile]=await Promise.all([
+ const [offers,schools,profile,coachCount]=await Promise.all([
   // Existing owner-only table RLS remains unchanged. This read-only server projection deliberately excludes personal notes.
   admin.from('athlete_school_offers').select('id,college_id,status,offer_date,decision_deadline,tuition_fees,housing_meals,other_costs,academic_aid,athletic_aid,other_grants,entry_method,annual_cost,combined_aid,quoted_balance,quote_basis,student_loans,work_study,additional_annual_expenses,cost_year,offer_type,deadline_kind,cost_scope,aid_conditions,renewal_terms,athletic_opportunity,academic_notes,colleges(id,name,division,state,city,school_type,logo_url,website)').eq('athlete_user_id',athleteId).order('created_at',{ascending:false}),
   c.from('athlete_colleges').select('id,college_id,status,archived_at,colleges(id,name)').eq('athlete_user_id',athleteId).is('archived_at',null),
-  c.from('profiles').select('full_name,timezone').eq('id',athleteId).maybeSingle()
+  c.from('profiles').select('full_name,timezone').eq('id',athleteId).maybeSingle(),
+  c.from('athlete_coaches').select('id',{count:'exact',head:true}).eq('athlete_user_id',athleteId).is('archived_at',null)
  ]);
  if(offers.error||schools.error||profile.error)return <Unavailable error/>;
- const view=sp.view==='deadlines'?'deadlines':'compare';
+ const view=sp.view==='deadlines'?'deadlines':sp.view==='recorded'?'recorded':'compare';
  const ph=(href:string)=>{const u=new URL(href,'https://rltnl.com');u.searchParams.set('athlete',athleteId);return addPreviewToHref(u.pathname+u.search+u.hash,{active:isPreview,role:isPreview?'parent':null,athleteId})};
  const name=profile.data?.full_name||'Your athlete';
- return <AppShell><PageFrame size="6xl"><div className="space-y-5">
- <Link href={ph('/parent/goals')} className="text-sm font-semibold text-slate-600 hover:underline">← Game Plan</Link>
- <PageHeader eyebrow="EVALUATE & DECIDE" title={view==='deadlines'?'Decision Timelines':'Compare Offers'} subtitle={name+"'s recorded offer information."}/>
- <div className="flex flex-wrap gap-2" aria-label="Offer review views"><Link href={ph('/parent/offers?view=compare')} aria-current={view==='compare'?'page':undefined} className={`btn ${view==='compare'?'btn-red':''}`}>Compare Offers</Link><Link href={ph('/parent/offers?view=deadlines')} aria-current={view==='deadlines'?'page':undefined} className={`btn ${view==='deadlines'?'btn-red':''}`}>Decision Timelines</Link></div>
- <OfferComparison offers={offers.data||[]} schools={schools.data||[]} today={localCalendarDay(profile.data?.timezone||'America/Chicago')} view={view} readOnly/>
- {view==='compare'&&<><OfferCompareGrid key={athleteId} offers={offers.data||[]} athleteId={!isPreview?athleteId:undefined}/>{!isPreview&&offers.data?.map(o=><OfferDocumentAccess key={o.id} athleteId={athleteId} offerId={o.id} readOnly/>)}</>}
- <Link href={ph('/parent/connections')} className="text-sm font-bold text-red-700 hover:underline">Review school relationships →</Link>
+ const missing=offerStageWithoutRecord(schools.data||[],offers.data||[]);
+ return <AppShell><PageFrame><PageHeader title="Connections" subtitle={name+"'s school and coach relationships."}/><ParentConnectionsNav view="offers" schoolCount={schools.data?.length||0} coachCount={coachCount.error?null:coachCount.count} hrefFor={ph}/><div className="space-y-3">
+ <nav className="flex flex-wrap gap-2" aria-label="Offer review views">{[{id:'recorded',label:'Recorded Offers ('+(offers.data?.length||0)+')'},{id:'compare',label:'Compare Offers'},{id:'deadlines',label:'Decision Timelines'}].map(t=><Link key={t.id} href={ph('/parent/offers?view='+t.id)} aria-current={view===t.id?'page':undefined} className={'btn !min-h-9 '+(view===t.id?'btn-red':'')}>{t.label}</Link>)}</nav>
+ {view==='compare'?<>{missing.length>0&&<div className="flex flex-wrap justify-between items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm"><span>{missing.length} offer-stage {missing.length===1?'school needs':'schools need'} recorded offer details.</span><Link href={ph('/parent/offers?view=recorded')} className="font-semibold text-red-700">Review recorded offers →</Link></div>}<OfferCompareGrid key={athleteId} offers={offers.data||[]} athleteId={!isPreview?athleteId:undefined}/></>:<OfferComparison offers={offers.data||[]} schools={schools.data||[]} today={localCalendarDay(profile.data?.timezone||'America/Chicago')} view={view==='recorded'?'compare':'deadlines'} readOnly/>}
+ {view==='recorded'&&!isPreview&&offers.data?.map(o=><div key={o.id} className="card px-4 py-2"><h3 className="font-semibold text-sm">{(Array.isArray(o.colleges)?o.colleges[0]:o.colleges)?.name||'School'}</h3><OfferDocumentAccess athleteId={athleteId} offerId={o.id} readOnly/></div>)}
  </div></PageFrame></AppShell>
 }
