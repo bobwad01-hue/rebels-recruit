@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import RecruitingStagePill from "@/components/RecruitingStagePill";
 import { CollegeLogo } from "@/components/RebelsRecruitUI";
-import {fetchParentPlan,PARENT_FOCUS,recentDatedActivity} from "@/lib/parent-recruiting";
+import {fetchParentPlan,fetchParentEventRows,PARENT_FOCUS,recentDatedActivity} from "@/lib/parent-recruiting";
 import {localCalendarDay} from "@/lib/recruiting-planning";
 import AppShell from "@/components/AppShell";
 import PlayerPhotoUpload from "@/components/PlayerPhotoUpload";
@@ -202,7 +202,7 @@ function Player360Content() {
           .from("advisor_tasks")
           .select("id,title,description,due_date,status,created_by_user_id,athlete_user_id")
           .eq("athlete_user_id", id),
-        c
+        r==="parent"&&!verifiedPreview?fetchParentEventRows(id):c
           .from("athlete_events")
           .select(
             "id,status,events(id,name,date,type,location,colleges(id,name))",
