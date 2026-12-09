@@ -71,3 +71,6 @@ assert(parentHome.includes('fetchParentEventRows(ctx.athleteId,ctx.preview)')&&p
 assert(parentEventLoader.includes("fetch('/api/parent/events?'+q,{cache:'no-store'})")&&parentEventLoader.includes("if(!res.ok)throw Error")&&parentHome.includes('availableCalendarEvents(sharedEvents,committedIds,today)')&&parentHome.includes('String(e.calendarEventId||e.id)'));
 assert(parentHome.includes("href:athlete?ph('/parent/offers?view=compare'):undefined")&&parentHome.includes('Check Connection Status'));
 console.log('Parent Home, Game Plan and Player 360 use authorized event history; onboarding links carry athlete context.');
+
+assert(parentHome.includes("WorkspaceTabs<'overview'|'activity'|'tools'>")&&parentHome.includes('label="Parent Home views"')&&parentHome.includes("useState<'overview'|'activity'|'tools'>('overview')")&&parentHome.includes('<RecruitingHealthScore score={card.value} health={card.detail} size="home"/>')&&!parentHome.includes('More recruiting tools')&&parentHome.includes('Import Recruiting History')&&parentHome.includes("ph('/parent/offers?view=deadlines')"));
+console.log('Parent Home tabs, shared Recruiting Health and retained tools checks passed.');
