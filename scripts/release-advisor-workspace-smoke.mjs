@@ -17,14 +17,19 @@ const emails=read('app/advisors/communications/page.tsx'),access=read('app/advis
 assert(nav.includes("'Recruiting Emails'")&&nav.includes("'Access'")&&!nav.includes("'Player Access'"));
 assert(emails.includes('>Recruiting Emails</h1>')&&emails.includes('Needs Follow-Through'));
 assert(access.includes('aria-label="Access views"')&&orgAccess.includes('aria-label="Access views"'));
-assert(board.includes('Athlete Top Targets')&&board.includes('AdvisorRowActions')&&board.includes('!advisorWorkspace&&!previewReadOnly&&managing')&&board.includes('<StaffTaskCenter')&&board.includes('Export Recruiting Intelligence')&&!board.includes('AdvisorExportDialog'));
+assert(board.includes('Athlete Top Targets')&&board.includes('AdvisorRowActions')&&board.includes('!advisorWorkspace&&!previewReadOnly&&managing')&&board.includes('<StaffTaskCenter')&&board.includes('Recruiting Activity &amp; Relationships')&&!board.includes('AdvisorExportDialog'));
 assert(tasks.includes('pids=pids.filter(id=>permitted.has(id))')&&conn.includes('connectionTabs.slice(0,2)')&&conn.includes('relationshipMatch')&&conn.includes('Rank #'));
 assert(intel.includes('groupedSchools')&&intel.includes('workspace?.section===\'next\'')&&intel.includes('Math.max(1,...Object.values(journeyCounts).map(Number))'));
 console.log('Advisor QA: Recruiting Emails, consolidated access, scoped Next Steps, ranked school connections and export dialog verified.');
 
 const reports=read('app/exports/page.tsx'),exporter=read('components/RecruitingIntelligenceExport.tsx');
-assert(board.includes('min-w-[1090px]')&&board.includes('76px_64px_64px')&&board.includes('>Class Year</SortHead>')&&board.includes('>Position</SortHead>')&&board.includes('>View Activity</button>'));
+assert(board.includes('min-w-[980px]')&&board.includes('76px_64px_64px')&&board.includes('>Class Year</SortHead>')&&board.includes('>Position</SortHead>')&&board.includes('{!advisorWorkspace&&<div className="text-center">Activity</div>}')&&board.includes('{!advisorWorkspace&&<div className="flex justify-center"><button type="button"'));
 assert(reports.includes('resolveStaffAthleteScope(c,user.id,me')&&reports.includes('id="recruiting-intelligence"')&&reports.includes('allowedAthleteIds={accessibleIds}')&&reports.includes('role==="advisor"&&!readOnlyPreview'));
 assert(exporter.includes('athleteOptions.filter(a=>allowedAthleteIds.includes(a.id))')&&exporter.includes('allowed.has(a.id)&& (!targetId||a.id===targetId)'));
 assert(!shell.includes("'/insights','/intelligence','/exports'].includes(path)"));
 console.log('Restored Advisor table, visible Reports navigation, and scoped intelligence report checks passed.');
+
+assert(reports.indexOf('Report Filters</h2>')<reports.indexOf('id="recruiting-intelligence"')&&reports.indexOf('{visible.map((r)')<reports.indexOf('id="recruiting-intelligence"')&&reports.includes('<RecruitingIntelligenceExport reportCard'));
+assert(exporter.includes('Recruiting Activity &amp; Relationships')&&exporter.includes('Report Filters above do not apply.'));
+assert(conn.includes("advanced?'':'btn-red'")&&!conn.includes("schoolGroups.length+' schools':coachGroups.length+' coaches'"));
+console.log('Advisor report collection, simplified Big Board and prominent relationship analysis checks passed.');

@@ -1055,7 +1055,6 @@ export default function Exports() {
           />
         ) : (
           <>
-            {role==="advisor"&&!readOnlyPreview&&<div id="recruiting-intelligence" className="mb-6 scroll-mt-4"><RecruitingIntelligenceExport key={intelligenceAthlete||"all"} selectedAthlete={intelligenceAthlete} allowedAthleteIds={accessibleIds} athleteOptions={accessibleIds.map(id=>({id,name:name(id)}))}/></div>}
             <section className="card p-5 mb-6">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet size={19} />
@@ -1254,6 +1253,7 @@ export default function Exports() {
                   </section>
                 );
               })}
+              {role==="advisor"&&!readOnlyPreview&&<div id="recruiting-intelligence" className="scroll-mt-4 flex"><RecruitingIntelligenceExport reportCard key={intelligenceAthlete||"all"} selectedAthlete={intelligenceAthlete} allowedAthleteIds={accessibleIds} athleteOptions={accessibleIds.map(id=>({id,name:name(id)}))}/></div>}
             </div>
           </>
         )}
