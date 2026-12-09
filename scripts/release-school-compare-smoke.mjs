@@ -122,3 +122,15 @@ console.log('Final School Fit copy, sticky comparison headers, section order and
 
 const athleteDiscoveryHeading=read('app/discover/page.tsx');
 assert(athleteDiscoveryHeading.includes('className="flex flex-wrap items-center gap-x-3 gap-y-1"><h2 className="text-xl font-black">{g.title}</h2>{g.items.length>3&&<button')&&athleteDiscoveryHeading.includes('aria-expanded={!!expanded[g.key]}')&&athleteDiscoveryHeading.includes('expanded[g.key]?"Show Less":"See All"'),'Athlete recommendation expansion sits beside its heading and retains toggle behavior');
+
+// Staff discovery: team filters are roster-only, and the context controls follow the tabs.
+assert.match(advisor,/loadAdvisorTeamScope\(c,user.id,scope.ids/);
+assert.match(advisor,/filteredAthletes=athleteOptions.filter\(a=>matchesTeamFilter\(team,teamIdsFor\(a.id\)\)\)/);
+assert.match(advisor,/if\(athleteId&&!matchesTeamFilter\(next,teamIdsFor\(athleteId\)\)\)\{chooseAthlete\('',next\)/);
+assert.match(advisor,/if\(nextTeam!=='all'\)u.searchParams.set\('team',nextTeam\)/);
+assert.ok(advisor.indexOf('<WorkspaceTabs')<advisor.indexOf('aria-label="Team"'));
+assert.match(advisor,/aria-label="Team" className="input w-full sm:w-\[190px\]/);
+assert.match(advisor,/aria-label="Athlete" className="input w-full sm:w-\[220px\]/);
+assert.match(advisor,/filteredAthletes.map\(a=>/);
+assert.ok(!advisor.slice(advisor.indexOf('const directory=useMemo'),advisor.indexOf('const adviceSchools=useMemo')).includes('teamIdsFor'),'Team selection must not filter the school directory');
+console.log('Staff Find Schools compact team and athlete selectors, scope and directory independence checked.');
