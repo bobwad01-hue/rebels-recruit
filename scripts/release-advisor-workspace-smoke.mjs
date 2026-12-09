@@ -40,7 +40,11 @@ assert(board.includes('!teamAdminMode&&!supportOrg&&m.role===\'admin\'')&&board.
 const teams=read('app/organization/OrganizationCommandCenter.tsx'),setup=read('app/organization/setup/page.tsx'),history=read('app/organization/recruiting-history/page.tsx');
 assert(teams.includes('Unassigned athletes')&&teams.includes('aria-sort=')&&teams.includes('Open Big Board for '));
 assert(setup.includes('section==="requests"')&&setup.includes('section==="onboarding"')&&setup.includes('AccessReviewQueue')&&history.includes('Import Team History'));
-assert(read('app/advisors/activity/page.tsx').includes('Recruiting Emails')&&reports.includes('/api/organization/recruiting-intelligence?organizationId='));
+const staffJourney=read('app/advisors/activity/page.tsx');
+assert(!staffJourney.includes('Recruiting Emails')&&!staffJourney.includes('/advisors/communications'),'Admin and Advisor share the Timeline without an organization email tab');
+assert(staffJourney.includes('<JourneySearchControls')&&staffJourney.includes('<ActivityNavigator')&&staffJourney.includes('resolveStaffAthleteScope(c,user.id'),'Shared staff Timeline and role scope remain intact');
+assert(emails.includes('>Recruiting Emails</h1>')&&nav.includes("'/advisors/communications'"),'Advisor standalone Recruiting Emails remains available');
+assert(reports.includes('/api/organization/recruiting-intelligence?organizationId='));
 console.log('Organization Admin navigation, team board, management and scoped reporting checks passed.');
 
 assert(board.includes("setShowFilters(true)")&&board.includes('id={adminWorkspace?"admin-board-filters":undefined}')&&board.includes('!adminWorkspace&&<div className="flex items-center justify-between gap-3 mb-2"'));
