@@ -79,7 +79,7 @@ assert(player360.includes('label="Parent Player 360 views"')&&player360.includes
 assert(parentHome.includes("url.searchParams.set('view',url.searchParams.get('view')==='goals'?'goals':'next')")&&parentHome.includes("/parent/events?view=mine")&&read('app/parent/events/page.tsx').includes("window.location.hash==='#tracked-events'"));
 console.log('Parent Game Plan and Player 360 tabs, role isolation and direct navigation checks passed.');
 
-assert(!parentHome.includes('<Users size={15}/>Player 360°</Link>')&&parentHome.includes('Switch / Add Athlete')&&parentHome.includes('min-h-10 sm:min-h-14')&&read('components/RecruitingHealthScore.tsx').includes('compact=false'));
+assert(!parentHome.includes('<Users size={15}/>Player 360°</Link>')&&parentHome.includes('Manage Athletes')&&parentHome.includes('min-h-10 sm:min-h-14')&&read('components/RecruitingHealthScore.tsx').includes('compact=false'));
 console.log('Parent Home compact summary cards retain athlete switch and shared gauge; Athlete Home defaults unchanged.');
 
 assert(parentHome.includes("label:'Coach Relationships'")&&parentHome.includes('Top 5 Schools')&&parentHome.includes('<SchoolFitPreferences fit={fit}')&&parentHome.includes('Recruiting Health breakdown')&&parentHome.includes("rankedSchools=[...schoolRows]")&&parentHome.includes('activeIds.has(row.college_id)'));
@@ -90,3 +90,8 @@ assert(!parentHome.includes('Access approved')&&!parentHome.includes("value:'too
 assert(parentHome.includes('data-parent-overview-grid')&&parentHome.includes('data-parent-next-grid')&&parentHome.includes('data-parent-profile-grid')&&parentHome.includes('recentDatedActivity(journey,3)')&&!parentHome.includes("String(m.title||'follow-up').toLowerCase()"));
 assert(read('app/parent/connections/page.tsx').includes("contextHref('/parent/offers?view=compare')")&&read('app/parent/journey/page.tsx').includes("!preview.active&&<Link href={ph('/import?athlete='+encodeURIComponent(athleteId))}"));
 console.log('Parent Home compact four-tab layout, overview-only metrics and relocated authorized tools checks passed.');
+
+const leftColumn=parentHome.indexOf('data-parent-overview-column="left"'),rightColumn=parentHome.indexOf('data-parent-overview-column="right"');
+assert(leftColumn>=0&&leftColumn<parentHome.indexOf('Upcoming Events',leftColumn)&&parentHome.indexOf('Upcoming Events',leftColumn)<rightColumn&&rightColumn<parentHome.indexOf('Top 5 Schools',rightColumn)&&parentHome.indexOf('Top 5 Schools',rightColumn)<parentHome.indexOf('Recent Activity',rightColumn));
+assert(parentHome.includes('work.length>0?"lg:grid-cols-2":"grid-cols-1"')&&parentHome.includes('role="status" className="flex items-center gap-2 text-sm font-semibold text-slate-700"')&&parentHome.includes('compact hideEyebrow/>')&&fitView.includes('hideEyebrow=false')&&fitView.includes('!hideEyebrow&&'));
+console.log('Parent Home independent overview columns, empty Next Steps layout, aligned fit heading and Manage Athletes checks passed.');
