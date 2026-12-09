@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const home=read('app/advisors/page.tsx'),board=read('app/organization/recruiting-board/page.tsx'),intel=read('app/intelligence/page.tsx'),conn=read('components/StaffConnectionsBoard.tsx'),shell=read('components/AppShell.tsx');
+assert(home.includes('if(unifiedAdvisor)return <RecruitingBoard/>'));
+assert(board.includes('setAdvisorWorkspace(advisorOnly)')&&board.includes("!advisorWorkspace&&view==='warroom'")&&board.includes('label:"Big Board"')&&board.includes('label:"Next Steps"')&&board.includes('label:"Insights"'));
+assert(board.includes('Assigned Athletes')&&board.includes('Overdue Next Steps')&&board.includes("!['offer','momentum'].includes")&&board.includes('Offer deadline approaching'));
+assert(board.includes('limit={advisorWorkspace?5:7}')&&board.includes('allowedAthleteIds={scopedIds}')&&board.includes('AdvisorWorkspaceContext.Provider'));
+assert(board.includes("mineQuery.eq('organization_id',m.organization_id)")&&board.includes(".eq('advisor_user_id',user.id).eq('status','active')")&&board.includes("c.rpc('my_team_admin_athlete_ids')"));
+assert(intel.includes('athleteIds=athleteIds.filter(id=>allowed.has(id))')&&intel.includes('Assign Next Step')&&intel.includes('Log activity')&&intel.includes('EmbeddedInsights'));
+assert(conn.includes('setCompact(!adminView)')&&conn.includes('Relationship analysis')&&conn.includes('availablePlayers.filter')&&conn.includes('resolveStaffAthleteScope'));
+const nav=shell.slice(shell.indexOf('const advisorNav='),shell.indexOf('const advisorOrgNav='));
+assert(!nav.includes('Recruiting HQ')&&!nav.includes("'Insights'")&&!nav.includes("'Reports'")&&nav.includes("'Home'")&&nav.includes("'Find Schools'"));
+console.log('Advisor unified workspace, scoped views, attention classification, retained actions and navigation checks passed.');
