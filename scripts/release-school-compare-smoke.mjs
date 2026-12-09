@@ -129,8 +129,8 @@ assert.match(advisor,/filteredAthletes=athleteOptions.filter\(a=>matchesTeamFilt
 assert.match(advisor,/if\(athleteId&&!matchesTeamFilter\(next,teamIdsFor\(athleteId\)\)\)\{chooseAthlete\('',next\)/);
 assert.match(advisor,/if\(nextTeam!=='all'\)u.searchParams.set\('team',nextTeam\)/);
 assert.ok(advisor.indexOf('<WorkspaceTabs')<advisor.indexOf('aria-label="Team"'));
-assert.match(advisor,/aria-label="Team" className="input w-full sm:w-\[190px\]/);
-assert.match(advisor,/aria-label="Athlete" className="input w-full sm:w-\[220px\]/);
+assert.match(advisor,/aria-label="Team" className="input w-full sm:!w-\[190px\]/);
+assert.match(advisor,/aria-label="Athlete" className="input w-full sm:!w-\[220px\]/);
 assert.match(advisor,/filteredAthletes.map\(a=>/);
 assert.ok(!advisor.slice(advisor.indexOf('const directory=useMemo'),advisor.indexOf('const adviceSchools=useMemo')).includes('teamIdsFor'),'Team selection must not filter the school directory');
 console.log('Staff Find Schools compact team and athlete selectors, scope and directory independence checked.');
