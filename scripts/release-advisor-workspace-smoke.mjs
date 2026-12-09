@@ -48,6 +48,10 @@ assert(board.includes('!teamAdminMode&&!supportOrg&&m.role===\'admin\'')&&board.
 const teams=read('app/organization/OrganizationCommandCenter.tsx'),setup=read('app/organization/setup/page.tsx'),history=read('app/organization/recruiting-history/page.tsx');
 assert(teams.includes('Unassigned athletes')&&teams.includes('aria-sort=')&&teams.includes('Open Big Board for '));
 assert(setup.includes('section==="requests"')&&setup.includes('section==="onboarding"')&&setup.includes('AccessReviewQueue')&&history.includes('Import Team History'));
+assert(!setup.includes('"ADMIN SETTINGS"')&&!setup.includes('"All Organizations" : "Home"')&&setup.includes('action={canCreate?<Link'),'Admin Access removes redundant Home but keeps platform navigation');
+assert(setup.includes('defaultOpen={section==="onboarding"}')&&setup.includes('onInvite={section==="onboarding"')&&!setup.includes('section==="teams"||section==="onboarding"'),'Onboarding is open by default with invitations, not a duplicated team-management list');
+assert(read('components/OrganizationOnboarding.tsx').includes('onInvite(t.id)')&&history.includes('Import Placements (CSV)')&&orgAccess.includes('My Request History')&&read('app/import/team/page.tsx').includes('Back to Recruiting History'));
+for(const source of [setup,history,orgAccess])assert(source.includes('max-w-6xl mx-auto px-4 sm:px-5 md:px-8 py-6'),'Admin Access tabs share page width and padding');
 const staffJourney=read('app/advisors/activity/page.tsx');
 assert(!staffJourney.includes('Recruiting Emails')&&!staffJourney.includes('/advisors/communications'),'Admin and Advisor share the Timeline without an organization email tab');
 assert(staffJourney.includes('<JourneySearchControls')&&staffJourney.includes('<ActivityNavigator')&&staffJourney.includes('resolveStaffAthleteScope(c,user.id'),'Shared staff Timeline and role scope remain intact');
