@@ -91,7 +91,7 @@ export async function GET() {
   try {
     const memberships = await managed(admin, user.id);
     const {data:platformOwner}=await admin.from("platform_roles").select("role").eq("user_id",user.id).eq("role","super_owner").maybeSingle();
-    const ids = memberships.map((m: any) => m.organization_id);const scopeByOrg=new Map(memberships.map((m:any)=>[String(m.organization_id),m]));
+    const ids: string[] = memberships.map((m: any) => String(m.organization_id));const scopeByOrg=new Map(memberships.map((m:any)=>[String(m.organization_id),m]));
     if (!ids.length) return NextResponse.json({ organizations: [], canCreate: !!platformOwner });
     const { data: organizations, error } = await admin
       .from("organizations")
@@ -101,7 +101,7 @@ export async function GET() {
       .in("id", ids)
       .order("name");
     if (error) throw new Error(error.message);
-    const teamIds=[...new Set((organizations||[]).flatMap((o:any)=>(o.teams||[]).filter((t:any)=>{const scope:any=scopeByOrg.get(String(o.id));return scope?.organization_admin!==false||scope?.team_ids?.includes(String(t.id))}).map((t:any)=>t.id)))];
+    const teamIds=[...new Set<string>((organizations||[]).flatMap((o:any)=>(o.teams||[]).filter((t:any)=>{const scope:any=scopeByOrg.get(String(o.id));return scope?.organization_admin!==false||scope?.team_ids?.includes(String(t.id))}).map((t:any)=>t.id)))];
     const orgAdminIds=ids.filter(id=>(scopeByOrg.get(String(id)) as any)?.organization_admin!==false);
     const [membersResult,teamRolesResult,orgRolesResult]=await Promise.all([
       teamIds.length?admin.from("team_members").select("team_id,user_id").in("team_id",teamIds):Promise.resolve({data:[] as any[],error:null}),
@@ -110,10 +110,10 @@ export async function GET() {
     ]);
     if(membersResult.error||teamRolesResult.error||orgRolesResult.error)throw Error("Could not load the scoped onboarding roster.");
     const teamMembers=membersResult.data||[],teamRoles=teamRolesResult.data||[],orgRoles=orgRolesResult.data||[];
-    const scopedAthleteIds=[...new Set([...teamMembers.map((m:any)=>m.user_id),...teamRoles.filter((r:any)=>r.role==="athlete").map((r:any)=>r.user_id)])];
+    const scopedAthleteIds=[...new Set<string>([...teamMembers.map((m:any)=>m.user_id),...teamRoles.filter((r:any)=>r.role==="athlete").map((r:any)=>r.user_id)])];
     const {data:parentLinks,error:parentError}=scopedAthleteIds.length?await admin.from("parent_guardian_access").select("parent_user_id,athlete_user_id,status").eq("status","active").in("athlete_user_id",scopedAthleteIds):{data:[],error:null};
     if(parentError)throw Error("Could not load approved parent connections.");
-    const allUserIds=[...new Set([...(organizations||[]).filter((o:any)=>orgAdminIds.includes(o.id)).flatMap((o:any)=>(o.organization_members||[]).map((m:any)=>m.user_id)),...teamMembers.map((x:any)=>x.user_id),...teamRoles.map((x:any)=>x.user_id),...(parentLinks||[]).flatMap((x:any)=>[x.parent_user_id,x.athlete_user_id])])];
+    const allUserIds=[...new Set<string>([...(organizations||[]).filter((o:any)=>orgAdminIds.includes(o.id)).flatMap((o:any)=>(o.organization_members||[]).map((m:any)=>m.user_id)),...teamMembers.map((x:any)=>x.user_id),...teamRoles.map((x:any)=>x.user_id),...(parentLinks||[]).flatMap((x:any)=>[x.parent_user_id,x.athlete_user_id])])];
     const {data:staffProfiles,error:staffProfileError}=allUserIds.length?await admin.from("profiles").select("id,full_name,email,profile_completed_at").in("id",allUserIds):{data:[] as any[],error:null};
     if(staffProfileError)throw Error("Could not load member profile status.");
     const {data:staffInvites}=ids.length?await admin.from("organization_staff_invites").select("id,organization_id,email,role,organization_view_access,status,invited_at,invite_token").in("organization_id",ids).eq("status","pending"):{data:[] as any[]};
