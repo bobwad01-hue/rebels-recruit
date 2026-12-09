@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
+import {resolveParentView} from "@/lib/parent-context";
 import AthleteContextBoundary from "@/components/AthleteContextBoundary";
 import WorkspaceTabs from "@/components/WorkspaceTabs";
 import {UserRound} from "lucide-react";
@@ -96,6 +97,7 @@ function Player360Content() {
             : new URLSearchParams(),
         pr = sp.get("previewRole"),
         pa = sp.get("previewAthlete");
+      if(pr==="parent"&&pa===id){const parentPreview=await resolveParentView(c,id);if(parentPreview?.preview){const url=new URL(window.location.href);url.pathname="/parent";url.searchParams.set("athlete",id);url.searchParams.set("view",url.hash==="#recruiting-intelligence"||url.hash==="#active-schools"?"overview":url.hash==="#next-moves"?"next":"profile");url.hash="";window.location.replace(url.pathname+url.search);return;}}
       let verifiedPreview = false;
       if (
         r === "owner" &&
@@ -159,6 +161,7 @@ function Player360Content() {
         }
         // Full Parent access depends on the active connection, never legacy section flags.
         setPermissions({});
+        const url=new URL(window.location.href);url.pathname="/parent";url.searchParams.set("athlete",id);url.searchParams.set("view",url.hash==="#recruiting-intelligence"||url.hash==="#active-schools"?"overview":url.hash==="#next-moves"?"next":"profile");url.hash="";window.location.replace(url.pathname+url.search);return;
       }
       if(r==="advisor"&&!verifiedPreview){
         const {data:grants,error:grantError}=await c.from("athlete_advisor_assignments").select("athlete_user_id").eq("advisor_user_id",user.id).eq("athlete_user_id",id).eq("status","active").limit(1);

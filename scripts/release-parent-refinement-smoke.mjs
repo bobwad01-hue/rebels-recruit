@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');const loader=read('lib/load-own-recruiting-plan.ts');assert(loader.includes(".eq('parent_user_id',user.id).eq('athlete_user_id',athleteId).eq('status','active')"));assert(loader.includes("if(error||!access)return null"));assert(loader.includes('return loadRecruitingPlanFor(c,user.id,false)'));assert(loader.includes("m.kind!=='advisor_request'"));assert(read('app/parent/page.tsx').includes('events:trackedUpcoming.length,available:sharedUpcoming.length'));assert(read('app/parent/goals/page.tsx').includes('MONTHLY FOCUS'));assert(!read('app/parent/goals/page.tsx').includes('WeeklyRecruitingMomentum'));assert(read('app/players/[id]/page.tsx').includes('recentDatedActivity(interactions,5)'));assert(read('components/ConnectionsBoard.tsx').includes('.sort(headCoachFirst)')&&read('app/parent/connections/page.tsx').includes('readOnly allowHistory={false}'));console.log('Parent scoped shared plan, event counts, monthly focus, activity order and Connections checks passed.');
+import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');const loader=read('lib/load-own-recruiting-plan.ts');assert(loader.includes(".eq('parent_user_id',user.id).eq('athlete_user_id',athleteId).eq('status','active')"));assert(loader.includes("if(error||!access)return null"));assert(loader.includes('return loadRecruitingPlanFor(c,user.id,false)'));assert(loader.includes("m.kind!=='advisor_request'"));assert(read('app/parent/page.tsx').includes('events:trackedUpcoming.length,available:sharedUpcoming.length'));assert(read('app/parent/page.tsx').includes('MONTHLY FOCUS'));assert(!read('app/parent/goals/page.tsx').includes('WeeklyRecruitingMomentum'));assert(read('app/players/[id]/page.tsx').includes('recentDatedActivity(interactions,5)'));assert(read('components/ConnectionsBoard.tsx').includes('.sort(headCoachFirst)')&&read('app/parent/connections/page.tsx').includes('readOnly allowHistory={false}'));console.log('Parent scoped shared plan, event counts, monthly focus, activity order and Connections checks passed.');
 assert(read('app/parent/discover/page.tsx').includes('Compare Schools')&&read('app/parent/discover/page.tsx').includes('SchoolFitDetailsModal'));assert(read('app/parent/events/page.tsx').includes('My Athlete')&&read('app/parent/events/page.tsx').includes('RSVP: Going'));assert(read('components/ParentAthleteSwitcher.tsx').includes("url.pathname='/players/'+id"));
 
 const player360=read('app/players/[id]/page.tsx');
@@ -10,20 +10,20 @@ assert(player360.includes('activeCoachCount')&&player360.includes('["Planned Eve
 assert(player360.includes('advisor && !preview.active')&&player360.includes('athleteView && !preview.active'));
 console.log('Shared Player 360 column layout, planned events, compact activity and role controls checks passed.');
 
-const sharedFocus=read('components/MonthlyFocus.tsx'),parentGame=read('app/parent/goals/page.tsx'),athleteGame=read('app/game-plan/page.tsx');
-assert(parentGame.includes('title="Game Plan"')&&read('components/AppShell.tsx').includes("[parentHref('/parent/goals'),'Game Plan',Target]"));
+const sharedFocus=read('components/MonthlyFocus.tsx'),parentGame=read('app/parent/page.tsx'),athleteGame=read('app/game-plan/page.tsx');
+assert(!read('components/AppShell.tsx').includes("[parentHref('/parent/goals'),'Game Plan',Target]")&&!read('components/AppShell.tsx').includes("'Player 360°',UserCircle]]")&&read('app/parent/goals/page.tsx').includes("url.pathname='/parent'"));
 assert(parentGame.includes('<MonthlyFocus')&&athleteGame.includes('<MonthlyFocus')&&parentGame.includes('name={name} readOnly'));
 assert(sharedFocus.includes('return readOnly||editInDialog?<div')&&sharedFocus.includes('!readOnly&&<button')&&sharedFocus.includes('editInDialog&&editing&&!readOnly&&<dialog')&&sharedFocus.includes('Previously selected'),'Parent remains read-only; athlete can open a staged goal editor');
-assert(parentGame.includes("m.kind!=='task'")&&parentGame.includes('Current Next Steps')&&parentGame.includes("parentCan(ctx,'view_game_plan')"));
+assert(parentGame.includes("m.kind!=='task'")&&parentGame.includes('Current Next Steps')&&parentGame.includes('resolveParentView(c)'));
 assert(loader.includes('goalProgress,plannedEvents')&&athleteGame.includes('result.goalProgress'));
 console.log('Shared Game Plan naming, monthly goal progress and read-only rendering checks passed.');
 
 const supportRows=read('components/ParentSupportRows.tsx');
-assert(read('app/parent/page.tsx').includes('<ParentSupportRows items={help} hrefFor={ph}/>')&&parentGame.includes('<ParentSupportRows items={support} hrefFor={ph}/>'));
+assert(read('app/parent/page.tsx').includes('<ParentSupportRows items={help} hrefFor={ph}/>'));
 assert(supportRows.includes('divide-y')&&supportRows.includes('ChevronRight'));
 assert(sharedFocus.includes('(readOnly||editInDialog)&&rows.length===3?"xl:grid-cols-3"'));
-assert(parentGame.includes("tab==='next'?nextStepsSection")&&parentGame.includes("((r.data||[]).length+(t.data||[]).length)>0?'next':'overview'"));
-assert(parentGame.includes('label="Parent Game Plan views"')&&parentGame.includes("requested==='next'")&&parentGame.includes('Monthly Goals'));
+assert(parentGame.includes("tab==='next'?")&&parentGame.includes('overview.openSteps')&&parentGame.includes("view==='next'"));
+assert(parentGame.includes('label="Parent Home views"')&&parentGame.includes('Monthly Goals'));
 console.log('Parent Game Plan compact shared guidance, responsive goals and outstanding-task priority checks passed.');
 
 const contextInfo=read('components/ContextInfo.tsx');
@@ -72,12 +72,16 @@ assert(parentEventLoader.includes("fetch('/api/parent/events?'+q,{cache:'no-stor
 assert(parentHome.includes("href:athlete?ph('/parent/offers?view=compare'):undefined")&&parentHome.includes('Check Connection Status'));
 console.log('Parent Home, Game Plan and Player 360 use authorized event history; onboarding links carry athlete context.');
 
-assert(parentHome.includes("WorkspaceTabs<'overview'|'activity'|'tools'>")&&parentHome.includes('label="Parent Home views"')&&parentHome.includes("useState<'overview'|'activity'|'tools'>('overview')")&&parentHome.includes('<RecruitingHealthScore score={card.value} health={card.detail} size="home" compact/>')&&!parentHome.includes('More recruiting tools')&&parentHome.includes('Import Recruiting History')&&parentHome.includes("ph('/parent/offers?view=deadlines')"));
+assert(parentHome.includes('WorkspaceTabs<ParentTab>')&&parentHome.includes('label="Parent Home views"')&&parentHome.includes("type ParentTab='overview'|'next'|'goals'|'profile'|'tools'")&&parentHome.includes('<RecruitingHealthScore score={plan.health.score} health={plan.health.label||''} size="home" compact/>')&&!parentHome.includes('More recruiting tools')&&parentHome.includes('Import Recruiting History')&&parentHome.includes("ph('/parent/offers?view=deadlines')"));
 console.log('Parent Home tabs, shared Recruiting Health and retained tools checks passed.');
 
 assert(player360.includes('label="Parent Player 360 views"')&&player360.includes('enabled={parent}')&&player360.includes('showProfile&&can("view_fit")')&&player360.includes('showActivity&&can("view_activity")'));
-assert(parentHome.includes("/parent/goals?view=next")&&parentHome.includes("/parent/events?view=mine")&&read('app/parent/events/page.tsx').includes("window.location.hash==='#tracked-events'"));
+assert(parentHome.includes("url.searchParams.set('view',url.searchParams.get('view')==='goals'?'goals':'next')")&&parentHome.includes("/parent/events?view=mine")&&read('app/parent/events/page.tsx').includes("window.location.hash==='#tracked-events'"));
 console.log('Parent Game Plan and Player 360 tabs, role isolation and direct navigation checks passed.');
 
 assert(!parentHome.includes('<Users size={15}/>Player 360°</Link>')&&parentHome.includes('Switch / Add Athlete')&&parentHome.includes('min-h-10 sm:min-h-14')&&read('components/RecruitingHealthScore.tsx').includes('compact=false'));
 console.log('Parent Home compact summary cards retain athlete switch and shared gauge; Athlete Home defaults unchanged.');
+
+assert(parentHome.includes("label:'Coach Relationships'")&&parentHome.includes('Top 5 Schools')&&parentHome.includes('<SchoolFitPreferences fit={fit}')&&parentHome.includes('Recruiting Health breakdown')&&parentHome.includes("rankedSchools=[...schoolRows]")&&parentHome.includes('activeIds.has(row.college_id)'));
+assert(player360.includes('url.pathname="/parent"')&&player360.includes('if(parentPreview?.preview)')&&read('app/parent/goals/page.tsx').includes('window.location.replace(url.pathname+url.search)'));
+console.log('Consolidated Parent Home: three metrics, five tabs, ranked schools, read-only profile and legacy routes.');

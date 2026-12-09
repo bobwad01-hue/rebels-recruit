@@ -53,7 +53,8 @@ assert.match(accessRequestPage,/Roster record/,'Duplicate parent requests are di
 assert.doesNotMatch(parentHome,/\['open','overdue','snoozed'\]/,'Overdue is not a valid reminder_status enum value');
 assert.match(parentHome,/\.in\('status',\['open','snoozed'\]\)/,'Parent Home queries valid open reminder statuses');
 assert.match(parentHome,/Some parent dashboard data could not be loaded/,'Parent Home surfaces partial data failures instead of silently showing zero');
-for (const section of [parentGoals,parentConnections,parentJourney]) {
+assert.match(parentGoals,/window.location.replace/,'Legacy Game Plan redirects to the consolidated Home');
+for (const section of [parentConnections,parentJourney]) {
   assert.doesNotMatch(section,/has not granted access to/,'No legacy granular parent permission denial');
   assert.match(section,/Parent \/ Guardian connection is awaiting approval or has been revoked/,'Section access uses whole-connection language');
 }
@@ -68,7 +69,7 @@ assert.doesNotMatch(player360,/setPermissions\(a\.permissions/,'Player 360 ignor
 const importPage=read('app/import/page.tsx');
 const parentImportRpc=read('supabase/migrations/20261012191500_parent_import_only_rpc.sql');
 assert.ok(parentHome.includes("href={ph('/import?athlete='+encodeURIComponent(athlete.id))}"),'Parent Home preserves selected athlete when linking to Import History');
-assert.match(parentHome,/Bring their recruiting history/,'Parent Home retains the recruiting-history import action');
+assert.match(parentHome,/Import Recruiting History/,'Parent Home retains the recruiting-history import action');
 assert.ok(importPage.includes("if(accessLoading||loadError||(role==='parent'&&!athletes.length))"),'Parent import UI is available only after approved access loads');
 assert.ok(importPage.includes("if(accessLoading||loadError||!me||(role==='parent'&&!athletes.length))"),'Parent import handler requires approved athlete access');
 assert.ok(importPage.includes("if(!athletes.some(a=>a.id===athleteId))"),'Parent import only submits rows for linked athletes');
