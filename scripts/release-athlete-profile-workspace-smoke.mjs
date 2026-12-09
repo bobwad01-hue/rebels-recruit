@@ -34,9 +34,13 @@ assert.ok(read('app/discover/page.tsx').includes('/fit-profile?edit=1')&&read('a
 assert.ok(profile.includes('full_name: name.trim()')&&profile.includes('profileDisplayName(firstName,lastName')&&profile.includes('originalName.current')&&profile.includes('setDetails(nextDetails)'));
 
 const academic=profile.slice(profile.indexOf('<section id="academic-information"'),profile.indexOf('<section id="athletic-information"'));
-assert.ok(academic.includes('>GPA *</b>')&&!academic.includes('>Profile GPA *</b>'));
-const gpaField=academic.indexOf('>GPA *</b>'),majorField=academic.indexOf('Academic interests / possible majors'),testFields=academic.indexOf('keys={["act_score","sat_score"]}');
+assert.ok(academic.includes('>GPA</b>')&&!academic.includes('>Profile GPA *</b>'));
+const gpaField=academic.indexOf('>GPA</b>'),majorField=academic.indexOf('Academic interests / possible majors'),testFields=academic.indexOf('keys={["act_score","sat_score"]}');
 assert.ok(gpaField>=0&&gpaField<majorField&&majorField<testFields,'GPA, academic interests and tests must appear in that order');
 assert.doesNotMatch(academic,/weighted_gpa|unweighted_gpa|Leave blank|Optional questionnaire GPA|Your GPA is used/);
 assert.ok(profile.includes('delete extra.weighted_gpa;delete extra.unweighted_gpa'),'Retired GPA values must not be overwritten by profile saves');
 assert.ok(detailFields.includes('keys.includes(f.key)'));
+
+assert.ok(profile.includes('gpa: gpa.trim() ? Number(gpa) : null')&&profile.includes('if(gpa.trim()&&'));
+assert.ok(profile.includes('!homeZip.trim() || !positions.length || !timezone')&&!profile.includes('>Phone number *</b>'));
+console.log('Reduced Athlete onboarding fields preserve unknown GPA and required essentials.');

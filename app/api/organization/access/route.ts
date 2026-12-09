@@ -58,38 +58,9 @@ export async function POST(req:NextRequest){
     const roles=r.role==="advisor_admin"?["advisor","admin"]:[r.role];
     if(roles.some((role:string)=>!["advisor","admin"].includes(role)))return NextResponse.json({error:"This staff request cannot be approved here."},{status:400});
     if(!c.organizationAdmin&&roles.includes("admin"))return NextResponse.json({error:"Only Organization Admins can approve Team Admin access."},{status:403});
-    for(const role of roles){
-      if(r.team_id){
-        const{error}=await admin.from("team_user_roles").upsert({
-          team_id:r.team_id,user_id:r.user_id,role,status:"active",granted_by:user.id,revoked_at:null,
-        },{onConflict:"team_id,user_id,role"});
-        if(error)return NextResponse.json({error:error.message},{status:500});
-      }else{
-        const{error}=await admin.from("organization_user_roles").upsert({
-          organization_id:organizationId,user_id:r.user_id,role,status:"active",granted_by:user.id,revoked_at:null,
-        },{onConflict:"organization_id,user_id,role"});
-        if(error)return NextResponse.json({error:error.message},{status:500});
-      }
-      const{error:userRoleError}=await admin.from("user_roles").upsert({
-        user_id:r.user_id,role,
-      },{onConflict:"user_id,role"});
-      if(userRoleError)return NextResponse.json({error:userRoleError.message},{status:500});
-    }
-    if(!r.team_id){
-      const primaryRole=roles.includes("admin")?"admin":"advisor";
-      const{data:existing}=await admin.from("organization_members").select("id")
-        .eq("organization_id",organizationId).eq("user_id",r.user_id).maybeSingle();
-      const membership={
-        role:primaryRole,status:"active",organization_view_access:primaryRole==="admin",
-        joined_at:new Date().toISOString(),
-      };
-      const {error:memberError}=existing
-        ?await admin.from("organization_members").update(membership).eq("id",existing.id)
-        :await admin.from("organization_members").insert({
-          organization_id:organizationId,user_id:r.user_id,...membership,
-        });
-      if(memberError)return NextResponse.json({error:memberError.message},{status:500});
-    }
+    try{
+      for(const role of roles)await setScopedRole(admin,{actorId:user.id,targetId:r.user_id,role:role as "admin"|"advisor",enabled:true,...(r.team_id?{teamId:r.team_id}:{organizationId})});
+    }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Could not grant staff access."},{status:500});}
     const{error:profileError}=await admin.from("profiles").update({
       advisor_account_type:"organization",commercial_status:"not_required",registration_status:"active",
     }).eq("id",r.user_id);
@@ -99,6 +70,7 @@ export async function POST(req:NextRequest){
     .update({status:decision,reviewed_by:user.id,reviewed_at:new Date().toISOString()})
     .eq("id",id).eq("status","pending");
   if(updateError)return NextResponse.json({error:updateError.message},{status:500});
+  await admin.from("notifications").insert({user_id:r.user_id,kind:"access_request",title:decision==="approved"?"RLTNL staff access approved":"Staff access request declined",body:decision==="approved"?"Your authorized staff access is ready. Open RLTNL to continue.":"Contact your organization administrator for assistance.",url:"/access-requests",scheduled_for:new Date().toISOString()});
   return NextResponse.json({ok:true});
  }
  if(action==="saveAccess"&&!c.organizationAdmin){

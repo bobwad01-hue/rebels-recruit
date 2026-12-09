@@ -8,7 +8,7 @@ type ProfileState = {
 }
 
 function profilePath(role:string){return role==='athlete'?'/profile':role==='parent'?'/parent/profile':'/advisors/profile'}
-function homePath(role:string){return role==='athlete'?'/dashboard':role==='parent'?'/parent':'/advisors'}
+function homePath(role:string,organizationAdmin=false){return role==='athlete'?'/dashboard':role==='parent'?'/parent':role==='admin'&&organizationAdmin?'/organization':'/advisors'}
 function clientIp(request:Request){return request.headers.get('x-forwarded-for')?.split(',')[0]?.trim()||request.headers.get('x-real-ip')||null}
 
 async function recordSignupAcceptance(request:Request,userId:string){
@@ -145,10 +145,26 @@ export async function GET(request: Request) {
   if(platformRoleError)return NextResponse.redirect(new URL('/service-unavailable',requestUrl.origin))
   if(platformRole?.role==='super_owner'&&profile?.profile_completed_at)return NextResponse.redirect(new URL('/platform-admin',requestUrl.origin))
 
-  const cookieView=request.headers.get('cookie')?.match(/(?:^|;\\s*)rr-active-view=([^;]+)/)?.[1];const savedView=cookieView?decodeURIComponent(cookieView):null;const{data:roleRows,error:roleRowsError}=await supabase.from('user_roles').select('role').eq('user_id',user.id);if(roleRowsError)return NextResponse.redirect(new URL('/service-unavailable',requestUrl.origin));const role=savedView&&(roleRows||[]).some((x:any)=>x.role===savedView)?savedView:(profile?.app_role||'athlete')
-  if (!profile?.profile_completed_at) {
-    return NextResponse.redirect(new URL(profilePath(role), requestUrl.origin))
+  const cookieView=request.headers.get('cookie')?.match(/(?:^|;\s*)rr-active-view=([^;]+)/)?.[1];
+  const savedView=cookieView||null;
+  const {data:roleRows,error:roleRowsError}=await supabase.from('user_roles').select('role').eq('user_id',user.id);
+  if(roleRowsError)return NextResponse.redirect(new URL('/service-unavailable',requestUrl.origin));
+  const available=new Set((roleRows||[]).map((x:any)=>String(x.role)));
+  if(available.has('athlete')&&profile?.app_role!=='athlete'){
+    const {data:athlete,error}=await supabase.from('athlete_profiles').select('user_id').eq('user_id',user.id).maybeSingle();
+    if(error)return NextResponse.redirect(new URL('/service-unavailable',requestUrl.origin));
+    if(!athlete)available.delete('athlete');
   }
-
-  return NextResponse.redirect(new URL(homePath(role), requestUrl.origin))
+  const primary=profile?.app_role||'athlete';
+  const role=savedView&&available.has(savedView)?savedView:available.has(primary)?primary:['admin','advisor','parent','athlete'].find(r=>available.has(r))||primary;
+  let organizationAdmin=false;
+  if(role==='admin'){
+    const {data:members,error}=await supabase.from('organization_members').select('organization_id').eq('user_id',user.id).eq('role','admin').eq('status','active').limit(1);
+    if(error)return NextResponse.redirect(new URL('/service-unavailable',requestUrl.origin));
+    organizationAdmin=!!members?.length;
+  }
+  const destination=!profile?.profile_completed_at?profilePath(primary):homePath(role,organizationAdmin);
+  const response=NextResponse.redirect(new URL(destination,requestUrl.origin));
+  response.cookies.set('rr-active-view',role,{path:'/',sameSite:'lax',maxAge:31536000,secure:requestUrl.protocol==='https:'});
+  return response
 }

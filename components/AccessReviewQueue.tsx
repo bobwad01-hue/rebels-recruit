@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Check, Clock3, ShieldCheck, X } from "lucide-react";
-type Request = { id: string; user_id: string; role: string; team_ids: string[]; requested_at: string; profile?: { full_name?: string; email?: string } | null };
-const labels: Record<string,string> = { athlete: "Athlete", advisor: "Advisor / Coach", team_admin: "Team Admin", org_admin: "Organization Admin" };
+type Request = { source?:"link"; id: string; user_id: string; role: string; team_ids: string[]; requested_at: string; profile?: { full_name?: string; email?: string } | null };
+const labels: Record<string,string> = { athlete: "Athlete", advisor: "Advisor / Coach", team_admin: "Team Admin", org_admin: "Organization Admin", admin:"Organization Admin", advisor_admin:"Advisor + Admin" };
 export default function AccessReviewQueue({ organizationId, teams, readOnly = false }: { organizationId: string; teams: { id: string; name: string }[]; readOnly?: boolean }) {
   const [requests, setRequests] = useState<Request[]>([]);
   const [loading, setLoading] = useState(true);
@@ -16,15 +16,18 @@ export default function AccessReviewQueue({ organizationId, teams, readOnly = fa
       const r = await fetch(`/api/access-requests?view=review&organizationId=${encodeURIComponent(organizationId)}`, { cache: "no-store" });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Unable to load requests.");
-      setRequests(d.requests || []);
+      const linkResponse=await fetch("/api/organization/access?organizationId="+encodeURIComponent(organizationId),{cache:"no-store"});
+      const links=await linkResponse.json();
+      if(!linkResponse.ok){setRequests(d.requests||[]);throw Error(links.error||"Unable to load staff invitation requests.")}
+      setRequests([...(d.requests||[]),...(links.requests||[]).map((r:any)=>({...r,source:"link",team_ids:r.team_id?[r.team_id]:[]}))]);
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to load requests."); }
     finally { setLoading(false); }
   }
   useEffect(() => { load(); }, [organizationId]);
-  async function review(requestId: string, decision: "approved" | "declined") {
+  async function review(requestId: string, decision: "approved" | "declined",source?:"link") {
     setBusy(requestId);setError("");setMessage("");
     try {
-      const r = await fetch("/api/access-requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "review", requestId, decision }) });
+      const r = await fetch(source==="link"?"/api/organization/access?organizationId="+encodeURIComponent(organizationId):"/api/access-requests", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "review", requestId, decision }) });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || "Unable to review request.");
       setMessage(decision === "approved" ? "Access approved." : "Request declined.");
@@ -38,7 +41,7 @@ export default function AccessReviewQueue({ organizationId, teams, readOnly = fa
     {message && <p role="status" className="mt-3 text-sm font-semibold text-green-700">{message}</p>}
     {loading ? <p className="mt-4 text-sm text-slate-500">Loading requests…</p> : !requests.length ? <div className="rounded-xl bg-slate-50 border border-dashed p-5 mt-4 text-sm text-slate-500 text-center">No pending access requests.</div> : <div className="space-y-3 mt-4">{requests.map(r=><div key={r.id} className="rounded-xl border p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
       <div className="min-w-0"><div className="font-bold">{r.profile?.full_name || "RLTNL member"}</div><div className="text-xs text-slate-500 mt-1">{r.profile?.email || ""}</div><div className="flex flex-wrap gap-2 mt-2"><span className="rounded-md bg-slate-100 px-2 py-1 text-xs font-bold">{labels[r.role]||r.role}</span>{r.team_ids.map(id=><span key={id} className="rounded-md border px-2 py-1 text-xs">{teams.find(t=>t.id===id)?.name||"Team"}</span>)}</div><div className="text-xs text-slate-400 mt-2 inline-flex items-center gap-1"><Clock3 size={12}/>{new Date(r.requested_at).toLocaleDateString()}</div></div>
-      {!readOnly && <div className="flex gap-2 shrink-0"><button className="btn" disabled={!!busy} onClick={()=>review(r.id,"declined")}><X size={15}/>Decline</button><button className="btn btn-red" disabled={!!busy} onClick={()=>review(r.id,"approved")}><Check size={15}/>Approve</button></div>}
+      {!readOnly && <div className="flex gap-2 shrink-0"><button className="btn" disabled={!!busy} onClick={()=>review(r.id,"declined",r.source)}><X size={15}/>Decline</button><button className="btn btn-red" disabled={!!busy} onClick={()=>review(r.id,"approved",r.source)}><Check size={15}/>Approve</button></div>}
     </div>)}</div>}
   </section>;
 }

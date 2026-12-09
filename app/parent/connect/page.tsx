@@ -8,7 +8,7 @@ import { PrimaryBrand } from "@/components/BrandLogo";
 
 type Athlete = { id: string; full_name: string | null; jersey_number: number | string | null; connection: string | null };
 type Team = { id: string; name: string; age_group?: string | null };
-type TeamResponse = { team: Team; athletes: Athlete[] };
+type TeamResponse = { team: Team; athletes: Athlete[]; signupLink?: string | null };
 type Relationship = "parent" | "guardian";
 
 export default function ParentConnect() {
@@ -24,6 +24,7 @@ export default function ParentConnect() {
   const [selected, setSelected] = useState<string>("");
   const [step, setStep] = useState<1 | 2>(1);
   const [relationship, setRelationship] = useState<Relationship>("parent");
+  const [copied,setCopied]=useState(false);
 
   useEffect(() => {
     let live = true;
@@ -131,11 +132,17 @@ export default function ParentConnect() {
               {a.connection === "active" && <Check size={17} className="text-green-600"/>}
               {a.connection === "pending" && <Clock3 size={17} className="text-amber-600"/>}
             </label>)}
-            {!athletes.length && <p className="muted text-sm rounded-xl border p-4">{search ? "No matching athletes on this team." : "No athletes are available yet. Ask your team administrator to check the roster."}</p>}
+            {!athletes.length && <p className="muted text-sm rounded-xl border p-4">{search ? "No matching athletes on this team." : "No athletes are available yet. Your athlete may not have registered."}</p>}
           </div>
           <button className="btn btn-red w-full justify-center disabled:opacity-50 disabled:cursor-not-allowed" disabled={!chosen || busy || blocked} onClick={() => chosen?.connection === "active" || chosen?.connection === "pending" ? openExistingConnection(chosen) : setStep(2)}>
             {blocked ? "Only Athlete Can Restore" : chosen?.connection === "active" ? "Go to Parent Dashboard" : chosen?.connection === "pending" ? "View Pending Connection" : "Continue"} <ArrowRight size={16}/>
           </button>
+          <div className="rounded-xl border bg-slate-50 p-4 space-y-2">
+            <p className="font-bold text-sm">Athlete not registered yet?</p>
+            <p className="text-xs text-slate-600">Share your team's signup link, then return to connect after your athlete registers. You can use Parent Home in the meantime.</p>
+            {data.signupLink&&<button type="button" className="btn w-full" onClick={async()=>{try{await navigator.clipboard.writeText(data.signupLink!);setCopied(true)}catch{setError("Could not copy the link. Ask your coach for the team signup link.")}}}>{copied?"Signup link copied":"Copy Athlete Signup Link"}</button>}
+            <Link href="/parent" className="btn w-full text-center">Connect Later</Link>
+          </div>
         </div>}
         {!loading && data && step === 2 && chosen && <div className="mt-6 space-y-5">
           <div className="flex items-center gap-3 rounded-xl border p-4"><span className="h-12 w-12 rounded-full bg-slate-100 grid place-items-center"><UserRound size={21}/></span>

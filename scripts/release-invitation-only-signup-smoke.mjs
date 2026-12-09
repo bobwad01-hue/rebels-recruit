@@ -62,3 +62,14 @@ assert.match(pending, /Team invitation required/, "Pending members get an explan
 assert.match(home, /A team invitation is required to sign up/, "Public website explains invite-only status");
 
 console.log("Invitation-only registration and access safeguards smoke checks passed.");
+
+const status=read("app/api/signup/status/route.ts"),reviewQueue=read("components/AccessReviewQueue.tsx"),parentConnect=read("app/parent/connect/page.tsx"),parentApi=read("app/api/parent/connect/route.ts");
+assert.match(status,/\.eq\("user_id",user.id\)/);
+assert.match(status,/profile.account_status==="suspended"/);
+assert.match(middleware,/pathname==='\/api\/signup\/status'&&request.method==='GET'/);
+assert.match(pending,/Check Approval Status/);
+assert.match(reviewQueue,/source==="link"\?"\/api\/organization\/access/);
+assert.match(parentConnect,/Copy Athlete Signup Link/);assert.match(parentConnect,/Connect Later/);
+assert.match(parentApi,/hasParentTeamAccess\(admin, teamId, user.id\)/);
+assert.match(join,/priorTeamRole.status!=="active"/);assert.match(join,/ignoreDuplicates:true/);
+console.log("Scoped staff status, staff invitation review queue, parent-first signup and revoked-team protections checked.");

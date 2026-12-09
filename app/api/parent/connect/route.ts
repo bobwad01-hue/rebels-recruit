@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
     }
     if (!(await hasParentTeamAccess(admin, teamId, user.id))) return fail("Parent access to this team is required.", 403);
     const { data: team, error: teamError } = await admin.from("teams")
-      .select("id,name,age_group,organization_id").eq("id", teamId).maybeSingle();
+      .select("id,name,age_group,organization_id").eq("id", teamId).is("archived_at",null).maybeSingle();
     if (teamError) throw teamError;
     if (!team) return fail("Team not found.", 404);
 
@@ -68,8 +68,10 @@ export async function GET(req: NextRequest) {
       : { data: [], error: null };
     if (connectionError) throw connectionError;
     const byAthlete = new Map((connections || []).map((r: any) => [r.athlete_user_id, r.status]));
+    const {data:familyLink}=await admin.from("organization_join_links").select("token").eq("team_id",teamId).eq("organization_id",team.organization_id).eq("role","family").eq("active",true).limit(1).maybeSingle();
     return NextResponse.json({
       team,
+      signupLink:familyLink?.token ? new URL("/signup?join_token="+encodeURIComponent(familyLink.token),process.env.NEXT_PUBLIC_APP_URL||"https://rltnl.com").toString() : null,
       athletes: (profiles || []).map((p: any) => ({
         id: p.id, full_name: p.full_name, jersey_number: jerseyById.get(p.id) ?? null, connection: byAthlete.get(p.id) || null,
       })),

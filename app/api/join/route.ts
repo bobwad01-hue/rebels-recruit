@@ -75,16 +75,28 @@ export async function POST(req: NextRequest) {
   }
   // A staff invitation can never grant elevated access merely by possession of its URL.
   if (isStaff || link.requires_approval) {
-    const { error } = await admin.from("organization_join_requests").upsert({
+    const {data:prior,error:priorError}=await admin.from("organization_join_requests").select("status").eq("link_id",link.id).eq("user_id",user.id).maybeSingle();
+    if(priorError)return fail("Could not check your access request.",500);
+    if(prior)return NextResponse.json({ok:true,pending:prior.status==="pending",requestStatus:prior.status});
+    const {data:inserted,error} = await admin.from("organization_join_requests").upsert({
       link_id: link.id, organization_id: link.organization_id, team_id: link.team_id,
       user_id: user.id, role: link.role, status: "pending", requested_at: new Date().toISOString(),
-    }, { onConflict: "link_id,user_id" });
+    }, { onConflict: "link_id,user_id", ignoreDuplicates:true }).select("id").maybeSingle();
     if (error) return fail("Could not submit the staff access request.", 500);
+    if(inserted){
+      const {data:admins}=await admin.from("organization_members").select("user_id").eq("organization_id",link.organization_id).eq("role","admin").eq("status","active");
+      const {data:teamAdmins}=link.team_id&&link.role==="advisor"?await admin.from("team_user_roles").select("user_id").eq("team_id",link.team_id).eq("role","admin").eq("status","active"):{data:[]};
+      const recipients=[...new Set([...(admins||[]),...(teamAdmins||[])].map((r:any)=>r.user_id))].filter(id=>id!==user.id);
+      if(recipients.length)await admin.from("notifications").insert(recipients.map(user_id=>({user_id,kind:"access_request",title:"Staff invitation awaiting approval",body:"A new RLTNL staff access request is ready for your review.",url:"/organization/setup?organizationId="+encodeURIComponent(link.organization_id)+"#access-requests",scheduled_for:new Date().toISOString()})));
+    }
     return NextResponse.json({ ok: true, pending: true });
   }
 
   const role = isFamily ? familyRole : link.role;
   if (!familyRoles.includes(role)) return fail("This invitation cannot grant that role.", 403);
+  const {data:priorTeamRole,error:priorRoleError}=await admin.from("team_user_roles").select("status").eq("team_id",link.team_id).eq("user_id",user.id).eq("role",role).maybeSingle();
+  if(priorRoleError)return fail("Could not verify your team access.",500);
+  if(priorTeamRole&&priorTeamRole.status!=="active")return fail("Your team access is no longer active. Ask your team administrator to restore it.",403);
   const { error: teamRoleError } = await admin.from("team_user_roles").upsert({
     team_id: link.team_id, user_id: user.id, role, status: "active",
     granted_at: new Date().toISOString(), revoked_at: null,
@@ -114,8 +126,10 @@ export async function POST(req: NextRequest) {
   } else {
     next = profile.profile_completed_at ? "/dashboard" : "/profile";
   }
-  return NextResponse.json({
+  const response=NextResponse.json({
     ok: true, pending: false, role, teamId: link.team_id,
     organizationId: link.organization_id, next,
   });
+  response.cookies.set("rr-active-view",role,{path:"/",sameSite:"lax",maxAge:31536000,secure:req.nextUrl.protocol==="https:"});
+  return response;
 }

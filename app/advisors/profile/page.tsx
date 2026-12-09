@@ -98,7 +98,7 @@ export default function AdvisorProfile() {
           : "Profile saved.",
       );
       if (isOnboarding) {
-        location.href = "/access-requests";
+        location.href = "/auth/callback";
         return;
       }
     }
