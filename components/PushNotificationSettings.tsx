@@ -34,7 +34,7 @@ function isStandalone() {
   return window.matchMedia('(display-mode: standalone)').matches || (window.navigator as any).standalone === true;
 }
 
-export default function PushNotificationSettings() {
+export default function PushNotificationSettings({deviceOnly=false}:{deviceOnly?:boolean}={}) {
   const supabase = createClient();
   const [userId, setUserId] = useState<string | null>(null);
   const [enabled, setEnabled] = useState(false);
@@ -113,7 +113,7 @@ export default function PushNotificationSettings() {
       }, { onConflict: 'endpoint' });
       if (saveError) throw saveError;
 
-      await supabase.from('notification_preferences').upsert({ user_id: userId, ...prefs, updated_at: new Date().toISOString() });
+      if(!deviceOnly)await supabase.from('notification_preferences').upsert({ user_id: userId, ...prefs, updated_at: new Date().toISOString() });
       setEnabled(true);
       setMessage('Phone alerts are enabled on this phone.');
     } catch (e: any) {
@@ -163,7 +163,7 @@ export default function PushNotificationSettings() {
       <div className="h-11 w-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center shrink-0"><Bell size={21}/></div>
       <div className="flex-1">
         <h2 className="font-black text-lg">Phone Alerts</h2>
-        <p className="muted text-sm mt-1">Get free push notifications on your smartphone for recorded recruiting activity. Desktop and tablet alerts are disabled.</p>
+        <p className="muted text-sm mt-1">Get free push notifications on your smartphone. Desktop and tablet push alerts are disabled.</p>
       </div>
       {enabled ? <div className="text-green-700 text-sm font-bold flex items-center gap-1"><CheckCircle2 size={16}/> Enabled</div> : null}
     </div>
@@ -175,16 +175,16 @@ export default function PushNotificationSettings() {
       <p className="mt-2">In Safari, tap Share, choose Add to Home Screen, open the new RLTNL Recruiting icon, then return here and tap Enable phone alerts.</p>
     </div>}
 
-    <div className="mt-5 flex flex-wrap gap-2">
+    <div className={phoneDevice?"mt-3 flex flex-wrap gap-2":"hidden"}>
       {phoneDevice && (!enabled ? <button className="btn btn-red" onClick={enableNotifications} disabled={busy}><Bell size={17}/>{busy ? 'Enabling...' : 'Enable phone alerts'}</button> : <><button className="btn" onClick={sendTest} disabled={busy}>Send test alert</button><button className="btn" onClick={disableNotifications} disabled={busy}><BellOff size={17}/>Disable on this phone</button></>)}
     </div>
 
-    <div className="mt-6 border-t pt-5">
+    {!deviceOnly&&<div className="mt-6 border-t pt-5">
       <div className="font-bold">Phone notification categories</div>
       <div className="mt-3 grid sm:grid-cols-2 gap-3">
         {([['messages','Messages','New direct or group messages'],['tasks','Tasks','New or due recruiting tasks'],['reminders','Reminders','Due and overdue recruiting reminders'],['advisor_activity','Advisor activity','Advisor invitations and relationship updates']] as const).map(([key,label,description]) => <label key={key} className="border rounded-xl p-4 flex items-start gap-3 cursor-pointer"><input className="mt-1" type="checkbox" checked={prefs[key]} onChange={e=>savePreference(key,e.target.checked)}/><span><span className="font-bold block">{label}</span><span className="muted text-xs">{description}</span></span></label>)}
       </div>
-    </div>
+    </div>}
 
     {message && <p className="text-sm text-green-700 mt-4">{message}</p>}
     {error && <p className="text-sm text-red-600 mt-4">{error}</p>}
