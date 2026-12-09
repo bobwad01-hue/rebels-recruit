@@ -5,19 +5,26 @@ const home=read('app/advisors/page.tsx'),board=read('app/organization/recruiting
 assert(home.includes('if(unifiedAdvisor)return <RecruitingBoard/>'));
 assert(board.includes('setAdvisorWorkspace(advisorOnly)')&&board.includes("!advisorWorkspace&&view==='warroom'")&&board.includes('label:"Big Board"')&&board.includes('label:"Next Steps"')&&board.includes('label:"Insights"'));
 assert(board.includes('Assigned Athletes')&&board.includes('Overdue Next Steps')&&board.includes("!['offer','momentum'].includes")&&board.includes('Offer deadline approaching'));
-assert(board.includes('limit={advisorWorkspace?5:7}')&&board.includes('allowedAthleteIds={scopedIds}')&&board.includes('AdvisorWorkspaceContext.Provider'));
+assert(board.includes('limit={7}')&&board.includes('allowedAthleteIds={scopedIds}')&&board.includes('AdvisorWorkspaceContext.Provider'));
 assert(board.includes("mineQuery.eq('organization_id',m.organization_id)")&&board.includes(".eq('advisor_user_id',user.id).eq('status','active')")&&board.includes("c.rpc('my_team_admin_athlete_ids')"));
 assert(intel.includes('athleteIds=athleteIds.filter(id=>allowed.has(id))')&&intel.includes('Assign Next Step')&&intel.includes('Log activity')&&intel.includes('EmbeddedInsights'));
 assert(conn.includes('setCompact(!adminView)')&&conn.includes('Relationship analysis')&&conn.includes('availablePlayers.filter')&&conn.includes('resolveStaffAthleteScope'));
 const nav=shell.slice(shell.indexOf('const advisorNav='),shell.indexOf('const advisorOrgNav='));
-assert(!nav.includes('Recruiting HQ')&&!nav.includes("'Insights'")&&!nav.includes("'Reports'")&&nav.includes("'Home'")&&nav.includes("'Find Schools'"));
+assert(!nav.includes('Recruiting HQ')&&!nav.includes("'Insights'")&&nav.includes("'Reports'")&&nav.includes("'Home'")&&nav.includes("'Find Schools'"));
 console.log('Advisor unified workspace, scoped views, attention classification, retained actions and navigation checks passed.');
 
 const emails=read('app/advisors/communications/page.tsx'),access=read('app/advisors/access/page.tsx'),orgAccess=read('app/access-requests/page.tsx'),tasks=read('components/StaffTaskCenter.tsx');
 assert(nav.includes("'Recruiting Emails'")&&nav.includes("'Access'")&&!nav.includes("'Player Access'"));
 assert(emails.includes('>Recruiting Emails</h1>')&&emails.includes('Needs Follow-Through'));
 assert(access.includes('aria-label="Access views"')&&orgAccess.includes('aria-label="Access views"'));
-assert(board.includes('Top Ranked Schools')&&board.includes('AdvisorRowActions')&&board.includes('!advisorWorkspace&&!previewReadOnly&&managing')&&board.includes('<StaffTaskCenter')&&board.includes('AdvisorExportDialog'));
+assert(board.includes('Athlete Top Targets')&&board.includes('AdvisorRowActions')&&board.includes('!advisorWorkspace&&!previewReadOnly&&managing')&&board.includes('<StaffTaskCenter')&&board.includes('Export Recruiting Intelligence')&&!board.includes('AdvisorExportDialog'));
 assert(tasks.includes('pids=pids.filter(id=>permitted.has(id))')&&conn.includes('connectionTabs.slice(0,2)')&&conn.includes('relationshipMatch')&&conn.includes('Rank #'));
 assert(intel.includes('groupedSchools')&&intel.includes('workspace?.section===\'next\'')&&intel.includes('Math.max(1,...Object.values(journeyCounts).map(Number))'));
 console.log('Advisor QA: Recruiting Emails, consolidated access, scoped Next Steps, ranked school connections and export dialog verified.');
+
+const reports=read('app/exports/page.tsx'),exporter=read('components/RecruitingIntelligenceExport.tsx');
+assert(board.includes('min-w-[1090px]')&&board.includes('76px_64px_64px')&&board.includes('>Class Year</SortHead>')&&board.includes('>Position</SortHead>')&&board.includes('>View Activity</button>'));
+assert(reports.includes('resolveStaffAthleteScope(c,user.id,me')&&reports.includes('id="recruiting-intelligence"')&&reports.includes('allowedAthleteIds={accessibleIds}')&&reports.includes('role==="advisor"&&!readOnlyPreview'));
+assert(exporter.includes('athleteOptions.filter(a=>allowedAthleteIds.includes(a.id))')&&exporter.includes('allowed.has(a.id)&& (!targetId||a.id===targetId)'));
+assert(!shell.includes("'/insights','/intelligence','/exports'].includes(path)"));
+console.log('Restored Advisor table, visible Reports navigation, and scoped intelligence report checks passed.');

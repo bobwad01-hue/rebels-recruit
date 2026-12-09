@@ -4,6 +4,8 @@ import { loadAdvisorTeamScope, matchesTeamFilter, UNASSIGNED_TEAM } from "@/lib/
 
 import { useEffect, useMemo, useState } from "react";
 import AppShell from "@/components/AppShell";
+import RecruitingIntelligenceExport from "@/components/RecruitingIntelligenceExport";
+import {resolveStaffAthleteScope} from "@/lib/staff-athlete-scope";
 import PageHeader from "@/components/PageHeader";
 import { EmptyState, PageFrame, StatePanel } from "@/components/ProductUI";
 import { createClient } from "@/lib/supabase-browser";
@@ -227,7 +229,7 @@ export default function Exports() {
     [msg, setMsg] = useState(""),
     [role, setRole] = useState("advisor"),
     [readOnlyPreview,setReadOnlyPreview]=useState(false),
-    [orgName, setOrgName] = useState("Rebels");
+    [orgName, setOrgName] = useState("Rebels"),[intelligenceAthlete,setIntelligenceAthlete]=useState("");
   const [accessibleIds, setAccessibleIds] = useState<string[]>([]),
     [warnings, setWarnings] = useState<Partial<Record<Dataset, string>>>({});
   const [profiles, setProfiles] = useState<any[]>([]),
@@ -280,47 +282,16 @@ export default function Exports() {
       const qs=typeof window!=="undefined"?new URLSearchParams(window.location.search):new URLSearchParams();
       const me:any=await resolveStaffOrganizationContext(c,user.id,qs);
       if (me?.error) throw me.error;
-      if (!me) {
-        setLoadError(
-          "We could not find an active organization membership for this account.",
-        );
-        return;
-      }
-      setRole(me.role);
-      setReadOnlyPreview(Boolean(me.preview));
-      setOrgName(one(me.organizations)?.name || "Rebels");
-      const [
-        { data: members, error: membersError },
-        { data: assign, error: assignError },
-      ] = await Promise.all([
-        c
-          .from("organization_members")
-          .select("user_id,role")
-          .eq("organization_id", me.organization_id)
-          .eq("status", "active"),
-        c
-          .from("athlete_advisor_assignments")
-          .select("athlete_user_id")
-          .eq("advisor_user_id", user.id)
-          .eq("organization_id", me.organization_id)
-          .eq("status", "active"),
-      ]);
-      if (membersError) throw membersError;
-      if (assignError) throw assignError;
-      const all = (members || [])
-        .filter((m: any) => m.role === "athlete")
-        .map((m: any) => String(m.user_id));
-      const athleteIds = [
-        ...new Set(
-          me.preview && me.role === "advisor" && me.previewAthleteId
-            ? [String(me.previewAthleteId)]
-            : me.role === "owner" || me.role === "admin"
-              ? all
-              : (assign || []).map((a: any) => String(a.athlete_user_id)),
-        ),
-      ];
+      if(qs.get("previewRole")&&!me?.preview)throw new Error("This report preview is unavailable.");
+      const resolved=await resolveStaffAthleteScope(c,user.id,me,window.localStorage.getItem("rr-active-view"));
+      setRole(resolved.role);
+      setReadOnlyPreview(Boolean(me?.preview));
+      setOrgName(one(me?.organizations)?.name || "RLTNL");
+      const athleteIds=resolved.ids;
+      const requested=qs.get("player")||"";
+      setIntelligenceAthlete(athleteIds.includes(requested)?requested:"");
       setAccessibleIds(athleteIds);
-      if(me.role==="advisor"){const scoped=await loadAdvisorTeamScope(c,user.id,athleteIds,me.organization_id,Boolean(me.preview));setTeams(scoped.teams);setTeamMembers(scoped.members.map(m=>({team_id:m.team_id,athlete_user_id:m.user_id})));}
+      if(resolved.role==="advisor"){const scoped=await loadAdvisorTeamScope(c,user.id,athleteIds,me?.organization_id,Boolean(me?.preview));setTeams(scoped.teams);setTeamMembers(scoped.members.map(m=>({team_id:m.team_id,athlete_user_id:m.user_id})));}
       if (!athleteIds.length) {
         setProfiles([]);
         setAthleteProfiles([]);
@@ -416,7 +387,7 @@ export default function Exports() {
       setReminders(r6.error ? [] : r6.data || []);
       setTasks(r7.error ? [] : r7.data || []);
       setEvents(r8.error ? [] : r8.data || []);
-      if(me.role!=="advisor")try {
+      if(resolved.role!=="advisor")try {
         const tr = await fetch("/api/profile/team/organization", {
           cache: "no-store",
         });
@@ -1084,6 +1055,7 @@ export default function Exports() {
           />
         ) : (
           <>
+            {role==="advisor"&&!readOnlyPreview&&<div id="recruiting-intelligence" className="mb-6 scroll-mt-4"><RecruitingIntelligenceExport key={intelligenceAthlete||"all"} selectedAthlete={intelligenceAthlete} allowedAthleteIds={accessibleIds} athleteOptions={accessibleIds.map(id=>({id,name:name(id)}))}/></div>}
             <section className="card p-5 mb-6">
               <div className="flex items-center gap-2">
                 <FileSpreadsheet size={19} />
