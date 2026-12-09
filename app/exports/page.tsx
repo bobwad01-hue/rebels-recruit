@@ -218,8 +218,7 @@ export default function Exports() {
       download?: () => void;
       description?: string;
     } | null>(null),
-    [sheetIndex, setSheetIndex] = useState(0),
-    [missingProfilesOpen,setMissingProfilesOpen]=useState(false);
+    [sheetIndex, setSheetIndex] = useState(0);
 
   async function load() {
     setLoading(true);
@@ -458,8 +457,6 @@ export default function Exports() {
     (divisionFilter === "all" ||
       String(one(x.colleges)?.division || "") === divisionFilter) &&
     (stageFilter === "all" || normalizeJourneyStage(x.status) === stageFilter);
-  const missingProfileIds = accessibleIds.filter((id) => !am.has(id));
-  const missingProfileCount = missingProfileIds.length;
 
   function playerRows() {
     return ids.map((id) => {
@@ -923,7 +920,7 @@ export default function Exports() {
     <AppShell>
       <PageFrame size="6xl">
         <PageHeader
-          eyebrow={owner ? "ORGANIZATION REPORTING" : "ADVISOR REPORTING"}
+          eyebrow={owner ? undefined : "ADVISOR REPORTING"}
           title="Reports"
           subtitle={
             owner
@@ -962,12 +959,6 @@ export default function Exports() {
               title="Large communication history detected"
               description={`This browser session is limited to the latest ${INTERACTION_LIMIT.toLocaleString()} of ${interactionTotal.toLocaleString()} interactions so the Report Center stays responsive. Use player and date filters for working reports. All report rows preserve recorded date precision.`}
             />
-          </div>
-        )}
-        {missingProfileCount > 0 && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3">
-            <p className="text-sm text-amber-900"><strong>{missingProfileCount} incomplete recruiting profile{missingProfileCount===1?"":"s"}.</strong> Players remain included; profile-only fields may be blank.</p>
-            <button className="btn !min-h-[32px] !px-3 !py-1 text-xs" onClick={()=>setMissingProfilesOpen(true)}>View Players</button>
           </div>
         )}
         {!accessibleIds.length ? (
@@ -1175,7 +1166,7 @@ export default function Exports() {
                         </button>
                       )}
                     </div>
-                    {r.multi&&(role==="advisor"||role==="admin"&&!!reportOrgId)&&!readOnlyPreview&&<div className="mt-5 pt-4 border-t"><RecruitingIntelligenceExport endpoint={role==="admin"?"/api/organization/recruiting-intelligence?organizationId="+encodeURIComponent(reportOrgId):"/api/advisors/intelligence"} reportCard key={intelligenceAthlete||"all"} selectedAthlete={intelligenceAthlete} allowedAthleteIds={accessibleIds} athleteOptions={accessibleIds.map(id=>({id,name:name(id)}))} onPreview={(ss,download,description)=>{setSheetIndex(0);setPreview({report:{...r,title:"Recruiting Activity & Relationships · ChatGPT-ready export"},sheets:ss,download,description})}}/></div>}
+                    {r.multi&&(role==="advisor"||role==="admin"&&!!reportOrgId)&&!readOnlyPreview&&<div className="mt-5 pt-4 border-t"><RecruitingIntelligenceExport endpoint={role==="admin"?"/api/organization/recruiting-intelligence?organizationId="+encodeURIComponent(reportOrgId):"/api/advisors/intelligence"} reportCard key={intelligenceAthlete||"all"} selectedAthlete={intelligenceAthlete} allowedAthleteIds={accessibleIds} athleteOptions={accessibleIds.map(id=>({id,name:name(id),teamIds:atm.get(id)||[]}))} teamOptions={warnings.teams?undefined:teams.filter(t=>accessibleIds.some(id=>(atm.get(id)||[]).includes(String(t.id)))).map(t=>({id:String(t.id),name:String(t.name)}))} onPreview={(ss,download,description)=>{setSheetIndex(0);setPreview({report:{...r,title:"Recruiting Activity & Relationships · ChatGPT-ready export"},sheets:ss,download,description})}}/></div>}
                   </section>
                 );
               })}
@@ -1184,14 +1175,6 @@ export default function Exports() {
           </>
         )}
       </PageFrame>
-      {missingProfilesOpen&&(
-        <div className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-3" onMouseDown={e=>{if(e.currentTarget===e.target)setMissingProfilesOpen(false)}}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-h-[80vh] overflow-hidden" style={{maxWidth:'42rem'}} role="dialog" aria-modal="true" aria-label="Players with incomplete recruiting profiles">
-            <div className="px-5 py-4 border-b flex items-start justify-between gap-4"><div><div className="text-xs font-black tracking-widest text-red-700">PROFILE DETAILS</div><h2 className="text-xl font-black mt-1">Players With Incomplete Profiles</h2></div><button onClick={()=>setMissingProfilesOpen(false)} aria-label="Close" className="h-10 w-10 inline-flex items-center justify-center"><X size={20}/></button></div>
-            <div className="divide-y overflow-auto max-h-[60vh]">{missingProfileIds.map(id=><div key={id} className="px-5 py-4 flex items-center justify-between gap-4"><div><div className="font-black">{name(id)}</div><div className="muted text-sm">{team(id)||'No team listed'}</div></div><div className="text-sm font-bold text-amber-700">Recruiting profile incomplete</div></div>)}</div>
-          </div>
-        </div>
-      )}
       {preview && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/50 flex items-center justify-center p-3"

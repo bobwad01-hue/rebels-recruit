@@ -25,7 +25,10 @@ console.log('Advisor QA: Recruiting Emails, consolidated access, scoped Next Ste
 const reports=read('app/exports/page.tsx'),exporter=read('components/RecruitingIntelligenceExport.tsx');
 assert(board.includes('min-w-[980px]')&&board.includes('76px_64px_64px')&&board.includes('>Class Year</SortHead>')&&board.includes('>Position</SortHead>')&&board.includes('{!advisorWorkspace&&!adminWorkspace&&<div className="text-center">Activity</div>}')&&board.includes('{!advisorWorkspace&&!adminWorkspace&&<div className="flex justify-center"><button type="button"'));
 assert(reports.includes('resolveStaffAthleteScope(c,user.id,me')&&reports.includes('id={r.multi?"recruiting-intelligence":undefined}')&&reports.includes('allowedAthleteIds={accessibleIds}')&&reports.includes('role==="advisor"||role==="admin"&&!!reportOrgId'));
-assert(exporter.includes('athleteOptions.filter(a=>allowedAthleteIds.includes(a.id))')&&exporter.includes('allowed.has(a.id)&& (!targetId||a.id===targetId)'));
+assert(exporter.includes('athleteOptions?.filter(a=>allowedAthleteIds.includes(a.id))')&&exporter.includes('allowed.has(a.id)&& (!targetId||a.id===targetId)'));
+assert(exporter.includes('matchesTeamFilter(teamFilter,a.teamIds||[])')&&exporter.includes('allowedAthleteIds.filter(id=>filteredIds.has(id))')&&exporter.includes('new Set(exportIds)')&&exporter.includes('if(blocked)return;'));
+assert(reports.includes('teamIds:atm.get(id)||[]')&&reports.includes('teamOptions={warnings.teams?undefined:teams.filter')&&exporter.includes('onChange={e=>changeTeam(e.target.value)}'));
+assert(!reports.includes('ORGANIZATION REPORTING')&&!reports.includes('missingProfileCount')&&reports.includes('"Profile Status"'),'Remove only the incomplete-profile banner, retain profile status in report data');
 assert(!shell.includes("'/insights','/intelligence','/exports'].includes(path)"));
 console.log('Restored Advisor table, visible Reports navigation, and scoped intelligence report checks passed.');
 

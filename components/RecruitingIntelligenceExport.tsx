@@ -2,6 +2,7 @@
 import {useEffect,useState} from 'react';
 import {Eye,Download} from 'lucide-react';
 import {csvCell,summarizeRecruitingExport} from '@/lib/recruiting-export-safety';
+import {matchesTeamFilter,UNASSIGNED_TEAM} from '@/lib/advisor-team-scope';
 
 type Row=Record<string,any>;
 type PreviewSheet={name:string;title:string;rows:Row[]};
@@ -12,20 +13,35 @@ const download=(name:string,body:string,type:string)=>{const url=URL.createObjec
 const stamp=()=>new Date().toISOString().slice(0,10);
 const date=(v:any)=>v?String(v).slice(0,10):'';
 const label=(v:any)=>String(v||'').replace(/[\r\n]+/g,' ').trim();
-export default function RecruitingIntelligenceExport({selectedAthlete,allowedAthleteIds,endpoint='/api/advisors/intelligence',athleteOptions,reportCard=false,onPreview}:{selectedAthlete?:string;allowedAthleteIds:string[];endpoint?:string;athleteOptions?:{id:string;name:string}[];reportCard?:boolean;onPreview?:(sheets:PreviewSheet[],download:()=>void,description:string)=>void}){
+export default function RecruitingIntelligenceExport({selectedAthlete,allowedAthleteIds,endpoint='/api/advisors/intelligence',athleteOptions,teamOptions,reportCard=false,onPreview}:{selectedAthlete?:string;allowedAthleteIds:string[];endpoint?:string;athleteOptions?:{id:string;name:string;teamIds?:string[]}[];teamOptions?:{id:string;name:string}[];reportCard?:boolean;onPreview?:(sheets:PreviewSheet[],download:()=>void,description:string)=>void}){
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[format,setFormat]=useState('both');
  const [scope,setScope]=useState(selectedAthlete&&allowedAthleteIds.includes(selectedAthlete)?(athleteOptions?selectedAthlete:'selected'):'all');
+ const [teamFilter,setTeamFilter]=useState('all');
+ const authorizedOptions=athleteOptions?.filter(a=>allowedAthleteIds.includes(a.id))||[];
+ const hasUnassigned=authorizedOptions.some(a=>!(a.teamIds||[]).length);
+ const validTeam=teamFilter==='all'||(teamFilter===UNASSIGNED_TEAM?hasUnassigned:!!teamOptions?.some(t=>t.id===teamFilter));
+ const filteredOptions=authorizedOptions.filter(a=>validTeam&&matchesTeamFilter(teamFilter,a.teamIds||[])).sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+ const filteredIds=new Set(filteredOptions.map(a=>a.id));
+ const exportIds=athleteOptions?allowedAthleteIds.filter(id=>filteredIds.has(id)):allowedAthleteIds;
  const validSelection=Boolean(selectedAthlete&&allowedAthleteIds.includes(selectedAthlete));
+ const invalidSelection=!!athleteOptions&&scope!=='all'&&!filteredIds.has(scope);
+ const blocked=busy||!exportIds.length||!validTeam||invalidSelection;
+ function changeTeam(next:string){
+  setTeamFilter(next);
+  if(scope!=='all'&&!authorizedOptions.some(a=>a.id===scope&&matchesTeamFilter(next,a.teamIds||[])))setScope('all');
+  setError('');
+ }
  useEffect(()=>{if(!athleteOptions&&!validSelection)setScope('all')},[validSelection,athleteOptions]);
  const targetId=athleteOptions?(scope==='all'?undefined:scope):scope==='selected'&&validSelection?selectedAthlete:undefined;
  async function run(previewOnly=false){
+  if(blocked)return;
   setBusy(true);setError('');
   try{
    const response=await fetch(endpoint+(endpoint.includes('?')?'&':'?')+'export=1',{cache:'no-store',credentials:'same-origin'});
    const d=await response.json();
    if(!response.ok)throw new Error(d.error||'Unable to load authorized recruiting data.');
    if(d.truncated)throw new Error('Some recruiting records exceed the current retrieval limit. Export stopped to avoid an incomplete report.');
-   const allowed=new Set(allowedAthleteIds);
+   const allowed=new Set(exportIds);
    const athletes:Row[]=(d.athletes||[]).filter((a:Row)=>allowed.has(a.id)&& (!targetId||a.id===targetId));
    if(!athletes.length)throw new Error('No approved athletes match this export scope.');
    const ids=new Set(athletes.map((a:Row)=>a.id));
@@ -59,7 +75,8 @@ export default function RecruitingIntelligenceExport({selectedAthlete,allowedAth
  }
  return <section className={reportCard?"flex flex-col w-full min-w-0":"card p-4 sm:p-5"} aria-label={reportCard?"Recruiting Activity & Relationships":"Recruiting intelligence export"}>
   <div className="flex flex-wrap items-start justify-between gap-3"><div>{reportCard?<h3 className="font-black text-base">ChatGPT-ready export</h3>:<h2 className="font-black">Export Recruiting Intelligence</h2>}<p className="mt-1 text-sm text-slate-600">{reportCard?"Privacy-limited version of recruiting activity and relationships for analysis in ChatGPT or alongside other recruiting platforms.":"Export recorded recruiting activity for analysis in ChatGPT or alongside data from other recruiting platforms."}</p></div></div>
-  <div className="mt-4 flex flex-wrap items-end gap-3"><label className="text-xs font-bold">Athletes<select className="mt-1 block rounded-lg border px-3 py-2 text-sm font-normal" value={athleteOptions?scope:validSelection?scope:"all"} onChange={e=>setScope(e.target.value)}><option value="all">{athleteOptions?"All authorized athletes":"All approved athletes in current filters"}</option>{athleteOptions?athleteOptions.filter(a=>allowedAthleteIds.includes(a.id)).map(a=><option key={a.id} value={a.id}>{a.name}</option>):validSelection&&<option value="selected">Selected athlete only</option>}</select></label><label className="text-xs font-bold">Format<select className="mt-1 block rounded-lg border px-3 py-2 text-sm font-normal" value={format} onChange={e=>setFormat(e.target.value)}><option value="both">CSV + ChatGPT-ready Markdown</option><option value="csv">CSV files</option><option value="md">ChatGPT-ready Markdown</option></select></label>{onPreview&&<button type="button" className="btn" disabled={busy||!allowedAthleteIds.length} onClick={()=>run(true)}><Eye size={16}/>Preview Report</button>}<button type="button" className="btn btn-red" disabled={busy||!allowedAthleteIds.length} onClick={()=>run()}><Download size={16}/>{busy?'Preparing export…':reportCard?'Download Report':'Download Recruiting Intelligence'}</button></div>
+  <div className="mt-4 flex flex-wrap items-end gap-3">{teamOptions&&athleteOptions&&<label className="text-xs font-bold">Team<select className="mt-1 block max-w-full rounded-lg border px-3 py-2 text-sm font-normal" value={teamFilter} disabled={busy} onChange={e=>changeTeam(e.target.value)}><option value="all">All Teams</option>{[...teamOptions].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true})).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}{hasUnassigned&&<option value={UNASSIGNED_TEAM}>Unassigned</option>}</select></label>}<label className="text-xs font-bold">Athletes<select className="mt-1 block rounded-lg border px-3 py-2 text-sm font-normal" value={athleteOptions?scope:validSelection?scope:"all"} disabled={busy} onChange={e=>setScope(e.target.value)}><option value="all">{athleteOptions?(teamFilter==="all"?"All authorized athletes":"All athletes on selected team"):"All approved athletes in current filters"}</option>{athleteOptions?filteredOptions.map(a=><option key={a.id} value={a.id}>{a.name}</option>):validSelection&&<option value="selected">Selected athlete only</option>}</select></label><label className="text-xs font-bold">Format<select className="mt-1 block rounded-lg border px-3 py-2 text-sm font-normal" value={format} disabled={busy} onChange={e=>setFormat(e.target.value)}><option value="both">CSV + ChatGPT-ready Markdown</option><option value="csv">CSV files</option><option value="md">ChatGPT-ready Markdown</option></select></label>{onPreview&&<button type="button" className="btn" disabled={blocked} onClick={()=>run(true)}><Eye size={16}/>Preview Report</button>}<button type="button" className="btn btn-red" disabled={blocked} onClick={()=>run()}><Download size={16}/>{busy?'Preparing export…':reportCard?'Download Report':'Download Recruiting Intelligence'}</button></div>
+  {athleteOptions&&!exportIds.length&&<p className="mt-2 text-xs text-slate-600">No authorized athletes match this team.</p>}
   {error&&<p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
   <p className="mt-3 text-xs text-slate-500">{athleteOptions?"All recorded history for the athletes selected here. Report Filters above do not apply. ":""}Includes authorized athletes and recorded activity only. Email content and free-text notes excluded. Multiple files may download.</p>
  </section>;
