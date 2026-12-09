@@ -89,7 +89,7 @@ assert.match(parentImportRpc,/GRANT EXECUTE ON FUNCTION public.parent_import_rec
 assert.match(player360,/Suggested Recruiting Follow-Ups/,'Player 360 keeps suggestions distinct from actual Next Steps');
 console.log('Parent import-only write permissions and follow-up labeling regression checks passed');
 
-assert.match(accessRequestPage,/title=\{isParent\?"Athlete Access":isAdvisor\?"Organization Access":"Organization & Athlete Access"\}/);
+assert.match(accessRequestPage,/title=\{isParent\?"Access":isAdvisor\?"Organization Access":"Organization & Athlete Access"\}/);
 assert.match(accessRequestPage,/r\.role==="parent"&&r\.status==="approved"&&!!r\.athlete_user_id/);
 assert.ok(accessRequestPage.indexOf('Connected Athletes (')<accessRequestPage.indexOf('Connect Another Athlete'));
 assert.ok(accessRequestPage.includes('href={`/players/${id}?athlete=${id}`}')&&accessRequestPage.includes('href={`/parent?athlete=${id}`}'));
@@ -103,3 +103,10 @@ for(const operation of ['write','update','delete','select'])assert.match(schoolA
 assert.match(schoolAdvicePolicy,/parent_user_id = \(SELECT auth\.uid\(\)\) AND public\.parent_can_view_athlete\(athlete_user_id, 'view_discovery'\)/);
 assert.doesNotMatch(schoolAdvicePolicy,/ALTER POLICY parent_school_advice_athlete_response/);
 console.log('Parent school advice active relationship policy regression checks passed.');
+
+const parentNavSource=appShell.slice(appShell.indexOf('const parentNav:any[]='),appShell.indexOf(';const advisorNav='));
+assert.deepEqual([...parentNavSource.matchAll(/,'(Home|Find Schools|Connections|Journey|Calendar|Messages|Access)',/g)].map(m=>m[1]),['Home','Find Schools','Connections','Journey','Calendar','Messages','Access']);
+assert(parentNavSource.includes("parentAthlete?")&&parentNavSource.includes("parentHref('/parent/discover')"));
+assert(!parentHome.includes('Manage Athletes'));
+assert(appShell.includes("parentNav.filter((x:any)=>['Home','Connections','Journey','Calendar'].includes(x[1]))"));
+console.log('Parent sidebar order, Access label and preserved mobile shortcuts checks passed.');
