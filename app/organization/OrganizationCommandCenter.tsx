@@ -1,5 +1,4 @@
 "use client";
-import RecruitingStagePill from '@/components/RecruitingStagePill';
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -11,10 +10,6 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase-browser";
-import {
-  RECRUITING_JOURNEY,
-  normalizeJourneyStage,
-} from "@/lib/recruiting-journey";
 import { UNASSIGNED_TEAM } from "@/lib/advisor-team-scope";
 import { cleanDisplayNote } from "@/lib/display-notes";
 
@@ -590,8 +585,6 @@ export default function OrganizationCommandCenter({onTeam}:{onTeam?:(id:string)=
         "accounts",
       ]
     : ["overview", "players", "activity", "advisors"];
-  const stageCount = (s: string) =>
-    colleges.filter((x) => normalizeJourneyStage(x.status) === s).length;
   const metric = (label: string, value: any, dest: Tab) => (
     <button
       type="button"

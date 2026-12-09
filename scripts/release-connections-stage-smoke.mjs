@@ -21,7 +21,7 @@ assert(connections.includes('aria-expanded={open}')&&connections.includes('hidde
 assert(connections.includes('Expand All')&&connections.includes('Collapse All'));
 assert(connections.includes('<TargetRanking modal fallbackColleges={rankingColleges} onRanksChange={handleRanksChange}'));
 assert(ranking.includes('dialogRef.current?.showModal()')&&ranking.includes('onDragStart=')&&ranking.includes('onDrop=')&&ranking.includes('Changes save automatically'));
-for(const path of ['components/ConnectionsBoard.tsx','components/TargetRanking.tsx','components/HomeWhereWeStand.tsx','components/HomeTopTargets.tsx','components/AdvisorTargetRankings.tsx','components/StaffConnectionsBoard.tsx','components/CollegesCoachesBoard.tsx','app/colleges/[id]/page.tsx','app/game-plan/page.tsx','app/organization/OrganizationCommandCenter.tsx'])assert(read(path).includes('<RecruitingStagePill'),path+' must use shared stage colors');
+for(const path of ['components/ConnectionsBoard.tsx','components/TargetRanking.tsx','components/HomeWhereWeStand.tsx','components/HomeTopTargets.tsx','components/AdvisorTargetRankings.tsx','components/StaffConnectionsBoard.tsx','components/CollegesCoachesBoard.tsx','app/colleges/[id]/page.tsx','app/game-plan/page.tsx','app/intelligence/page.tsx'])assert(read(path).includes('<RecruitingStagePill'),path+' must use shared stage colors');
 assert(read('components/RebelsRecruitUI.tsx').includes('pipelineTone(stage)'));
 assert(read('app/organization/recruiting-board/page.tsx').includes('pipelineTone(key)'));
 console.log('Connections, ranking modal and shared recruiting stage palette checks passed.');

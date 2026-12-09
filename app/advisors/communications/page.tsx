@@ -135,7 +135,7 @@ function Communications() {
       <div className="min-w-0"><h1 className="rr-section-title">Recruiting Emails</h1><p className="rr-section-subtitle">Recorded athlete and college coach conversations.</p></div>
       <button type="button" className="btn text-sm" aria-expanded={showPreferences} aria-controls="communication-alerts" onClick={() => setShowPreferences(v => !v)}><Bell size={16}/> Manage Alerts</button>
     </header>
-    <nav aria-label="Recruiting history views" className="flex gap-5 border-b mb-4 text-sm font-bold"><Link href="/advisors/activity" className="py-3 text-slate-600 hover:text-red-700">Timeline</Link><span className="py-3 border-b-2 border-red-600 text-red-700">Recruiting Emails</span></nav>
+    {params.get("from")==="journey"&&<nav aria-label="Recruiting history views" className="flex gap-5 border-b mb-4 text-sm font-bold"><Link href={"/advisors/activity"+(player!=="all"?"?player="+encodeURIComponent(player):"")} className="py-3 text-slate-600 hover:text-red-700">Timeline</Link><span className="py-3 border-b-2 border-red-600 text-red-700">Recruiting Emails</span></nav>}
     {showPreferences && <section id="communication-alerts" className="rounded-2xl border bg-white p-4 mb-5"><h2 className="font-black text-base">Communication alerts</h2>
       {showPreferences && <div className="mt-4 grid gap-3 md:grid-cols-3">
         {[
