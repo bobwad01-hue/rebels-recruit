@@ -254,8 +254,8 @@ export default function OrganizationSetup() {
       <div className="max-w-6xl mx-auto px-4 sm:px-5 md:px-8 py-6">
         <PageHeader
           eyebrow={canCreate?"PLATFORM SETUP":undefined}
-          title={previewReadOnly||!params.has("section")?"Teams & Staff":"Access"}
-          subtitle="Manage your organization, team rosters and recruiting access."
+          title={previewReadOnly||!params.has("section")?"Teams & Staff":"Organization"}
+          subtitle="Manage your organization, team rosters, onboarding and recruiting access."
           action={canCreate?<Link href="/platform-admin/organizations" className="btn"><ArrowLeft size={16}/>All Organizations</Link>:undefined}
         />
         {!previewReadOnly&&params.has("section")&&<nav aria-label="Organization management" className="flex flex-wrap gap-5 border-b mb-5 text-sm font-bold"><Link href="/organization/setup?section=teams" className={section==="teams"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="teams"?"page":undefined}>Teams &amp; Staff</Link><Link href="/organization/setup?section=onboarding" className={section==="onboarding"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="onboarding"?"page":undefined}>Onboarding</Link><Link href="/organization/setup?section=requests" className={section==="requests"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="requests"?"page":undefined}>Access Requests</Link><Link href="/organization/recruiting-history" className={section==="history"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="history"?"page":undefined}>Recruiting History</Link><Link href="/access-requests" className={section==="mine"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="mine"?"page":undefined}>My Access</Link></nav>}

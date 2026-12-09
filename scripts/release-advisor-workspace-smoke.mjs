@@ -43,11 +43,13 @@ assert(conn.includes("advanced?'':'btn-red'")&&!conn.includes("schoolGroups.leng
 console.log('Advisor report collection, simplified Big Board and prominent relationship analysis checks passed.');
 
 const adminNav=shell.slice(shell.indexOf('const leaderNav='),shell.indexOf('const teamAdminNav='));
-assert.deepEqual([...adminNav.matchAll(/\['[^']+','([^']+)',/g)].map(m=>m[1]),['Home','Find Schools','Connections','Journey','Calendar','Messages','Reports','Access']);
+assert.deepEqual([...adminNav.matchAll(/\['[^']+','([^']+)',/g)].map(m=>m[1]),['Home','Find Schools','Connections','Journey','Calendar','Messages','Reports','Organization']);
 assert(board.includes('!teamAdminMode&&!supportOrg&&m.role===\'admin\'')&&board.includes('label:"Teams"')&&board.includes('OrganizationOverview onTeam=')&&board.includes('matchesTeamFilter(workspaceTeam,r.teamIds)'));
 const teams=read('app/organization/OrganizationCommandCenter.tsx'),setup=read('app/organization/setup/page.tsx'),history=read('app/organization/recruiting-history/page.tsx');
 assert(teams.includes('Unassigned athletes')&&teams.includes('aria-sort=')&&teams.includes('Open Big Board for '));
 assert(setup.includes('section==="requests"')&&setup.includes('section==="onboarding"')&&setup.includes('AccessReviewQueue')&&history.includes('Import Team History'));
+assert(adminNav.includes("['/organization/setup?section=teams','Organization',Building2]")&&nav.includes("['/advisors/access','Access',UserPlus]")&&shell.includes("['/access-requests','Access',UserPlus]"),'Organization Admin label and icon only; Advisor and Parent Access unchanged');
+assert(setup.includes('?"Teams & Staff":"Organization"')&&history.includes('title={admin||readOnly?"Organization":"Access"}')&&orgAccess.includes('title={isOrgAdmin?"Organization":isParent||isAdvisor?"Access"'),'Organization heading across Admin management tabs');
 assert(!setup.includes('"ADMIN SETTINGS"')&&!setup.includes('"All Organizations" : "Home"')&&setup.includes('action={canCreate?<Link'),'Admin Access removes redundant Home but keeps platform navigation');
 assert(setup.includes('defaultOpen={section==="onboarding"}')&&setup.includes('onInvite={section==="onboarding"')&&!setup.includes('section==="teams"||section==="onboarding"'),'Onboarding is open by default with invitations, not a duplicated team-management list');
 assert(read('components/OrganizationOnboarding.tsx').includes('onInvite(t.id)')&&history.includes('Import Placements (CSV)')&&orgAccess.includes('My Request History')&&read('app/import/team/page.tsx').includes('Back to Recruiting History'));
