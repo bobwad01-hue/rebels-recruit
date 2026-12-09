@@ -37,7 +37,9 @@ assert(connections.includes('View School<ArrowUpRight'));
 console.log('Connections final layout polish checks passed.');
 
 const parentConnections=read('app/parent/connections/page.tsx'),staffConnections=read('components/StaffConnectionsBoard.tsx');
-assert(parentConnections.includes('<ConnectionsBoard')&&parentConnections.includes('readOnly allowHistory={false}'));
+const parentCompact=read('components/ParentConnectionsList.tsx');
+assert(parentConnections.includes('<ParentConnectionsList')&&parentCompact.includes('<RecruitingStagePill')&&parentCompact.includes('aria-expanded={open}')&&parentCompact.includes('hidden={!open}'));
+assert(!['.insert(','.update(','.delete(','.upsert(','Email Coach','Stop Pursuing'].some(term=>parentCompact.includes(term)));
 assert(staffConnections.includes('<ConnectionsBoard')&&staffConnections.includes('readOnly embedded')&&staffConnections.includes('connectionCardClass'));
 assert(connections.includes('if(readOnly)return;const previous')&&connections.includes('if(readOnly||!pending)return;')&&connections.includes('if(readOnly||busy)return;')&&connections.includes('if(readOnly||!lastConnected||busy)return;'));
 assert(connections.includes('{!readOnly&&<div className={mode')&&connections.includes('{readOnly||row.archived_at||guided?<RecruitingStagePill'));
