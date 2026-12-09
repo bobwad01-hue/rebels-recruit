@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import AthleteContextBoundary from "@/components/AthleteContextBoundary";
+import WorkspaceTabs from "@/components/WorkspaceTabs";
+import {UserRound} from "lucide-react";
 import SchoolFitPreferences from "@/components/SchoolFitPreferences";
 import Link from "next/link";
 import {
@@ -41,6 +43,7 @@ const fmt = (d: any) =>
 function Player360Content() {
   const { id } = useParams<{ id: string }>();
   const c = createClient();
+  const [parentTab,setParentTab]=useState<"overview"|"profile"|"activity">("overview");
   const [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
     [role, setRole] = useState(""),
@@ -370,13 +373,13 @@ function Player360Content() {
         : advisor ? "#health-details" : "#recruiting-intelligence"
       : label === "Open Next Steps"
         ? parent
-          ? parentHref("/parent/goals")
+          ? parentHref("/parent/goals?view=next")
           : advisor
             ? `#next-moves`
             : ph("/game-plan#next-moves")
         : (label === "Upcoming Events" || label === "Planned Events")
           ? parent
-            ? parentHref("/parent/events#tracked-events")
+            ? parentHref("/parent/events?view=mine#tracked-events")
             : advisor
               ? "#planned-events"
               : ph("/events")
@@ -446,6 +449,7 @@ function Player360Content() {
         </div>
       </AppShell>
     );
+  const showOverview=!parent||parentTab==="overview",showProfile=!parent||parentTab==="profile",showActivity=!parent||parentTab==="activity";
   return (
     <AppShell>
       <div className="max-w-7xl mx-auto px-4 sm:px-5 md:px-8 py-6">
@@ -473,13 +477,15 @@ function Player360Content() {
               value={value}
               sub={sub}
               href={metricHref(label)}
+              onClick={parent&&label==="Recruiting Health"?()=>setParentTab("overview"):undefined}
               action={advisor?staffMetricAction(label):undefined}
             />
           ))}
         </div>
-        <div className="grid xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-5 mt-6 items-start">
-          <div className="min-w-0 space-y-5" data-player360-column="main">
-            <section
+        <PlayerViewTabs enabled={parent} value={parentTab} onChange={setParentTab}>
+        <div className={`grid gap-5 items-start ${!parent||parentTab==="overview"?"xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]":"grid-cols-1"}`}>
+          <div className={`min-w-0 space-y-5 ${parent&&parentTab==="profile"?"hidden":""}`} data-player360-column="main">
+            {showOverview&&<section
             id="recruiting-intelligence"
             className="card p-5 scroll-mt-24"
           >
@@ -487,11 +493,11 @@ function Player360Content() {
               <div>
                 <div className="rr-eyebrow">RECRUITING INTELLIGENCE</div>
                 <h2 className="font-black text-xl mt-1">
-                  {advisor?"Advisor Priorities":"What matters right now"}
+                  {advisor?"Advisor Priorities":parent?"Current Recruiting Focus":"What matters right now"}
                 </h2>
-                <p className="muted text-sm mt-1">
+                {!parent&&<p className="muted text-sm mt-1">
                   {advisor?"Review where the athlete may need guidance, based on recorded relationships, offers and upcoming events. Confirm recent contact with the athlete before assigning follow-up.":"Signals surface what deserves attention and why, based on relationships, recruiting activity, open work and upcoming events."}
-                </p>
+                </p>}
               </div>
               <Target size={22} />
             </div>
@@ -573,8 +579,8 @@ function Player360Content() {
                 See how Recruiting Health works <ArrowRight size={14} />
               </Link>
             )}
-          </section>
-            {can("view_connections") && (
+          </section>}
+            {showOverview&&can("view_connections") && (
             <section id="active-schools" className="card p-5 scroll-mt-24">
               <div className="flex items-center justify-between gap-3">
                 <div>
@@ -704,7 +710,7 @@ function Player360Content() {
             </div>
           </section>
         )}
-            {can("view_activity") && (
+            {showActivity&&can("view_activity") && (
             <section className="card p-5">
               <div className="rr-eyebrow">JOURNEY</div>
               <div className="flex items-center gap-2">
@@ -778,8 +784,8 @@ function Player360Content() {
             </section>
           )}
           </div>
-          <div className="min-w-0 space-y-5" data-player360-column="context">
-            <section className="card p-5">
+          <div className={`min-w-0 space-y-5 ${parent&&parentTab==="activity"?"hidden":""}`} data-player360-column="context">
+            {showProfile&&<section className="card p-5">
             <div className="rr-eyebrow">PLAYER PROFILE</div>
             <h2 className="font-black text-lg">Recruiting essentials</h2>
             <div className="mt-4 space-y-2.5 text-sm">
@@ -807,9 +813,9 @@ function Player360Content() {
                 Update Profile
               </Link>
             )}
-          </section>
-            {can("view_fit") && <SchoolFitPreferences fit={fitProfile} unavailable={fitUnavailable} name={player?.full_name||"Athlete"} compact/>}
-            {can("view_events") && (
+          </section>}
+            {showProfile&&can("view_fit") && <SchoolFitPreferences fit={fitProfile} unavailable={fitUnavailable} name={player?.full_name||"Athlete"} compact/>}
+            {showOverview&&can("view_events") && (
           <section id="planned-events" className="card p-5 scroll-mt-24">
             <div className="rr-eyebrow">UPCOMING EVENTS</div>
             <div className="flex items-center gap-2">
@@ -862,9 +868,13 @@ function Player360Content() {
         )}
           </div>
         </div>
+        </PlayerViewTabs>
       </div>
     </AppShell>
   );
+}
+function PlayerViewTabs({enabled,value,onChange,children}:{enabled:boolean;value:"overview"|"profile"|"activity";onChange:(v:"overview"|"profile"|"activity")=>void;children:React.ReactNode}){
+ return <div className="mt-6">{enabled?<WorkspaceTabs<"overview"|"profile"|"activity"> tabs={[{value:"overview",label:"Overview",icon:Activity},{value:"profile",label:"Profile & School Fit",icon:UserRound},{value:"activity",label:"Recent Activity",icon:CalendarDays}]} value={value} onChange={onChange} label="Parent Player 360 views">{children}</WorkspaceTabs>:children}</div>;
 }
 function Metric({
   label,
@@ -872,15 +882,17 @@ function Metric({
   sub,
   href,
   action,
+  onClick,
 }: {
   label: string;
   value: any;
   sub?: string;
   href: string;
   action?: string;
+  onClick?:()=>void;
 }) {
   return (
-    <Link href={href} className="rr-metric-card p-4 rr-interactive-card flex flex-col">
+    <Link href={href} onClick={onClick} className="rr-metric-card p-4 rr-interactive-card flex flex-col">
       <div className={`rr-metric-label ${action?"min-h-[2.8em]":""}`}>{label}</div>
       <div className="rr-metric-value">{value}</div>
       {sub && <div className="text-xs font-bold mt-1">{sub}</div>}

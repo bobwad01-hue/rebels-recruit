@@ -22,8 +22,8 @@ const supportRows=read('components/ParentSupportRows.tsx');
 assert(read('app/parent/page.tsx').includes('<ParentSupportRows items={help} hrefFor={ph}/>')&&parentGame.includes('<ParentSupportRows items={support} hrefFor={ph}/>'));
 assert(supportRows.includes('divide-y')&&supportRows.includes('ChevronRight'));
 assert(sharedFocus.includes('(readOnly||editInDialog)&&rows.length===3?"xl:grid-cols-3"'));
-assert(parentGame.includes('{moves.length>0&&nextStepsSection}')&&parentGame.includes('{!moves.length&&nextStepsSection}'));
-assert(parentGame.indexOf('{moves.length>0&&nextStepsSection}')<parentGame.indexOf('CURRENT RECRUITING FOCUS')&&parentGame.indexOf('{!moves.length&&nextStepsSection}')>parentGame.indexOf('<MonthlyFocus'));
+assert(parentGame.includes("tab==='next'?nextStepsSection")&&parentGame.includes("((r.data||[]).length+(t.data||[]).length)>0?'next':'overview'"));
+assert(parentGame.includes('label="Parent Game Plan views"')&&parentGame.includes("requested==='next'")&&parentGame.includes('Monthly Goals'));
 console.log('Parent Game Plan compact shared guidance, responsive goals and outstanding-task priority checks passed.');
 
 const contextInfo=read('components/ContextInfo.tsx');
@@ -74,3 +74,7 @@ console.log('Parent Home, Game Plan and Player 360 use authorized event history;
 
 assert(parentHome.includes("WorkspaceTabs<'overview'|'activity'|'tools'>")&&parentHome.includes('label="Parent Home views"')&&parentHome.includes("useState<'overview'|'activity'|'tools'>('overview')")&&parentHome.includes('<RecruitingHealthScore score={card.value} health={card.detail} size="home"/>')&&!parentHome.includes('More recruiting tools')&&parentHome.includes('Import Recruiting History')&&parentHome.includes("ph('/parent/offers?view=deadlines')"));
 console.log('Parent Home tabs, shared Recruiting Health and retained tools checks passed.');
+
+assert(player360.includes('label="Parent Player 360 views"')&&player360.includes('enabled={parent}')&&player360.includes('showProfile&&can("view_fit")')&&player360.includes('showActivity&&can("view_activity")'));
+assert(parentHome.includes("/parent/goals?view=next")&&parentHome.includes("/parent/events?view=mine")&&read('app/parent/events/page.tsx').includes("window.location.hash==='#tracked-events'"));
+console.log('Parent Game Plan and Player 360 tabs, role isolation and direct navigation checks passed.');
