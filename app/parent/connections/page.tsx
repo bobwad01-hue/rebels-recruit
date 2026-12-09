@@ -1,6 +1,8 @@
 'use client';
 import AthleteContextBoundary from '@/components/AthleteContextBoundary';
 import {useEffect,useState} from 'react';
+import Link from 'next/link';
+import {Wallet,CalendarDays} from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import PageHeader from '@/components/PageHeader';
 import {PageFrame,StatePanel} from '@/components/ProductUI';
@@ -31,7 +33,7 @@ function ParentConnectionsContent(){
  const contextHref=(href:string)=>{const u=new URL(href,'https://rltnl.com');u.searchParams.set('athlete',athleteId);return addPreviewToHref(u.pathname+u.search+u.hash,preview)};
  if(loading)return <AppShell><PageFrame><div className="card p-10 text-center muted">Loading Connections...</div></PageFrame></AppShell>;
  if(!allowed||loadError)return <AppShell><PageFrame size="5xl"><StatePanel tone="error" title="Connections access unavailable" description={loadError||'Your Parent / Guardian connection is awaiting approval or has been revoked. Once approved or restored by your athlete, all Parent sections become available.'}/></PageFrame></AppShell>;
- return <AppShell><PageFrame><div className="w-full max-w-[1000px]"><PageHeader eyebrow="PARENT / GUARDIAN" title="Connections" subtitle={name+"'s school and coach relationships."}/><div className="mt-5"><ConnectionsBoard key={athleteId} athleteId={athleteId} initialColleges={schools} initialCoaches={coaches} initialRanks={ranks} recruitingStage="recruit" readOnly allowHistory={false} hrefContext={contextHref}/></div></div></PageFrame></AppShell>
+ return <AppShell><PageFrame><div className="w-full max-w-[1000px]"><PageHeader eyebrow="PARENT / GUARDIAN" title="Connections" subtitle={name+"'s school and coach relationships."} action={<div className="flex flex-wrap gap-2"><Link href={contextHref('/parent/offers?view=compare')} className="btn"><Wallet size={16}/>Compare Offers</Link><Link href={contextHref('/parent/offers?view=deadlines')} className="btn"><CalendarDays size={16}/>Decision Timelines</Link></div>}/><div className="mt-5"><ConnectionsBoard key={athleteId} athleteId={athleteId} initialColleges={schools} initialCoaches={coaches} initialRanks={ranks} recruitingStage="recruit" readOnly allowHistory={false} hrefContext={contextHref}/></div></div></PageFrame></AppShell>
 }
 
 export default function ParentConnections(){return <AthleteContextBoundary page={ParentConnectionsContent}/>;}

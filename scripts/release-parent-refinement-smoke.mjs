@@ -19,7 +19,7 @@ assert(loader.includes('goalProgress,plannedEvents')&&athleteGame.includes('resu
 console.log('Shared Game Plan naming, monthly goal progress and read-only rendering checks passed.');
 
 const supportRows=read('components/ParentSupportRows.tsx');
-assert(read('app/parent/page.tsx').includes('<ParentSupportRows items={help} hrefFor={ph}/>'));
+assert(read('app/parent/page.tsx').includes('<ParentSupportRows items={help} hrefFor={ph} compact/>'));
 assert(supportRows.includes('divide-y')&&supportRows.includes('ChevronRight'));
 assert(sharedFocus.includes('(readOnly||editInDialog)&&rows.length===3?"xl:grid-cols-3"'));
 assert(parentGame.includes("tab==='next'?")&&parentGame.includes('overview.openSteps')&&parentGame.includes("view==='next'"));
@@ -72,7 +72,7 @@ assert(parentEventLoader.includes("fetch('/api/parent/events?'+q,{cache:'no-stor
 assert(parentHome.includes("href:athlete?ph('/parent/offers?view=compare'):undefined")&&parentHome.includes('Check Connection Status'));
 console.log('Parent Home, Game Plan and Player 360 use authorized event history; onboarding links carry athlete context.');
 
-assert(parentHome.includes('WorkspaceTabs<ParentTab>')&&parentHome.includes('label="Parent Home views"')&&parentHome.includes("type ParentTab='overview'|'next'|'goals'|'profile'|'tools'")&&parentHome.includes('score={plan.health.score}')&&parentHome.includes('size="home" compact/>')&&!parentHome.includes('More recruiting tools')&&parentHome.includes('Import Recruiting History')&&parentHome.includes("ph('/parent/offers?view=deadlines')"));
+assert(parentHome.includes('WorkspaceTabs<ParentTab>')&&parentHome.includes('label="Parent Home views"')&&parentHome.includes("type ParentTab='overview'|'next'|'goals'|'profile'")&&parentHome.includes('score={plan.health.score}')&&parentHome.includes('size="home" compact/>')&&!parentHome.includes('More recruiting tools')&&read('app/parent/journey/page.tsx').includes('Import Recruiting History')&&read('app/parent/connections/page.tsx').includes("contextHref('/parent/offers?view=deadlines')"));
 console.log('Parent Home tabs, shared Recruiting Health and retained tools checks passed.');
 
 assert(player360.includes('label="Parent Player 360 views"')&&player360.includes('enabled={parent}')&&player360.includes('showProfile&&can("view_fit")')&&player360.includes('showActivity&&can("view_activity")'));
@@ -84,4 +84,9 @@ console.log('Parent Home compact summary cards retain athlete switch and shared 
 
 assert(parentHome.includes("label:'Coach Relationships'")&&parentHome.includes('Top 5 Schools')&&parentHome.includes('<SchoolFitPreferences fit={fit}')&&parentHome.includes('Recruiting Health breakdown')&&parentHome.includes("rankedSchools=[...schoolRows]")&&parentHome.includes('activeIds.has(row.college_id)'));
 assert(player360.includes('url.pathname="/parent"')&&player360.includes('if(parentPreview?.preview)')&&read('app/parent/goals/page.tsx').includes('window.location.replace(url.pathname+url.search)'));
-console.log('Consolidated Parent Home: three metrics, five tabs, ranked schools, read-only profile and legacy routes.');
+console.log('Consolidated Parent Home: three metrics, four tabs, ranked schools, read-only profile and legacy routes.');
+
+assert(!parentHome.includes('Access approved')&&!parentHome.includes("value:'tools'")&&parentHome.indexOf('data-parent-metrics="overview"')>parentHome.indexOf("tab==='overview'?"));
+assert(parentHome.includes('data-parent-overview-grid')&&parentHome.includes('data-parent-next-grid')&&parentHome.includes('data-parent-profile-grid')&&parentHome.includes('recentDatedActivity(journey,3)')&&!parentHome.includes("String(m.title||'follow-up').toLowerCase()"));
+assert(read('app/parent/connections/page.tsx').includes("contextHref('/parent/offers?view=compare')")&&read('app/parent/journey/page.tsx').includes("!preview.active&&<Link href={ph('/import?athlete='+encodeURIComponent(athleteId))}"));
+console.log('Parent Home compact four-tab layout, overview-only metrics and relocated authorized tools checks passed.');
