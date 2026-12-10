@@ -7,6 +7,10 @@
     {
       "path": "/api/platform/college-staff-intelligence/division-import",
       "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/retire-legacy-gmail-20261210",
+      "schedule": "* * * * *"
     }
   ]
 }
