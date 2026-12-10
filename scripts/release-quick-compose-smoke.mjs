@@ -50,7 +50,7 @@ assert(!home.includes('label="Open Next Steps"')&&home.includes('<AthleteHomeWor
 assert(!home.includes('nextSteps={<section')&&read('components/AthleteHomeWorkspace.tsx').includes('Recommended Actions')&&home.includes('<ReminderStickyBoard'),'Home separates recommended actions from the reminder board');
 assert(home.includes('<HomeWhereWeStand') && !home.includes('id="home-email-composer"'), 'Home must use Where We Stand instead of embedded email composer');
 const emailWorkspace=read('components/AthleteEmailWorkspace.tsx');
-assert(page.includes('<AthleteEmailWorkspace/>')&&emailWorkspace.includes('<RecruitingQuickComposer workspaceHeader onBusyChange={setBusy}/>'),'Email page must reuse the full composer inside the tabbed workspace');
+assert(page.includes('<AthleteEmailWorkspace/>')&&emailWorkspace.includes('<RecruitingQuickComposer workspaceHeader key={draftId} workspaceDraftId={draftId} onBusyChange={setBusy}'),'Email page must reuse the full composer inside the tabbed workspace');
 assert(emailWorkspace.includes("hidden={tab!=='compose'}"),'Switching tabs must preserve the mounted draft and attachments');
 assert(manualUI.includes('<RecruitingQuickComposer manualOnly'), 'Manual college outreach must reuse the full rich composer');
 assert(!manualUI.includes('<textarea'), 'Legacy plain-text email composer must be removed');
@@ -131,7 +131,7 @@ const resetCode=quick.slice(quick.indexOf(' function resetCompletedDraft(){'),qu
 for(const manualOnly of [false,true]){
  const state={},removed=[];const initialSchool={id:'school-1',name:'Test school'};
  const setterNames=[...new Set(resetCode.match(/\bset[A-Z]\w*(?=\()/g)||[])];
- const context={manualOnly,initialSchool,userId:'athlete',draftSchoolId:manualOnly?initialSchool.id:undefined,draftKey:(uid,sid)=>uid+(sid?':'+sid:''),restoredDraft:{current:true},window:{localStorage:{removeItem:key=>removed.push(key)}},resetOwnSubject:name=>{state.subjectSchool=name}};
+ const context={manualOnly,initialSchool,workspaceDraftId:undefined,userId:'athlete',draftSchoolId:manualOnly?initialSchool.id:undefined,draftKey:(uid,sid)=>uid+(sid?':'+sid:''),restoredDraft:{current:true},window:{localStorage:{removeItem:key=>removed.push(key)}},resetOwnSubject:name=>{state.subjectSchool=name}};
  for(const name of setterNames)context[name]=value=>{state[name]=value};
  runInNewContext(resetCode+'\nresetCompletedDraft();',context);
  assert.equal(state.setChoice?.school?.id||null,manualOnly?'school-1':null);
@@ -147,3 +147,25 @@ const sendSection=quick.slice(quick.indexOf(' async function send('),quick.index
 assert(sendSection.includes("if(!response.ok||!result.messageId)throw")&&sendSection.includes('resetCompletedDraft();')&&sendSection.indexOf("if(!response.ok||!result.messageId)throw")<sendSection.indexOf('resetCompletedDraft();'),'Only confirmed sends reset the draft');
 assert(sendSection.indexOf('resetCompletedDraft();')<sendSection.indexOf('setNotice(result.logged===false'),'Preserve post-send confirmation');
 console.log('Successful send clears recipient and storage; school-specific context is retained.');
+
+// Exercise the real browser-local draft store, including migration of the old
+// singleton draft and separate records for multiple unfinished messages.
+const draftExports={};
+runInNewContext(ts.transpileModule(read('lib/email-drafts.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports:draftExports});
+const {saveEmailDraft,readEmailDraft,listEmailDrafts,removeEmailDraft,migrateLegacyEmailDraft,legacyEmailDraftKey,emailDraftKey}=draftExports;
+const draftData=new Map();
+const storage={get length(){return draftData.size},key:i=>[...draftData.keys()][i]??null,getItem:k=>draftData.get(k)??null,setItem:(k,v)=>draftData.set(k,v),removeItem:k=>draftData.delete(k)};
+storage.setItem(legacyEmailDraftKey('a'),JSON.stringify({choice:{kind:'coach',label:'Old coach'},subject:'[Subject] | Athlete',subjectTouched:false,body:''}));
+migrateLegacyEmailDraft(storage,'a');assert.equal(listEmailDrafts(storage,'a').length,0);assert.equal(storage.getItem(legacyEmailDraftKey('a')),null);
+storage.setItem(legacyEmailDraftKey('a'),JSON.stringify({choice:{kind:'coach',label:'Coach A'},subject:'Follow-up',subjectTouched:true,body:'Hello',bodyHtml:'<b>Hello</b>'}));
+migrateLegacyEmailDraft(storage,'a');assert.equal(readEmailDraft(storage,'a','legacy').bodyHtml,'<b>Hello</b>');
+saveEmailDraft(storage,'a','second',{subject:'Another message',subjectTouched:true,body:'Second'});
+assert.equal(readEmailDraft(storage,'a','fresh'),null);assert.equal(listEmailDrafts(storage,'a').length,2);assert.equal(listEmailDrafts(storage,'b').length,0);
+saveEmailDraft(storage,'a','recipient-only',{choice:{kind:'coach',label:'Coach B'},subject:'[Subject]',subjectTouched:false});
+assert.equal(readEmailDraft(storage,'a','recipient-only'),null);
+removeEmailDraft(storage,'a','second');assert.equal(listEmailDrafts(storage,'a').length,1);
+assert.equal(readEmailDraft(storage,'a','legacy').body,'Hello');
+assert(quick.includes('workspaceDraftId?emailDraftKey(user.id,workspaceDraftId):draftKey(user.id,draftSchoolId)')&&quick.includes('saveEmailDraft(window.localStorage,userId,workspaceDraftId'),'Workspace loads only the explicitly selected draft and persists it independently');
+assert(emailWorkspace.includes("value:'drafts' as const,label:'Drafts'")&&emailWorkspace.includes('setDraftId(crypto.randomUUID())')&&emailWorkspace.includes('onResume={openDraft}'),'New page opens a fresh composer; drafts open explicitly');
+assert(read('components/EmailDraftsPanel.tsx').includes('Attachments are not saved'));
+console.log('Multi-draft storage, fresh Compose, migration, account separation and deletion checks passed.');

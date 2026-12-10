@@ -10,6 +10,7 @@ import EmailSignatureSettings from '@/components/EmailSignatureSettings';
 import EmailSubjectSettings from '@/components/EmailSubjectSettings';
 import {DiscardButton,DraftStatus,EmailPreview,PreviewButton,SaveTemplateDialog,SignatureSummary,StartingPoint,emailSendClass} from '@/components/EmailComposerPresentation';
 import {resolveEmailPersonalization} from '@/lib/email-personalization';
+import {emailDraftKey,migrateLegacyEmailDraft,saveEmailDraft} from '@/lib/email-drafts';
 import {buildRecruitingEmailSignature,hasEmbeddedRecruitingSignature,withRecruitingEmailSignature} from '@/lib/recruiting-email-signature';
 
 type School={id:string;name:string;city?:string|null;state?:string|null};
@@ -29,8 +30,8 @@ function writeMyOwnSubject(profile:any,college=''){
  },sig);
 }
 
-type Props={workspaceHeader?:boolean;readOnly?:boolean;initialSchool?:School;manualOnly?:boolean;onSent?:()=>void;onBusyChange?:(busy:boolean)=>void};
-export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=false,initialSchool,manualOnly=false,onSent,onBusyChange}:Props){
+type Props={workspaceHeader?:boolean;readOnly?:boolean;initialSchool?:School;manualOnly?:boolean;onSent?:()=>void;onBusyChange?:(busy:boolean)=>void;workspaceDraftId?:string;onAttachmentCountChange?:(count:number)=>void;onDraftStorageFailure?:(failed:boolean)=>void};
+export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=false,initialSchool,manualOnly=false,onSent,onBusyChange,workspaceDraftId,onAttachmentCountChange,onDraftStorageFailure}:Props){
  const draftSchoolId=manualOnly?initialSchool?.id:undefined;
  const attachmentInputId=useId();
 
@@ -125,7 +126,8 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
    let restoreDefaultSubject=true;
    let draftSchoolName=initialSchool?.name||'';
    try{
-    const saved=window.localStorage.getItem(draftKey(user.id,draftSchoolId));
+    if(workspaceDraftId)migrateLegacyEmailDraft(window.localStorage,user.id);
+    const saved=window.localStorage.getItem(workspaceDraftId?emailDraftKey(user.id,workspaceDraftId):draftKey(user.id,draftSchoolId));
     if(saved){
      const d=JSON.parse(saved);
      draftSchoolName=initialSchool?.name||String(d.choice?.school?.name||'');
@@ -165,12 +167,19 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
   if(!draftReady||!userId)return;
   const meaningful=Boolean(subjectTouched||body.trim()||bodyHtml.trim());
   try{
+   if(workspaceDraftId){
+    saveEmailDraft(window.localStorage,userId,workspaceDraftId,{choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds,personalTemplateId,subjectTouched});
+    setDraftStatus(meaningful?(restoredDraft.current?'restored':'saved'):'');
+    restoredDraft.current=false;onDraftStorageFailure?.(false);return;
+   }
    if(!meaningful&&(!choice||(manualOnly&&choice.kind==='school'&&choice.school?.id===initialSchool?.id))&&!emailAddress.trim()&&!recipientName.trim()&&!ccCoachIds.length){window.localStorage.removeItem(draftKey(userId,draftSchoolId));setDraftStatus('');restoredDraft.current=false;return}
    window.localStorage.setItem(draftKey(userId,draftSchoolId),JSON.stringify({
    choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds,personalTemplateId,subjectTouched
    }));setDraftStatus(meaningful?(restoredDraft.current?'restored':'saved'):'');restoredDraft.current=false;
-  }catch{setDraftStatus(meaningful?'failed':'')}
- },[draftReady,userId,choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds,personalTemplateId,subjectTouched]);
+  }catch{setDraftStatus(meaningful?'failed':'');if(workspaceDraftId)onDraftStorageFailure?.(true)}
+ },[draftReady,userId,choice,subject,body,bodyHtml,templateId,opening,emailAddress,recipientName,ccCoachIds,personalTemplateId,subjectTouched,workspaceDraftId,onDraftStorageFailure]);
+ useEffect(()=>{onAttachmentCountChange?.(attachments.length)},[attachments.length,onAttachmentCountChange]);
+ useEffect(()=>{if(!workspaceDraftId||(!attachments.length&&draftStatus!=='failed'))return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=''};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn)},[workspaceDraftId,attachments.length,draftStatus]);
 
  useEffect(()=>{
   if(choice||!showResults||safeSearch(query).length<2){setSchoolResults([]);setCoachResults([]);setSearching(false);setSearchError('');return}
@@ -245,7 +254,7 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
   resetOwnSubject(fixedSchool?.name||'');setBody('');setBodyHtml('');setAttachments([]);
   setTemplateId('custom');setPersonalTemplateId(null);setSavedTemplatesOpen(false);setTemplateNotice('');setOpening(0);
   setError('');setNotice('');setPreviewOpen(false);setDraftStatus('');restoredDraft.current=false;
-  try{if(userId)window.localStorage.removeItem(draftKey(userId,draftSchoolId))}catch{}
+  try{if(userId){if(workspaceDraftId)window.localStorage.removeItem(emailDraftKey(userId,workspaceDraftId));else window.localStorage.removeItem(draftKey(userId,draftSchoolId))}}catch{}
  }
  function choose(next:Choice){
   if(!subjectTouched&&templateId==='custom'&&!personalTemplateId)setSubject(writeMyOwnSubject(profile,next.school?.name||''));
