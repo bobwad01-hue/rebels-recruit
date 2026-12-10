@@ -96,3 +96,15 @@ assert.match(middleware, /publicPaths=\['\/',\s*'\/demo'/, 'Public demo page is 
 assert.match(middleware, /request.method==='POST'&&\(pathname==='\/api\/signup\/authorize'\|\|pathname==='\/api\/demo-request'\)/, 'Anonymous demo POST passes middleware');
 assert.match(middleware, /pendingApiAllowed=pathname==='\/api\/demo-request'/, 'Pending accounts may request a demo');
 console.log('Commercial homepage, product tour, inquiry and privacy smoke tests passed.');
+
+// Verify the updated public experience without exposing live recruiting information.
+for(const heading of ['Build relationships. Keep the conversation going.','An offer is more than a number.','Own your journey.','Support the journey.','Guide the journey.','Connect the journey.'])assert.ok(home.includes(heading),heading);
+assert.ok(home.indexOf('id="how-it-works"')<home.indexOf('id="recruiting-email"')&&home.indexOf('id="recruiting-email"')<home.indexOf('id="roles"')&&home.indexOf('id="roles"')<home.indexOf('id="scholarship-offers"'));
+assert.ok(home.includes('Connecting Gmail is optional and separate from signing in.')&&home.includes('only permission to send emails on your behalf')&&home.includes('manually log coach responses')&&home.includes('Save unfinished messages in your browser'));
+assert.ok(home.includes('href="/privacy"')&&home.includes('href="/terms"')&&home.includes('Contact / Support')&&privacy.includes('mailto:bobwad01@gmail.com'));
+assert.ok(home.includes('Illustrative financial comparison')&&home.includes('Four-year estimates assume annual costs and aid remain unchanged'));
+for(const label of ['Athlete Game Plan','Connections','Recruiting Email','Journey','Advisor Communications','Recruiting Board'])assert.ok(tour.includes("label: '"+label+"'"),label);
+for(const label of ['Compose','Drafts','Email History','Google Connection','Timeline','Milestones','By School'])assert.ok(tour.includes("'"+label+"'"),label);
+assert.ok(tour.includes('<EmailScreen/>')&&tour.includes('<JourneyScreen/>')&&tour.includes('fictional recruiting information'));
+assert.ok(!/fetch\(|createClient\(|supabase-browser/.test(tour),'Public product tour must not access live athlete data');
+console.log('Public Gmail disclosure, role messaging, offer estimates and six-view product tour checks passed.');

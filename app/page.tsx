@@ -4,21 +4,21 @@ import {
   ArrowRight, ArrowUpRight, CalendarDays, Check, CheckCircle2,
   Compass, FileSpreadsheet, Handshake, Mail, ShieldCheck, Sparkles,
   Target, Upload, Users, Building2, ListChecks, TrendingUp,
-  UserRoundCheck, Menu, LayoutDashboard, ClipboardCheck, School,
+  UserRoundCheck, Menu, LayoutDashboard, ClipboardCheck, School, FileText, History,
 } from 'lucide-react';
 import PublicProductTour from '@/components/PublicProductTour';
 
 export const metadata: Metadata = {
   title: 'RLTNL Recruiting | Recruiting Happens in the Follow-Through',
-  description: 'Recruiting happens in the follow-through. RLTNL Recruiting helps travel softball organizations, high school teams, athletes, families and advisors manage coach relationships, recruiting progress and next steps.',
+  description: 'Recruiting happens in the follow-through. RLTNL Recruiting helps travel softball organizations, high school teams, athletes, families and advisors manage coach relationships, send recruiting emails through optional Gmail integration, compare scholarship offers and plan next steps.',
 };
 
 const steps = [
-  { number: '01', title: 'Find your fit', description: 'Build a school list around what matters to the athlete, not just a ranking.', icon: Compass },
-  { number: '02', title: 'Build relationships', description: 'Keep coaches, schools, outreach and relationship history connected.', icon: Handshake },
-  { number: '03', title: 'Show up prepared', description: 'Plan camps and visits, record what happened and capture the next step.', icon: CalendarDays },
-  { number: '04', title: 'Follow through', description: 'Send recruiting emails, review coach replies and keep conversations moving toward clear next steps.', icon: Mail },
-  { number: '05', title: 'Track the journey', description: 'Understand progress from first contact through the recruiting decision.', icon: TrendingUp },
+  { number: '01', title: 'Find your fit', description: 'Discover colleges that align with your academic, athletic, financial and personal goals.', icon: Compass },
+  { number: '02', title: 'Build relationships', description: 'Connect with college coaches, organize school relationships and track recruiting interest.', icon: Handshake },
+  { number: '03', title: 'Show up prepared', description: 'Prepare for camps, showcases and campus visits. Capture what you learn and identify next steps.', icon: CalendarDays },
+  { number: '04', title: 'Follow through', description: 'Send personalized recruiting emails through Gmail, log coach responses and stay on top of follow-ups.', icon: Mail },
+  { number: '05', title: 'Track the journey', description: 'Track recruiting progress, evaluate scholarship offers and make an informed college decision.', icon: TrendingUp },
 ];
 function SectionEyebrow({ children }: { children: React.ReactNode }) {
   return <p className="text-[11px] font-black uppercase tracking-[.2em] text-[#D01C29]">{children}</p>;
@@ -62,8 +62,8 @@ function HeroPreview() {
   </div>;
 }
 
-function RoleCard({ icon: Icon, title, description, items }: { icon: typeof Users; title: string; description: string; items: string[] }) {
-  return <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-50 text-[#D01C29]"><Icon size={22}/></div><h3 className="mt-5 text-lg font-black">{title}</h3><p className="mt-2 min-h-0 text-sm leading-6 text-slate-600 lg:min-h-[72px]">{description}</p><ul className="mt-4 space-y-2 border-t border-slate-100 pt-4">{items.map(item=><li key={item} className="flex gap-2 text-xs font-semibold leading-5 text-slate-700"><Check size={15} className="mt-0.5 shrink-0 text-[#D01C29]"/>{item}</li>)}</ul></article>;
+function RoleCard({ icon: Icon, title, tagline, description, items }: { icon: typeof Users; title: string; tagline: string; description: string; items: string[] }) {
+  return <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-50 text-[#D01C29]"><Icon size={22}/></div><h3 className="mt-5 text-lg font-black">{title}</h3><p className="mt-2 text-sm font-black text-[#D01C29]">{tagline}</p><p className="mt-2 text-sm leading-6 text-slate-600 lg:min-h-[96px]">{description}</p><ul className="mt-4 space-y-2 border-t border-slate-100 pt-4">{items.map(item=><li key={item} className="flex gap-2 text-xs font-semibold leading-5 text-slate-700"><Check size={15} className="mt-0.5 shrink-0 text-[#D01C29]"/>{item}</li>)}</ul></article>;
 }
 
 export default function Home() {
@@ -142,7 +142,7 @@ export default function Home() {
       <section id="features" className="mx-auto max-w-7xl scroll-mt-20 px-5 py-16 sm:px-8 sm:py-24">
         <SectionEyebrow>Inside RLTNL Recruiting</SectionEyebrow>
         <SectionTitle>See the system behind the follow-through.</SectionTitle>
-        <SectionDescription>See how athletes email coaches, review replies, plan next steps and keep their support teams connected throughout recruiting.</SectionDescription>
+        <SectionDescription>Explore how athletes plan next steps, manage relationships, send recruiting emails and track their journey, with guidance from their support teams.</SectionDescription>
         <div className="mt-9"><PublicProductTour/></div>
       </section>
 
@@ -157,19 +157,66 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8 sm:py-24">
+      <section id="recruiting-email" className="scroll-mt-20 border-b border-slate-200 bg-slate-50">
+        <div className="mx-auto grid max-w-7xl items-start gap-10 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[.9fr_1.1fr] lg:gap-14">
+          <div>
+            <SectionEyebrow>Recruiting communications</SectionEyebrow>
+            <SectionTitle>Build relationships. Keep the conversation going.</SectionTitle>
+            <SectionDescription>Recruiting is more than getting noticed. Connect your Gmail account, communicate directly with college coaches and keep your recruiting conversations organized in one place.</SectionDescription>
+            <div className="mt-7 flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+              <ShieldCheck size={24} className="mt-0.5 shrink-0 text-[#D01C29]"/>
+              <div><h3 className="text-sm font-black">You're always in control.</h3><p className="mt-2 text-sm leading-6 text-slate-600">Connecting Gmail is optional and separate from signing in. RLTNL requests only permission to send emails on your behalf, and you decide when each message is sent. You can disconnect Gmail and revoke access at any time.</p><Link href="/privacy" className="mt-3 inline-flex items-center gap-1 text-sm font-bold text-red-700 hover:underline">Learn more in our Privacy Policy <ArrowRight size={14}/></Link></div>
+            </div>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {[
+              {icon:Mail,title:'Connected Gmail',desc:'Send personalized recruiting emails directly from your own Gmail account.'},
+              {icon:FileText,title:'Email templates & drafts',desc:'Start with recruiting templates or write your own. Save unfinished messages in your browser and continue later.'},
+              {icon:History,title:'Communication history',desc:'Automatically record outgoing recruiting emails and manually log coach responses in your recruiting history.'},
+              {icon:ListChecks,title:'Purposeful follow-through',desc:'Know when to reach out, what to communicate and what to do next.'},
+            ].map(({icon:Icon,title,desc})=><article key={title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"><div className="flex h-11 w-11 items-center justify-center rounded-xl bg-red-50 text-[#D01C29]"><Icon size={22}/></div><h3 className="mt-4 text-base font-black">{title}</h3><p className="mt-2 text-sm leading-6 text-slate-600">{desc}</p></article>)}
+          </div>
+        </div>
+      </section>
+
+      <section id="roles" className="mx-auto max-w-7xl scroll-mt-20 px-5 py-16 sm:px-8 sm:py-24">
         <SectionEyebrow>One platform. Connected roles.</SectionEyebrow>
         <SectionTitle>Everyone has a role. Everyone stays connected.</SectionTitle>
         <SectionDescription>From athletes managing their next steps to advisors providing guidance and organizations tracking progress, RLTNL brings the recruiting process together while keeping athletes in control of their information.</SectionDescription>
         <div className="mt-9 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <RoleCard icon={Target} title="Athletes" description="Take control of your recruiting journey and know what to do next." items={['Find colleges that fit your goals','Email coaches and track responses','Prepare for events and stay on top of follow-ups','Quickly copy profile details into college questionnaires']}/>
-          <RoleCard icon={Users} title="Parents & guardians" description="Support your athlete’s recruiting journey without taking over." items={['See recruiting progress and next steps','Stay informed about colleges and events','Help your athlete stay organized and prepared']}/>
-          <RoleCard icon={UserRoundCheck} title="Advisors" description="Help athletes build relationships with college coaches and keep recruiting moving forward." items={['See each assigned athlete’s recruiting progress','Review coach conversations and follow-ups','Know which athletes need support']}/>
-          <RoleCard icon={Building2} title="Organization admins" description="Keep your teams, advisors, and athletes connected through one recruiting program." items={['See recruiting progress across teams','Assign advisors and coordinate support','Track recruiting activity and outcomes']}/>
+          <RoleCard icon={Target} title="Athletes" tagline="Own your journey." description="Build relationships, pursue opportunities and take control of your recruiting future." items={['Discover colleges that fit your goals','Email coaches and manage relationships','Know your next best recruiting move','Prepare for camps and visits','Compare offers and make informed decisions','Quickly copy profile details into college questionnaires']}/>
+          <RoleCard icon={Users} title="Parents & guardians" tagline="Support the journey." description="Stay informed and help your athlete navigate important decisions without taking over." items={['Stay connected to recruiting progress','Understand upcoming priorities and events','Evaluate scholarship offers and college costs','Support your athlete without taking over']}/>
+          <RoleCard icon={UserRoundCheck} title="Advisors" tagline="Guide the journey." description="Provide direction, advocate for your athletes and help them turn recruiting opportunities into meaningful next steps." items={['Monitor assigned athletes’ recruiting progress','Review recorded recruiting communications','Recommend schools and next steps','Identify athletes who need additional support']}/>
+          <RoleCard icon={Building2} title="Organization admins" tagline="Connect the journey." description="Unify your recruiting program and give every athlete a consistent foundation for success." items={['Track recruiting progress across teams','Manage athlete and advisor assignments','Visualize recruiting pipelines','Analyze recruiting activity and outcomes']}/>
         </div>
       </section>
 
-      <section className="border-y border-slate-200 bg-slate-50">
+      <section id="scholarship-offers" className="scroll-mt-20 border-t border-slate-200 bg-slate-50">
+        <div className="mx-auto grid max-w-7xl items-center gap-10 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-[.9fr_1.1fr] lg:gap-14">
+          <div>
+            <SectionEyebrow>Make an informed decision</SectionEyebrow>
+            <SectionTitle>An offer is more than a number.</SectionTitle>
+            <SectionDescription>Compare scholarship offers side by side. Understand academic and athletic aid, estimated college costs and the financial implications of each opportunity before making your decision.</SectionDescription>
+            <p className="mt-6 text-base font-black leading-7">Compare the opportunity. Understand the investment. Choose your future.</p>
+          </div>
+          <PreviewChrome label="Compare Offers">
+            <div className="p-4 sm:p-6">
+              <h3 className="text-xl font-black">Compare Offers</h3><p className="mt-1 text-xs text-slate-500">Illustrative financial comparison</p>
+              <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full min-w-[310px] text-left text-xs sm:text-sm">
+                  <thead className="bg-slate-50"><tr><th scope="col" className="p-3 text-slate-500">Estimated costs &amp; aid</th><th scope="col" className="p-3 text-right font-black">College A</th><th scope="col" className="p-3 text-right font-black">College B</th></tr></thead>
+                  <tbody>{[
+                    ['Annual cost','$38,000','$42,000'],['Athletic aid','$10,000','$14,000'],['Academic aid','$15,000','$12,000'],['Annual net cost','$13,000','$16,000'],['Four-year estimate','$52,000','$64,000'],
+                  ].map(([label,one,two],i)=><tr key={label} className={'border-t border-slate-200 '+(i===3?'bg-red-50 font-black text-slate-950':i===4?'bg-slate-50 font-bold':'text-slate-700')}><th scope="row" className="p-3 text-left">{label}</th><td className="whitespace-nowrap p-3 text-right tabular-nums">{one}</td><td className="whitespace-nowrap p-3 text-right tabular-nums">{two}</td></tr>)}</tbody>
+                </table>
+              </div>
+              <p className="mt-3 text-xs leading-5 text-slate-500">Examples only. Four-year estimates assume annual costs and aid remain unchanged; actual costs, eligibility and renewal terms may vary.</p>
+            </div>
+          </PreviewChrome>
+        </div>
+      </section>
+
+      <section className="border-y border-slate-200 bg-white">
         <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-2">
           <div className="order-2 lg:order-1">
             <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7">
@@ -199,7 +246,7 @@ export default function Home() {
     </main>
     <footer className="border-t border-slate-200 bg-white"><div className="mx-auto flex max-w-7xl flex-col gap-5 px-5 py-8 sm:flex-row sm:items-center sm:justify-between sm:px-8">
       <img src="/RLTNL%20Recruiting%20Horizontal.png" alt="RLTNL Recruiting" className="h-auto w-[180px] object-contain"/>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-xs font-semibold text-slate-500"><a href="#features" className="hover:text-slate-900">Features</a><a href="#organizations" className="hover:text-slate-900">Organizations</a><Link href="/demo" className="hover:text-slate-900">Request a Demo</Link><Link href="/login" className="hover:text-slate-900">Sign In</Link><Link href="/signup" className="hover:text-slate-900">Join Your Team</Link><Link href="/privacy" className="hover:text-slate-900">Privacy Policy</Link><Link href="/terms" className="hover:text-slate-900">Terms of Service</Link></div>
-    </div></footer>
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-xs font-semibold text-slate-500"><a href="#features" className="hover:text-slate-900">Features</a><a href="#organizations" className="hover:text-slate-900">Organizations</a><Link href="/demo" className="hover:text-slate-900">Request a Demo</Link><Link href="/login" className="hover:text-slate-900">Sign In</Link><Link href="/signup" className="hover:text-slate-900">Join Your Team</Link><Link href="/privacy" className="hover:text-slate-900">Privacy Policy</Link><Link href="/terms" className="hover:text-slate-900">Terms of Service</Link><a href="mailto:bobwad01@gmail.com" className="hover:text-slate-900">Contact / Support</a></div>
+    </div><div className="mx-auto max-w-7xl border-t border-slate-100 px-5 py-4 text-xs text-slate-500 sm:px-8">© {new Date().getFullYear()} RLTNL. All rights reserved.</div></footer>
   </div>;
 }
