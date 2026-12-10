@@ -231,6 +231,10 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
  function resetOwnSubject(collegeName=selectedSchool?.name||''){setSubject(writeMyOwnSubject(profile,collegeName));setSubjectTouched(false)}
  function discardDraft(){
   if(busy||readOnly||!window.confirm('Discard this email draft?'))return;
+  resetCompletedDraft();
+ }
+ function resetCompletedDraft(){
+  // Both successful sends and explicit discards clear the entire draft.
   // Preserve only the locked school context for school-specific manual composers.
   const fixedSchool=manualOnly?initialSchool:undefined;
   setChoice(fixedSchool?{kind:'school',label:fixedSchool.name,school:fixedSchool}:null);
@@ -364,10 +368,8 @@ export default function RecruitingQuickComposer({workspaceHeader=false,readOnly=
    });
    const result=await response.json().catch(()=>({}));
    if(!response.ok||!result.messageId)throw new Error(result.error||'Gmail could not confirm the send.');
-   setPreviewOpen(false);
+   resetCompletedDraft();
    setNotice(result.logged===false?'Email sent through Gmail, but recruiting activity could not be recorded.':'Email sent through Gmail and recorded in Recruiting Activity.');
-   resetOwnSubject();setBody('');setBodyHtml('');setAttachments([]);setCcCoachIds([]);setTemplateId('custom');setPersonalTemplateId(null);setSavedTemplatesOpen(false);setTemplateNotice('');setOpening(0);
-   try{window.localStorage.removeItem(draftKey(userId,draftSchoolId))}catch{}
    window.dispatchEvent(new Event('rltnl:coach-emails-updated'));
    window.dispatchEvent(new Event('rebels:data-changed'));
    onSent?.();

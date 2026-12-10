@@ -71,7 +71,7 @@ assert(quick.includes("if(id==='custom'){resetOwnSubject();setBody('');setAttach
 assert(quick.includes("if(restoreDefaultSubject)setSubject(writeMyOwnSubject(profileResponse,draftSchoolName))")&&quick.includes("buildRecruitingEmailSubject('[Subject]',"),'New Write My Own drafts must start with the saved subject format');
 assert(quick.includes("typeof d.subjectTouched==='boolean'?d.subjectTouched")&&quick.includes("restoreDefaultSubject=!touched")&&quick.includes('setSubject(e.target.value);setSubjectTouched(true)'),'Preserve edited and intentionally cleared subject drafts');
 assert(quick.includes('const meaningful=Boolean(subjectTouched||body.trim()||bodyHtml.trim())'),'An untouched generated subject must not falsely indicate a saved draft');
-assert(quick.includes("resetOwnSubject();setBody('');setBodyHtml('');setAttachments([])"),'Send and discard must restore the default and clear the message');
+assert(quick.includes("resetOwnSubject(fixedSchool?.name||'');setBody('');setBodyHtml('');setAttachments([])"),'Send and discard must restore the default and clear the message');
 assert(coach.includes('buildRecruitingEmailSubject("[Subject]", v, p?.signature)'), 'Coach Write My Own must use the same subject prompt');
 assert(quick.includes('hasUnresolvedRecruitingSubjectFields(subject)') && coach.includes('hasUnresolvedRecruitingSubjectFields(subject)'), 'Unreplaced subject placeholders must block sending');
 assert(subjectSettings.includes('this draft is unchanged'), 'Saving a subject preference must preserve the active draft');
@@ -125,3 +125,24 @@ for(const source of [quick,coach]){assert(source.includes('onSaveTemplate=')&&!s
 assert(editor.includes('onClick={()=>fileRef.current?.click()}')&&editor.includes('onClick={onSaveTemplate}')&&editor.includes('saveTemplateDisabled'),'Toolbar triggers existing attachment and save flows');
 assert(quick.includes('onSaveTemplate={readOnly?undefined:')&&coach.includes('onSaveTemplate={staffMode?undefined:'),'Existing save-template permission limits remain intact');
 console.log('Grouped shared message toolbar and simplified bottom actions checks passed.');
+
+// Execute the actual shared reset using mock state setters and storage.
+const resetCode=quick.slice(quick.indexOf(' function resetCompletedDraft(){'),quick.indexOf(' function choose(next:Choice)'));
+for(const manualOnly of [false,true]){
+ const state={},removed=[];const initialSchool={id:'school-1',name:'Test school'};
+ const setterNames=[...new Set(resetCode.match(/\bset[A-Z]\w*(?=\()/g)||[])];
+ const context={manualOnly,initialSchool,userId:'athlete',draftSchoolId:manualOnly?initialSchool.id:undefined,draftKey:(uid,sid)=>uid+(sid?':'+sid:''),restoredDraft:{current:true},window:{localStorage:{removeItem:key=>removed.push(key)}},resetOwnSubject:name=>{state.subjectSchool=name}};
+ for(const name of setterNames)context[name]=value=>{state[name]=value};
+ runInNewContext(resetCode+'\nresetCompletedDraft();',context);
+ assert.equal(state.setChoice?.school?.id||null,manualOnly?'school-1':null);
+ assert.equal(state.setQuery,manualOnly?'Test school':'');
+ assert.equal(state.setEmailAddress,'');assert.equal(state.setRecipientName,'');
+ assert.equal(state.setCcCoachIds.length,0);assert.equal(state.setCcOptions.length,0);
+ assert.equal(state.setBody,'');assert.equal(state.setBodyHtml,'');assert.equal(state.setAttachments.length,0);
+ assert.equal(state.subjectSchool,manualOnly?'Test school':'');assert.equal(context.restoredDraft.current,false);
+ assert.deepEqual(removed,[manualOnly?'athlete:school-1':'athlete']);
+}
+const sendSection=quick.slice(quick.indexOf(' async function send('),quick.indexOf(' const previewSendBlocked='));
+assert(sendSection.includes("if(!response.ok||!result.messageId)throw")&&sendSection.includes('resetCompletedDraft();')&&sendSection.indexOf("if(!response.ok||!result.messageId)throw")<sendSection.indexOf('resetCompletedDraft();'),'Only confirmed sends reset the draft');
+assert(sendSection.indexOf('resetCompletedDraft();')<sendSection.indexOf('setNotice(result.logged===false'),'Preserve post-send confirmation');
+console.log('Successful send clears recipient and storage; school-specific context is retained.');
