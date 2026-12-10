@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import SavedRichEmail from '@/components/SavedRichEmail';
 import { FileText, Image as ImageIcon, Paperclip } from 'lucide-react';
 import { emailLinkParts, formatRecruitingEmail } from '@/lib/recruiting-email-display';
 import type { EmailAttachmentMetadata } from '@/lib/recruiting-email-display';
@@ -22,9 +23,10 @@ function humanSize(size: number | null) {
 }
 
 export default function RecruitingEmailReader({
-  body, summary, attachments, attachmentMetadataChecked, compact = false, embedded = false, dense = false,
+  body, bodyHtml, summary, attachments, attachmentMetadataChecked, compact = false, embedded = false, dense = false,
 }: {
   body: string | null;
+  bodyHtml?: string | null;
   summary: string | null;
   attachments?: EmailAttachmentMetadata[];
   attachmentMetadataChecked?: boolean;
@@ -43,14 +45,14 @@ export default function RecruitingEmailReader({
     <div className="flex flex-wrap items-center justify-between gap-2">
       <h4 className="text-[11px] font-black uppercase tracking-wide text-slate-500">{body ? 'Email message' : 'Recorded summary'}</h4>
       {body && <button type="button" onClick={() => setShowSaved(value => !value)} aria-pressed={showSaved} className="text-xs font-bold text-slate-600 underline-offset-2 hover:text-slate-950 hover:underline">
-        {showSaved ? 'Show clean view' : 'View saved text'}
+        {showSaved ? (bodyHtml ? 'Show formatted message' : 'Show clean view') : 'View saved text'}
       </button>}
     </div>
     {body ? <div className={dense&&embedded ? "mt-2 max-w-prose" : embedded ? "mt-3 max-w-prose" : compact ? "mt-2 max-h-[260px] overflow-auto rounded-xl border bg-slate-50 p-3 sm:max-h-[320px] sm:p-4" : "mt-2 max-h-[460px] overflow-auto rounded-xl border bg-slate-50 p-4"}>
       {showSaved ? <>
         <p className="mb-3 text-xs text-slate-500">Text as stored by RLTNL. This is not the original Gmail HTML or MIME message.</p>
         <div className="whitespace-pre-wrap break-words font-mono text-xs leading-6 text-slate-700">{body}</div>
-      </> : <>
+      </> : bodyHtml ? <SavedRichEmail key={bodyHtml} html={bodyHtml} text={body}/> : <>
         <ReadableText value={formatted.message} dense={dense} />
         {formatted.signature && <details className="mt-5 border-t border-slate-200 pt-3">
           <summary className="cursor-pointer text-xs font-bold text-slate-600 hover:text-slate-900">Show email signature</summary>

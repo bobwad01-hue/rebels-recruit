@@ -204,7 +204,7 @@ function Communications() {
                   {expanded && <div className="px-3 pb-4 sm:px-4">
                     {m.direction==='received'&&m.senderEmail&&<p className="text-xs text-slate-500">{m.senderEmail}</p>}
                     {m.direction === 'received' && m.actionRequired && !resolved && <div className={'mt-3 rounded-lg p-3 text-xs leading-5 ' + (repliedLater ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 text-amber-900')}><b>{repliedLater ? 'A later email was sent · confirm any remaining next step' : m.reviewed ? 'Reviewed by athlete · suggested next step' : 'Awaiting athlete review'}</b><p>{m.nextAction || 'Review and decide the next step.'}</p></div>}
-                    <RecruitingEmailReader key={m.id} body={m.body} summary={m.summary} attachments={m.attachments} attachmentMetadataChecked={m.attachmentMetadataChecked} embedded />
+                    <RecruitingEmailReader key={m.id} body={m.body} bodyHtml={m.bodyHtml} summary={m.summary} attachments={m.attachments} attachmentMetadataChecked={m.attachmentMetadataChecked} embedded />
                   </div>}
                 </article>;
               })}

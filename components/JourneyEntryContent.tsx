@@ -1,9 +1,11 @@
+import SavedRichEmail from "@/components/SavedRichEmail";
 export type JourneyEntry = {
   type: string;
   note?: string | null;
   email_subject?: string | null;
   email_type?: string | null;
   email_content?: string | null;
+  email_content_html?: string | null;
   source?: string | null;
   gmail_intelligence?: { subject?: string | null; summary?: string | null } | null;
 };
@@ -87,7 +89,7 @@ export function JourneyEntryDetails({ entry, compact = false }: { entry: Journey
       </dl>
       {body ? <div className={compact?"border-t pt-3":"border-t pt-4"}>
         <h4 className="text-xs font-black uppercase tracking-wide text-slate-500 mb-2">Recorded message</h4>
-        <div role="region" aria-label="Recorded email message" tabIndex={0} className={"max-h-[22rem] overflow-y-auto overscroll-contain rounded-lg border bg-white focus-visible:outline focus-visible:outline-red-600 "+(compact?"p-3":"p-4")}><p className={compact?"whitespace-pre-wrap break-words leading-6":"whitespace-pre-wrap break-words leading-7"}>{body}</p></div>
+        <div role="region" aria-label="Recorded email message" tabIndex={0} className={"max-h-[22rem] overflow-y-auto overscroll-contain rounded-lg border bg-white focus-visible:outline focus-visible:outline-red-600 "+(compact?"p-3":"p-4")}>{entry.type==="Email Sent"&&entry.source==="automatic"&&entry.email_content_html?<SavedRichEmail html={entry.email_content_html} text={body}/>:<p className={compact?"whitespace-pre-wrap break-words leading-6":"whitespace-pre-wrap break-words leading-7"}>{body}</p>}</div>
       </div> : summary ? <div className={compact?"border-t pt-3":"border-t pt-4"}>
         <h4 className="text-xs font-black uppercase tracking-wide text-slate-500 mb-2">Recorded summary</h4>
         <p className={compact?"whitespace-pre-wrap break-words leading-6":"whitespace-pre-wrap break-words leading-7"}>{summary}</p>

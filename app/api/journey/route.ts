@@ -30,7 +30,7 @@ export async function GET(request: Request) {
     if (!platform || !athleteRole) return NextResponse.json({error:"Preview access unavailable."},{status:403});
     athleteUserId = previewAthlete;
   }
-  const selection="id,type,date,date_precision,date_year,date_month,created_at,note,initiated_by,actor_user_id,source,email_subject,email_type,email_content,gmail_message_id,gmail_thread_id,gmail_sender_email,follow_up_due_date,follow_up_completed_at,college_id,coach_id";
+  const selection="id,type,date,date_precision,date_year,date_month,created_at,note,initiated_by,actor_user_id,source,email_subject,email_type,email_content,email_content_html,gmail_message_id,gmail_thread_id,gmail_sender_email,follow_up_due_date,follow_up_completed_at,college_id,coach_id";
   async function loadActivities(){
     const all:any[]=[];let truncated=false;
     for(let offset=0;offset<=5000;offset+=500){

@@ -96,3 +96,14 @@ assert(multiParagraphItem.includes('First<br><br>Second</li>'),'Intentional para
 assert(renderEmailHtml('RLTNL Recruiting','<a href="https://www.rltnl.com">RLTNL Recruiting</a>').includes('<a href="https://www.rltnl.com">RLTNL Recruiting</a>'),'Pasted hyperlink retains destination');
 assert(editorCss.includes('.rr-rich-email-editor li > p:last-child { margin-bottom: 0; }')&&editorCss.includes('.rr-rich-email-editor a[href] { color: #1556ad; text-decoration: underline; }'),'Compose must display compact bullets and visible links');
 console.log('Pasted list paragraphs and visible hyperlink formatting checks passed.');
+
+// Persist the same local HTML used in outgoing MIME; keep plain text for legacy records/search.
+assert(gmailSend.includes('email_content:body,email_content_html:renderEmailHtml(body,bodyHtml)'));
+const savedReader=read('components/SavedRichEmail.tsx');
+assert(savedReader.includes("document.createElement('template')")&&!savedReader.includes('dangerouslySetInnerHTML')&&savedReader.includes("['https:','http:','mailto:'].includes(url.protocol)")&&savedReader.includes("dropped.has(tag)"));
+assert(savedReader.includes("style.listStyleType=tag==='ul'?'disc':'decimal'")&&savedReader.includes('parsed?.html!==html'));
+assert(read('components/RecruitingEmailReader.tsx').includes('<SavedRichEmail')&&read('components/JourneyEntryContent.tsx').includes('<SavedRichEmail'));
+assert(read('app/api/journey/route.ts').includes('email_content,email_content_html,gmail_message_id'));
+assert(read('app/parent/journey/page.tsx').includes('authorizedRows.filter')&&read('app/parent/journey/page.tsx').includes('.eq("athlete_user_id",ctx.athleteId).in("id",sentIds.slice(start,start+50))'));
+for(const file of ['app/api/organization/recruiting-intelligence/route.ts','app/api/advisors/intelligence/route.ts'])assert(!read(file).includes('email_content_html'),'Private message HTML must not enter intelligence exports');
+console.log('Saved outgoing email formatting, legacy fallback and scoped reader contracts checked.');

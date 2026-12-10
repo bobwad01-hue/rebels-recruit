@@ -39,7 +39,7 @@ export async function GET() {
   const [pr, ir, gr] = await Promise.all([
     db.from('profiles').select('id,full_name').in('id', ids),
     db.from('interactions')
-      .select('id,athlete_user_id,actor_user_id,coach_id,college_id,type,date,date_precision,date_year,date_month,created_at,source,email_subject,email_content,note,initiated_by,gmail_thread_id,gmail_message_id,gmail_sender_email')
+      .select('id,athlete_user_id,actor_user_id,coach_id,college_id,type,date,date_precision,date_year,date_month,created_at,source,email_subject,email_content,email_content_html,note,initiated_by,gmail_thread_id,gmail_message_id,gmail_sender_email')
       .in('athlete_user_id', ids).in('type', ['Email Sent', 'Email Received'])
       .order('date', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).limit(350),
     db.from('gmail_recruiting_messages')
@@ -76,7 +76,7 @@ export async function GET() {
       coachName: coachNames.get(i.coach_id || g?.coach_id || '') || 'College coach', schoolName: schoolNames.get(i.college_id || g?.college_id || '') || 'College program',
       direction: incoming ? 'received' : 'sent', sentByAdvisor: !incoming && (i.initiated_by === 'Advisor' || (!!i.actor_user_id && i.actor_user_id !== i.athlete_user_id)),
       subject: i.email_subject || g?.subject || (incoming ? 'Coach email' : 'Recruiting email'),
-      body: body || null, summary: g?.summary || i.note || null,
+      body: body || null, bodyHtml: !incoming && i.source === 'automatic' ? i.email_content_html || null : null, summary: g?.summary || i.note || null,
       timestamp: recordedEmailTimestamp(i,g?.received_at),
       tracked: i.source === 'automatic',
       actionRequired: incoming && !!g?.action_required, actionState: g?.action_state || null,

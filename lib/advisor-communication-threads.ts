@@ -18,6 +18,7 @@ export type AdvisorMessage = {
   sentByAdvisor: boolean;
   subject: string;
   body: string | null;
+  bodyHtml?: string | null;
   summary: string | null;
   timestamp: string;
   tracked: boolean;
@@ -242,7 +243,7 @@ export function journeyEmailMessages(rows:any[]):JourneyEmailMessage[]{
     const summary=String(g?.summary||note||'').trim();
     return {id:String(r.id),athleteId:'selected-athlete',athleteName:'Athlete',collegeId:r.college_id||college?.id||null,coachId:r.coach_id||coach?.id||null,
       schoolName:college?.name||r.college_name||'College program',coachName:[coach?.first_name||r.coach_first_name,coach?.last_name||r.coach_last_name].filter(Boolean).join(' ')||'College coach',
-      direction:incoming?'received':'sent',sentByAdvisor:!incoming&&r.initiated_by==='Advisor',subject:subject||(incoming?'Coach email':'Recruiting email'),body,summary:summary&&summary!==subject&&summary!==body?summary:null,
+      direction:incoming?'received':'sent',sentByAdvisor:!incoming&&r.initiated_by==='Advisor',subject:subject||(incoming?'Coach email':'Recruiting email'),body,bodyHtml:!incoming&&r.source==='automatic'&&typeof r.email_content_html==='string'?r.email_content_html:null,summary:summary&&summary!==subject&&summary!==body?summary:null,
       timestamp:recordedEmailTimestamp(r,r.gmail_received_at||g?.received_at),tracked:r.source==='automatic',actionRequired:incoming&&!!g?.action_required,actionState:g?.action_state||null,actionDecision:g?.action_decision||null,nextAction:g?.next_action||null,reviewed:false,
       source:r.gmail_message_id?'gmail':r.source==='automatic'&&!incoming?'rltnl':'manual',gmailThreadId:r.gmail_thread_id||null,gmailMessageId:r.gmail_message_id||null,senderEmail:r.gmail_sender_email||null,
       imported:/^Imported /i.test(r.type),followUpDue:r.open_reminder_due||(!r.follow_up_completed_at?r.follow_up_due_date:null)||null};
