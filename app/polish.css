@@ -157,3 +157,11 @@ select:not([multiple]):not([size]):not(.appearance-none):not(.rr-connection-stag
    paragraph breaks. Do not add spacing to ordinary divs or explicit brs. */
 .rr-rich-email-editor p { margin: 0 0 24px; }
 .rr-rich-email-editor > p:last-child { margin-bottom: 0; }
+/* Keep paragraph wrappers pasted inside list items compact; separate lists from prose. */
+.rr-rich-email-editor ul, .rr-rich-email-editor ol { margin: 0 0 24px; padding-left: 28px; }
+.rr-rich-email-editor li { margin: 0; }
+.rr-rich-email-editor li > p:last-child { margin-bottom: 0; }
+.rr-rich-email-editor li > ul, .rr-rich-email-editor li > ol,
+.rr-rich-email-editor > ul:last-child, .rr-rich-email-editor > ol:last-child { margin-bottom: 0; }
+.rr-rich-email-editor a[href] { color: #1556ad; text-decoration: underline; }
+

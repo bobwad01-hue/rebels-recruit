@@ -86,3 +86,13 @@ assert.equal(renderEmailHtml('First paragraph.\n\nSecond paragraph.','<p>First p
 assert(renderEmailHtml('Bold text.\n\nNext paragraph.','<p><strong>Bold</strong> text.</p><p>Next paragraph.</p>').includes('<strong>Bold</strong> text.<br><br>Next paragraph.'));
 assert(renderEmailHtml('First line.\n\nNext line.','First line.<br><br>Next line.').includes('First line.<br>&nbsp;<br>Next line.'));
 console.log('Pasted paragraph spacing, plain and rich HTML rendering checks passed.');
+
+const listMarkup='<p><strong>Highlights:</strong></p><ul>\n<li><p>First bullet</p></li>\n<li><p>Second bullet</p></li>\n</ul><p>Next paragraph.</p>';
+const renderedList=renderEmailHtml('Highlights:\nFirst bullet\nSecond bullet\n\nNext paragraph.',listMarkup);
+assert(renderedList.includes('<li style="margin:0">First bullet</li><li style="margin:0">Second bullet</li>'),'Paragraph-wrapped bullets must remain compact in outgoing HTML: '+renderedList);
+assert(renderedList.includes('<ul style="margin:0 0 24px;padding-left:28px">'),'List spacing must be explicitly controlled in email HTML');
+const multiParagraphItem=renderEmailHtml('First\n\nSecond','<ul><li><p>First</p><p>Second</p></li></ul>');
+assert(multiParagraphItem.includes('First<br><br>Second</li>'),'Intentional paragraphs inside a single list item must remain separate');
+assert(renderEmailHtml('RLTNL Recruiting','<a href="https://www.rltnl.com">RLTNL Recruiting</a>').includes('<a href="https://www.rltnl.com">RLTNL Recruiting</a>'),'Pasted hyperlink retains destination');
+assert(editorCss.includes('.rr-rich-email-editor li > p:last-child { margin-bottom: 0; }')&&editorCss.includes('.rr-rich-email-editor a[href] { color: #1556ad; text-decoration: underline; }'),'Compose must display compact bullets and visible links');
+console.log('Pasted list paragraphs and visible hyperlink formatting checks passed.');

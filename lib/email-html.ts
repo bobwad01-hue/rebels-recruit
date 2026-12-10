@@ -53,7 +53,15 @@ function editorToHtml(value:string){
   // Never collapse consecutive <br> tags: each one is intentional vertical spacing.
   x=x.replace(/<div(?:\s[^>]*)?>\s*<br\s*\/?>(?:\s|&nbsp;)*<\/div>/gi,'<br>');
   x=x.replace(/<div(?:\s[^>]*)?>/gi,'<br>').replace(/<\/div>/gi,'');
+  // Clipboard lists often wrap each bullet in a paragraph. The list item
+  // supplies its own line break; don't add two more at its end.
+  x=x.replace(/<\/p>\s*(?=<\/li\s*>)/gi,'');
   x=x.replace(/<p(?:\s[^>]*)?>/gi,'').replace(/<\/p>/gi,'<br><br>');
+  // Structural whitespace between list items is not a visible email line.
+  x=x.replace(/(<\/?(?:ul|ol|li)\b[^>]*>)\s+(?=<\/?(?:ul|ol|li)\b)/gi,'$1');
+  // Apply our own email-safe list spacing after sanitizing pasted styles.
+  x=x.replace(/<(ul|ol)\b[^>]*>/gi,(_tag,tag:string)=>'<'+tag.toLowerCase()+' style="margin:0 0 24px;padding-left:28px">');
+  x=x.replace(/<li\b[^>]*>/gi,'<li style="margin:0">');
   let insideAnchor=false;
   return x.split(/(<[^>]+>)/g).map(part=>{
     if(part.startsWith('<')){
