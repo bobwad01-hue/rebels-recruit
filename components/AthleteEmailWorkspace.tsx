@@ -19,6 +19,7 @@ export default function AthleteEmailWorkspace(){
  const previewReadOnly=!!previewAthlete;
  const tab:EmailTab=sp.get('tab')==='google'?'google':sp.get('tab')==='history'?'history':sp.get('tab')==='drafts'&&!previewReadOnly?'drafts':'compose';
  const [busy,setBusy]=useState(false),[rows,setRows]=useState<any[]>([]),[timezone,setTimezone]=useState(DEFAULT_TIMEZONE),[loading,setLoading]=useState(true),[error,setError]=useState(''),[limited,setLimited]=useState(false),[reminderDetailsUnavailable,setReminderDetailsUnavailable]=useState(false);
+ const [archivedIds,setArchivedIds]=useState<string[]>([]);
  const [draftId,setDraftId]=useState(''),[attachmentCount,setAttachmentCount]=useState(0),[draftStorageFailed,setDraftStorageFailed]=useState(false);
  useEffect(()=>{if(!previewReadOnly)setDraftId(crypto.randomUUID())},[previewReadOnly]);
  const requestVersion=useRef(0);
@@ -28,11 +29,12 @@ export default function AthleteEmailWorkspace(){
   try{
    const qs=new URLSearchParams();
    if(previewAthlete){qs.set('previewRole','athlete');qs.set('previewAthlete',previewAthlete)}
-   const res=await fetch('/api/journey'+(qs.size?'?'+qs.toString():''),{cache:'no-store'});
+   qs.set('emailHistory','1');
+   const res=await fetch('/api/journey?'+qs.toString(),{cache:'no-store'});
    const payload=await res.json().catch(()=>({}));
    if(!res.ok)throw Error(payload.error||'Email history is temporarily unavailable.');
    if(version!==requestVersion.current)return;
-   setRows(payload.activities||[]);setTimezone(payload.timezone||DEFAULT_TIMEZONE);setLimited(!!payload.truncated);setReminderDetailsUnavailable(!!payload.reminderDetailsUnavailable);
+   setRows(payload.activities||[]);setArchivedIds(payload.archivedEmailIds||[]);setTimezone(payload.timezone||DEFAULT_TIMEZONE);setLimited(!!payload.truncated);setReminderDetailsUnavailable(!!payload.reminderDetailsUnavailable);
   }catch(e){if(version===requestVersion.current){setRows([]);setError(e instanceof Error?e.message:'Email history is temporarily unavailable.')}}
   finally{if(version===requestVersion.current)setLoading(false)}
  },[previewAthlete]);
@@ -43,6 +45,13 @@ export default function AthleteEmailWorkspace(){
   window.addEventListener(DATA_CHANGED_EVENT,changed);
   return()=>{requestVersion.current++;window.removeEventListener(DATA_CHANGED_EVENT,changed)};
  },[tab,loadHistory]);
+ async function archiveConversation(id:string,archived:boolean){
+  if(previewReadOnly)throw Error('Read-only preview.');
+  const res=await fetch('/api/email-history/archive',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id,archived})});
+  const payload=await res.json().catch(()=>({}));
+  if(!res.ok)throw Error(payload.error||'Unable to update the archive.');
+  setArchivedIds(previous=>archived?[...new Set([...previous,id])]:previous.filter(value=>value!==id));
+ }
  function changeTab(next:EmailTab){
   if(next===tab||busy)return;
   const qs=new URLSearchParams(sp.toString());
@@ -67,7 +76,7 @@ export default function AthleteEmailWorkspace(){
    {!previewReadOnly&&draftId&&<div hidden={tab!=='compose'} className={tab==='compose'?'':'hidden'}><RecruitingQuickComposer workspaceHeader key={draftId} workspaceDraftId={draftId} onBusyChange={setBusy} onAttachmentCountChange={setAttachmentCount} onDraftStorageFailure={setDraftStorageFailed}/></div>}
    {!previewReadOnly&&tab==='drafts'&&<EmailDraftsPanel activeId={draftId} onResume={openDraft} onNew={()=>openDraft()} onDeleteActive={deletedActiveDraft} busy={busy}/>}
    {previewReadOnly&&tab==='compose'&&<div className="card p-5 text-sm text-slate-600">Email composition is unavailable in read-only preview.</div>}
-   {tab==='history'&&<CoachEmailsWorkspace rows={rows} readOnly={previewReadOnly} timezone={timezone} loading={loading} error={error} limited={limited} reminderDetailsUnavailable={reminderDetailsUnavailable} onRetry={loadHistory} inEmailWorkspace/>}
+   {tab==='history'&&<CoachEmailsWorkspace rows={rows} readOnly={previewReadOnly} timezone={timezone} loading={loading} error={error} limited={limited} reminderDetailsUnavailable={reminderDetailsUnavailable} onRetry={loadHistory} archivedIds={archivedIds} onArchive={previewReadOnly?undefined:archiveConversation} inEmailWorkspace/>}
    {tab==='google'&&(previewReadOnly?<div className="card p-5 text-sm text-slate-600">Google connection management is unavailable in read-only preview.</div>:<GoogleWorkspaceSettings inEmailWorkspace oauthResult={sp.get('google')}/>)}
   </WorkspaceTabs>
  </>;

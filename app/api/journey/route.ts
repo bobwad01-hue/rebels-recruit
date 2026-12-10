@@ -77,6 +77,15 @@ export async function GET(request: Request) {
   }
 
   const activity = activityResult.data || [];
+  const archivedEmailIds:string[]=[];
+  if(url.searchParams.get('emailHistory')==='1'){
+    for(let offset=0;;offset+=500){
+      const result=await admin.from('email_history_archives').select('interaction_id').eq('athlete_user_id',athleteUserId).order('interaction_id').range(offset,offset+499);
+      if(result.error)return NextResponse.json({error:'Email archive is temporarily unavailable.'},{status:500});
+      archivedEmailIds.push(...(result.data||[]).map(row=>String(row.interaction_id)));
+      if((result.data||[]).length<500)break;
+    }
+  }
   const dueByInteraction=new Map<string,string>();
   for(const r of reminderResult.data||[]){if(r.interaction_id&&r.due_date&&!dueByInteraction.has(r.interaction_id))dueByInteraction.set(r.interaction_id,r.due_date)}
   const gmailMap = new Map((gmailResult.data || []).filter(row=>row.interaction_id).map(row=>[row.interaction_id,row]));
@@ -127,6 +136,7 @@ export async function GET(request: Request) {
   );
   return NextResponse.json(
     {
+      ...(url.searchParams.get('emailHistory')==='1'?{archivedEmailIds}:{}),
       activities: activity.map((row) => ({
         ...row,
         open_reminder_due: dueByInteraction.get(row.id)||null,
