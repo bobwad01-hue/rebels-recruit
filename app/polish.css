@@ -151,3 +151,9 @@ select:not([multiple]):not([size]):not(.appearance-none):not(.rr-connection-stag
 .rr-support-member-menu[open]{z-index:1}
 .rr-support-request-empty{width:100%;max-width:24rem}
 .rr-app-shell dialog.rr-support-dialog[open]{position:fixed;inset:0;margin:auto;height:fit-content;max-height:calc(100dvh - 2rem);overflow-y:auto;overscroll-behavior:contain}
+
+/* Rich email paragraphs: Tailwind resets paragraph margins. Restore one
+   blank line between semantic paragraphs, matching the email preview's
+   paragraph breaks. Do not add spacing to ordinary divs or explicit brs. */
+.rr-rich-email-editor p { margin: 0 0 24px; }
+.rr-rich-email-editor > p:last-child { margin-bottom: 0; }

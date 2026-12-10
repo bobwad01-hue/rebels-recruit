@@ -75,3 +75,14 @@ assert(renderEmailHtml('Color','<span style="color:rgb(29, 78, 216);background-i
 assert(!renderEmailHtml('Color','<font color="red;position:fixed">Color</font>').includes('position:fixed'));
 assert(editor.includes("command('foreColor',color)")&&editor.includes("emailColorCss(source.getAttribute('color')||'')"),'Text color supported in editor and draft restoration');
 console.log('Safe email colors, RGB normalization, selection restoration and rendered HTML checks passed.');
+
+// Pasted semantic paragraphs must not visually collapse in Compose while
+// appearing separated in the plain-text / rich email preview and sent MIME.
+const editorCss=read('app/polish.css');
+assert(editor.includes('rr-rich-email-editor')&&/\.rr-rich-email-editor p\s*\{\s*margin:\s*0 0 24px;\s*\}/.test(editorCss),'Restore one editor line of paragraph spacing');
+assert(editorCss.includes('.rr-rich-email-editor > p:last-child { margin-bottom: 0; }'),'Avoid an extra margin after the final paragraph');
+assert(editor.includes('removeBlockIndentation(output)')&&editor.includes('blockTags.has((before as Element).tagName)'),'Ignore clipboard HTML indentation between adjacent blocks');
+assert.equal(renderEmailHtml('First paragraph.\n\nSecond paragraph.','<p>First paragraph.</p><p>Second paragraph.</p>'),'First paragraph.<br>&nbsp;<br>Second paragraph.');
+assert(renderEmailHtml('Bold text.\n\nNext paragraph.','<p><strong>Bold</strong> text.</p><p>Next paragraph.</p>').includes('<strong>Bold</strong> text.<br><br>Next paragraph.'));
+assert(renderEmailHtml('First line.\n\nNext line.','First line.<br><br>Next line.').includes('First line.<br>&nbsp;<br>Next line.'));
+console.log('Pasted paragraph spacing, plain and rich HTML rendering checks passed.');
