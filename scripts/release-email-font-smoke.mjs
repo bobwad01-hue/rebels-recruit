@@ -107,3 +107,6 @@ assert(read('app/api/journey/route.ts').includes('email_content,email_content_ht
 assert(read('app/parent/journey/page.tsx').includes('authorizedRows.filter')&&read('app/parent/journey/page.tsx').includes('.eq("athlete_user_id",ctx.athleteId).in("id",sentIds.slice(start,start+50))'));
 for(const file of ['app/api/organization/recruiting-intelligence/route.ts','app/api/advisors/intelligence/route.ts'])assert(!read(file).includes('email_content_html'),'Private message HTML must not enter intelligence exports');
 console.log('Saved outgoing email formatting, legacy fallback and scoped reader contracts checked.');
+
+const staffActivity=read('app/advisors/activity/page.tsx');
+assert(staffActivity.includes('resolvedRole=staffScope.role')&&staffActivity.includes("(resolvedRole==='advisor'?',email_content_html':'')"),'Formatted email selection must use the resolved staff role, not the search scope');
