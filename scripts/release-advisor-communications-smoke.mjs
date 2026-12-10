@@ -269,7 +269,7 @@ assert(athleteJourney.includes('JourneySearchControls')&&athleteJourney.includes
 assert(athleteEmailPage.includes('<AthleteEmailWorkspace/>'));
 assert(athleteEmailWorkspace.includes('label="Email views"')&&athleteEmailWorkspace.includes('rows={rows} readOnly={previewReadOnly}')&&athleteEmailWorkspace.includes('inEmailWorkspace'));
 assert(athleteEmailWorkspace.includes("hidden={tab!=='compose'}")&&athleteEmailWorkspace.includes('!previewReadOnly&&')&&athleteEmailWorkspace.includes('onBusyChange={setBusy}'));
-assert(athleteEmailWorkspace.includes("fetch('/api/journey'")&&athleteEmailWorkspace.includes("qs.set('previewAthlete',previewAthlete)"));
+assert(athleteEmailWorkspace.includes("fetch('/api/journey?'+qs.toString()")&&athleteEmailWorkspace.includes("qs.set('previewAthlete',previewAthlete)")&&athleteEmailWorkspace.includes("qs.set('emailHistory','1')"),'History request retains scoped preview and requests archive metadata');
 assert(athleteNav.includes("['/compose-email','Recruiting Email',Mail]"));
 assert(workspace.includes("!readOnly&&!inEmailWorkspace&&")&&workspace.includes("returnTo:'email-history'")&&workspace.includes('sm:grid-cols-[minmax(0,1fr)_180px]'));
 assert(activityForm.includes('"/compose-email?tab=history"'));
@@ -278,7 +278,7 @@ assert(workspace.includes('!readOnly&&')&&workspace.includes('journeyEmailMessag
 assert(!workspace.includes('.from(')&&!workspace.includes('fetch('));
 console.log('Cross-role recorded coach email views and actual-date regression checks passed.');
 
-assert(workspace.includes("preferredConversationMessage(current,inEmailWorkspace?mode:'all')"),'Athlete filtered conversations expand the latest matching email direction');
+assert(workspace.includes("preferredConversationMessage(current,inEmailWorkspace&&mode!=='archived'?mode:'all')"),'Athlete filtered conversations expand the latest matching email direction; archive uses the latest message');
 const {preferredConversationMessage,isAcknowledgmentOnly}=context.exports;
 const directionThread=groupAdvisorCommunications([
   msg('coach-first',{timestamp:'2026-10-10T10:00:00Z'}),
@@ -329,3 +329,16 @@ const sharedWorkspaceTabs=fs.readFileSync(new URL('../components/WorkspaceTabs.t
 assert(athleteEmailWorkspace.includes("actions={tab==='history'&&!previewReadOnly?")&&athleteEmailWorkspace.includes("returnTo:'email-history'"),'Log Coach Reply belongs in the history tab header and is hidden in read-only preview');
 assert(sharedWorkspaceTabs.includes('actions?:ReactNode')&&sharedWorkspaceTabs.includes('ml-auto shrink-0 my-1.5'),'Tab header actions align to the right outside the tablist');
 assert(workspace.includes('!readOnly&&!inEmailWorkspace&&')&&workspace.includes('logHref(current.latest)'),'Remove redundant top action row but keep conversation-specific logging');
+
+const archiveRoute=fs.readFileSync(new URL('../app/api/email-history/archive/route.ts',import.meta.url),'utf8');
+const archiveJourney=fs.readFileSync(new URL('../app/api/journey/route.ts',import.meta.url),'utf8');
+assert(workspace.includes("useState<Mode>(inEmailWorkspace?'sent':'all')"),'Athlete defaults to Sent; Parent remains All');
+const athleteModes=workspace.slice(workspace.indexOf('=inEmailWorkspace?[{key:'),workspace.indexOf(']:[{key:'));
+assert.deepEqual([...athleteModes.matchAll(/label:'([^']+)'/g)].map(m=>m[1]),['Sent','Received','Needs Follow Up','Archived','All']);
+assert(workspace.includes("mode==='all'||(mode==='archived'?isArchived(t):!isArchived(t)"),'All includes archives and active filters exclude archived threads');
+assert(workspace.includes('archiveSet.has(t.latest.id)'),'New activity reopens an archived conversation');
+assert(workspace.includes("if(t.key==='archived')setRange('all')")&&workspace.includes("isArchived(current)?'Restore':'Archive'"));
+assert(athleteEmailWorkspace.includes('onArchive={previewReadOnly?undefined:archiveConversation}')&&archiveRoute.includes("eq('athlete_user_id',user.id)")&&archiveRoute.includes('supabase.auth.getUser()'));
+assert(archiveRoute.includes("from('email_history_archives').upsert")&&archiveRoute.includes("from('email_history_archives').delete")&&!archiveRoute.includes("from('interactions').delete")&&!archiveRoute.includes("from('interactions').update"));
+assert(archiveJourney.includes("eq('athlete_user_id',athleteUserId).order('interaction_id')"));
+console.log('Email History default, archive visibility, restore, reopening, ownership, and preserved activity source checks passed.');
