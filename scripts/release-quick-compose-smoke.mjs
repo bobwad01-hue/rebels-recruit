@@ -21,7 +21,7 @@ assert(presentation.includes("return disabled?'btn rr-email-send':'btn btn-red r
 const sendCss=read('app/polish.css');
 assert(/\.btn\.rr-email-send:disabled\s*\{[^}]*background-color:\s*#e2e8f0 !important;[^}]*cursor:\s*not-allowed;/.test(sendCss)&&sendCss.includes('.btn.rr-email-send:disabled svg { color: #475569 !important; }'),'Disabled CSS must beat the legacy !important red CTA and icon styling');
 assert(quick.includes('if(sendGuard.current||busy||readOnly)return;')&&coach.includes('if(sendGuard.current || emailStatus==="success")return;'),'Both send paths prevent simultaneous requests');
-assert(quick.includes('setPreviewOpen(false);\n   setNotice')&&coach.includes('setPreviewOpen(false);\n      setEmailStatus("success")'),'Successful sends close the preview and preserve confirmation');
+assert(quick.includes('resetCompletedDraft();\n   setNotice')&&coach.includes('setPreviewOpen(false);\n      setEmailStatus("success")'),'Successful sends use the completed draft reset and preserve confirmation');
 assert(presentation.includes('renderEmailHtml(body,bodyHtml)')&&presentation.includes('sandbox=""'),'Preview must use Gmail renderer in sandbox');
 assert(quick.includes('<SignatureSummary')&&coach.includes('<SignatureSummary'),'Signature preview must be shared');
 assert(quick.includes('<SaveTemplateDialog')&&coach.includes('<SaveTemplateDialog'),'Template save must be consolidated');
@@ -139,6 +139,7 @@ for(const manualOnly of [false,true]){
  assert.equal(state.setEmailAddress,'');assert.equal(state.setRecipientName,'');
  assert.equal(state.setCcCoachIds.length,0);assert.equal(state.setCcOptions.length,0);
  assert.equal(state.setBody,'');assert.equal(state.setBodyHtml,'');assert.equal(state.setAttachments.length,0);
+ assert.equal(state.setPreviewOpen,false);assert.equal(state.setDraftStatus,'');assert.equal(state.setError,'');assert.equal(state.setNotice,'');
  assert.equal(state.subjectSchool,manualOnly?'Test school':'');assert.equal(context.restoredDraft.current,false);
  assert.deepEqual(removed,[manualOnly?'athlete:school-1':'athlete']);
 }
