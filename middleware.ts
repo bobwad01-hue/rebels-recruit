@@ -37,7 +37,7 @@ if(user&&sessionProfile?.registration_status!=='active'){
       {status:403,headers:{'Cache-Control':'no-store'}},
     );
   }
-  const pendingPageAllowed=pathname==='/'||pathname==='/demo'||pathname==='/privacy'||pathname==='/terms'
+  const pendingPageAllowed=pathname==='/'||pathname==='/demo'||pathname==='/request-access'||pathname==='/privacy'||pathname==='/terms'
     ||pathname==='/invitation-required'||pathname==='/account-suspended'
     ||pathname==='/legal/accept'||pathname==='/reset-password'
     ||pathname.startsWith('/auth/')||/^\/join\/[^/]+\/?$/.test(pathname);
@@ -48,7 +48,7 @@ if(user&&sessionProfile?.registration_status!=='active'){
   }
   return NextResponse.redirect(new URL('/invitation-required',request.url));
 }
-const publicPaths=['/','/demo','/privacy','/terms','/account-suspended','/invitation-required'];const isPublicPath=publicPaths.includes(pathname)||pathname.startsWith('/login')||pathname.startsWith('/signup')||pathname.startsWith('/auth')||pathname.startsWith('/forgot-password')||pathname.startsWith('/reset-password');const isJoinLink=/^\/join\/[^/]+\/?$/.test(pathname);const publicInviteLookup=(request.method==='GET'&&(pathname==='/api/join'||pathname==='/api/staff-invite'))||(request.method==='POST'&&(pathname==='/api/signup/authorize'||pathname==='/api/demo-request'));if(!user&&isJoinLink){const url=new URL('/signup',request.url);url.searchParams.set('join_token',decodeURIComponent(pathname.split('/')[2]));return NextResponse.redirect(url)}if(!user&&!isPublicPath&&!publicInviteLookup)return NextResponse.redirect(new URL('/login',request.url));if(user&&(pathname==='/login'||pathname==='/signup')){const token=request.nextUrl.searchParams.get('join_token');if(token)return NextResponse.redirect(new URL('/join/'+encodeURIComponent(token),request.url));return NextResponse.redirect(new URL('/auth/callback',request.url))}if(user){let role=sessionProfile?.app_role||'athlete';
+const publicPaths=['/','/demo','/request-access','/privacy','/terms','/account-suspended','/invitation-required'];const isPublicPath=publicPaths.includes(pathname)||pathname.startsWith('/login')||pathname.startsWith('/signup')||pathname.startsWith('/auth')||pathname.startsWith('/forgot-password')||pathname.startsWith('/reset-password');const isJoinLink=/^\/join\/[^/]+\/?$/.test(pathname);const publicInviteLookup=(request.method==='GET'&&(pathname==='/api/join'||pathname==='/api/staff-invite'))||(request.method==='POST'&&(pathname==='/api/signup/authorize'||pathname==='/api/demo-request'));if(!user&&isJoinLink){const url=new URL('/signup',request.url);url.searchParams.set('join_token',decodeURIComponent(pathname.split('/')[2]));return NextResponse.redirect(url)}if(!user&&!isPublicPath&&!publicInviteLookup)return NextResponse.redirect(new URL('/login',request.url));if(user&&(pathname==='/login'||pathname==='/signup')){const token=request.nextUrl.searchParams.get('join_token');if(token)return NextResponse.redirect(new URL('/join/'+encodeURIComponent(token),request.url));return NextResponse.redirect(new URL('/auth/callback',request.url))}if(user){let role=sessionProfile?.app_role||'athlete';
 const preferred=request.cookies.get('rr-active-view')?.value;
 if(!pathname.startsWith('/api/')&&preferred&&preferred!==role&&['athlete','parent','advisor','admin'].includes(preferred)){
  const {data:granted,error:grantError}=await supabase.from('user_roles').select('role').eq('user_id',user.id).eq('role',preferred).maybeSingle();

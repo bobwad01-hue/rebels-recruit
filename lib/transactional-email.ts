@@ -1,4 +1,4 @@
-type EmailInput={to:string;subject:string;html:string};
+type EmailInput={to:string;subject:string;html:string;replyTo?:string};
 
 export async function sendRLTNLEmail(input:EmailInput){
   const key=process.env.RESEND_API_KEY;
@@ -7,7 +7,7 @@ export async function sendRLTNLEmail(input:EmailInput){
   const response=await fetch("https://api.resend.com/emails",{
     method:"POST",
     headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},
-    body:JSON.stringify({from,to:[input.to],subject:input.subject,html:input.html})
+    body:JSON.stringify({from,to:[input.to],subject:input.subject,html:input.html,...(input.replyTo?{reply_to:input.replyTo}:{})})
   });
   if(!response.ok){
     const detail=await response.text().catch(()=>"");

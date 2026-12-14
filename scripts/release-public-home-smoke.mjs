@@ -65,7 +65,7 @@ assert.match(adminHome, /id="pending-approvals"/, 'Deep link to pending approval
 assert.match(adminHome, /id="organizations"/, 'Deep link to platform organizations');
 assert.ok(!adminHome.includes('className="btn btn-red">Usage Analytics'), 'Avoid redundant Usage Analytics quick action');
 assert.match(shell, /\['\/platform-admin','Home',Home\]/, 'Platform navigation starts with Home');
-for (const section of ['Demo Inquiries','User Feedback','Account Approvals','Usage Analytics','Coach Data Review','Coach Directory','Pipeline Status','Accounts','Email Templates','Organizations']) {
+for (const section of ['Inquiries','User Feedback','Account Approvals','Usage Analytics','Coach Data Review','Coach Directory','Pipeline Status','Accounts','Email Templates','Organizations']) {
   assert.ok(shell.includes("'"+section+"'"), 'Platform sidebar includes '+section);
 }
 assert.match(shell, /const mobileNav=platformContext/, 'Platform navigation works on mobile');
@@ -108,3 +108,16 @@ for(const label of ['Compose','Drafts','Email History','Google Connection','Time
 assert.ok(tour.includes('<EmailScreen/>')&&tour.includes('<JourneyScreen/>')&&tour.includes('fictional recruiting information'));
 assert.ok(!/fetch\(|createClient\(|supabase-browser/.test(tour),'Public product tour must not access live athlete data');
 console.log('Public Gmail disclosure, role messaging, offer estimates and six-view product tour checks passed.');
+
+const accessPage=read('app/request-access/page.tsx'),login=read('app/login/page.tsx');
+assert.match(login,/href="\/request-access"/);
+assert.match(accessPage,/inquiryType:'access'/);
+assert.match(accessPage,/ageConfirmed/);
+assert.match(api,/inquiry_type: inquiryType/);
+assert.match(api,/body\.ageConfirmed !== true/);
+assert.match(api,/replyTo:email/);
+assert.doesNotMatch(api,/auth\.admin\.|registration_status|\.from\('organization_members'\)/);
+assert.match(alerts,/Access request: /);
+assert.match(inquiryPage,/Access Requests/);
+assert.match(middleware,/pathname==='\/request-access'/);
+console.log('Public access inquiries, private owner notifications and no account provisioning checks passed.');

@@ -21,7 +21,7 @@ export async function GET() {
   if (!await ownerAuthorized()) return denied();
   const admin = createAdminClient();
   const { data, error } = await admin.from('organization_demo_requests')
-    .select('id,full_name,email,phone,preferred_contact,organization_name,organization_type,role_title,team_count,message,status,internal_notes,follow_up_at,alert_acknowledged_at,alert_dismissed_at,created_at,updated_at,notification_sent_at')
+    .select('id,inquiry_type,full_name,email,phone,preferred_contact,organization_name,organization_type,role_title,team_count,message,status,internal_notes,follow_up_at,alert_acknowledged_at,alert_dismissed_at,created_at,updated_at,notification_sent_at')
     .order('created_at', { ascending: false }).limit(200);
   if (error) return NextResponse.json({ error: 'Could not load demo inquiries.' }, { status: 500, headers: noStore });
   const ids = (data || []).map(row => row.id);

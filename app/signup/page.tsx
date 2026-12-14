@@ -149,6 +149,7 @@ export default function Signup() {
         {!invitedAccount&&<div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
           <div className="font-black">Registration is invitation-only</div>
           <p className="mt-1">Individual memberships are not available yet. Ask your team or organization administrator for its signup code or invitation link. Existing members can still sign in.</p>
+          <Link href="/request-access" className="mt-3 inline-block font-bold text-red-700 underline">Request Access</Link>
         </div>}
         {!staffInvite&&!invite?.get("join_token")&&<div className="mt-5 rounded-xl border p-3">
           <label htmlFor="invite-input" className="block text-sm font-bold">Team Signup Code or Link (required)</label>

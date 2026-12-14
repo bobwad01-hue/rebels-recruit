@@ -29,10 +29,10 @@ export async function GET(){
  ]);
  const [demoCount,demoRecent,followCount,followRecent,orgApprovalCount,advisorApprovalCount,orgRecent,advisorRecent,demoAlertCount,followAlertCount]=await Promise.all([
   admin.from('organization_demo_requests').select('id',{count:'exact',head:true}).eq('status','new'),
-  admin.from('organization_demo_requests').select('id,organization_name,full_name,created_at,alert_acknowledged_at')
+  admin.from('organization_demo_requests').select('id,inquiry_type,organization_name,full_name,created_at,alert_acknowledged_at,alert_dismissed_at')
     .eq('status','new').order('created_at',{ascending:false}).limit(5),
   admin.from('organization_demo_requests').select('id',{count:'exact',head:true}).in('status',['contacted','demo_scheduled']).lte('follow_up_at',today),
-  admin.from('organization_demo_requests').select('id,organization_name,follow_up_at,created_at,alert_acknowledged_at')
+  admin.from('organization_demo_requests').select('id,inquiry_type,organization_name,full_name,follow_up_at,created_at,alert_acknowledged_at,alert_dismissed_at')
     .in('status',['contacted','demo_scheduled']).lte('follow_up_at',today).order('follow_up_at',{ascending:true}).limit(5),
   admin.from('organization_requests').select('id',{count:'exact',head:true}).eq('status','pending'),
   admin.from('profiles').select('id',{count:'exact',head:true}).eq('app_role','advisor').eq('advisor_account_type','independent').eq('commercial_status','pending'),
@@ -60,16 +60,16 @@ export async function GET(){
    createdAt:row.created_at,url:'/platform-admin/coach-data-review'
   })),
   ...(demoRecent.data||[]).map((row:any)=>({
-   kind:'demo_request',id:String(row.id),title:'Demo request: '+row.organization_name,
-   detail:row.full_name+' wants to learn about RLTNL Recruiting',
+   kind:'demo_request',id:String(row.id),title:row.inquiry_type==='access'?'Access request: '+row.full_name:'Demo request: '+row.organization_name,
+   detail:row.inquiry_type==='access'?'New user inquiry · '+row.organization_name:row.full_name+' wants to learn about RLTNL Recruiting',
    createdAt:row.created_at,url:'/platform-admin/inquiries?inquiry='+encodeURIComponent(row.id),
    acknowledged:!!row.alert_acknowledged_at,dismissed:!!row.alert_dismissed_at
   })),
   ...(followRecent.data||[]).map((row:any)=>({
-   kind:'demo_follow_up',id:String(row.id),title:'Follow up: '+row.organization_name,
+   kind:'demo_follow_up',id:String(row.id),title:'Follow up: '+(row.inquiry_type==='access'?row.full_name:row.organization_name),
    detail:'Follow-up due '+row.follow_up_at,
    createdAt:row.created_at,url:'/platform-admin/inquiries?inquiry='+encodeURIComponent(row.id),
-   acknowledged:!!row.alert_acknowledged_at
+   acknowledged:!!row.alert_acknowledged_at,dismissed:!!row.alert_dismissed_at
   })),
   ...(orgRecent.data||[]).map((row:any)=>({
    kind:'approval',id:String(row.id),title:'Organization approval: '+row.organization_name,

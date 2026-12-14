@@ -12,8 +12,8 @@ type Counts={coachReviews:number;feedback:number;demoRequests:number;followUps:n
 type Attention={counts:Counts;total:number;alertTotal:number;items:AttentionItem[];workItems:AttentionItem[]};
 const empty:Attention={counts:{coachReviews:0,feedback:0,demoRequests:0,followUps:0,approvals:0},total:0,alertTotal:0,items:[],workItems:[]};
 const routes=[
- {key:'demoRequests',label:'New Demo Requests',description:'Organizations waiting for a response',url:'/platform-admin/inquiries?status=new',icon:Building2},
- {key:'followUps',label:'Demo Follow-ups',description:'Follow-up dates that are due',url:'/platform-admin/inquiries?status=due',icon:CalendarClock},
+ {key:'demoRequests',label:'New Inquiries',description:'Demo and access requests waiting for a response',url:'/platform-admin/inquiries?status=new',icon:Building2},
+ {key:'followUps',label:'Inquiry Follow-ups',description:'Follow-up dates that are due',url:'/platform-admin/inquiries?status=due',icon:CalendarClock},
  {key:'feedback',label:'User Feedback',description:'Unresolved feedback submissions',url:'/platform-admin/feedback',icon:MessageSquareText},
  {key:'approvals',label:'Account Approvals',description:'New organizations and advisors',url:'/platform-admin#pending-approvals',icon:ShieldCheck},
  {key:'coachReviews',label:'Coach Data Review',description:'Contact and data changes to verify',url:'/platform-admin/coach-data-review',icon:ClipboardCheck}

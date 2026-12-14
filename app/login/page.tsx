@@ -90,7 +90,8 @@ export default function Login() {
           <h2 id="new-user-heading" className="text-lg font-black">New to RLTNL Recruiting?</h2>
           <p className="mt-2 text-sm text-slate-600">Registration is by invitation only. You need a Team Signup Code or an organization invitation to create an account and access recruiting tools.</p>
           <Link className="btn w-full min-h-11 mt-4 text-center justify-center" href={joinToken?'/signup?join_token='+encodeURIComponent(joinToken):'/signup'}>Create Account with Invitation</Link>
-          <p className="mt-3 text-xs text-slate-600">Don't have a code? Contact your team or organization administrator to request an invitation. Individual memberships are not yet available.</p>
+          <Link href="/request-access" className="btn w-full min-h-11 mt-2 text-center justify-center">Request Access</Link>
+          <p className="mt-3 text-xs text-slate-600">Don't have a code or invitation? Request access and we'll follow up by email. Individual memberships are not yet available.</p>
           <p className="mt-3 text-xs text-slate-600">Interested in bringing RLTNL to your organization? <Link href="/demo" className="font-bold text-red-700 hover:underline">Request a demo</Link>.</p>
         </section>
       </form>

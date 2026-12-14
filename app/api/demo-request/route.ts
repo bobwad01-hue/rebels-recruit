@@ -36,16 +36,21 @@ export async function POST(request: NextRequest) {
   // Hidden field; respond normally without sending mail or writing spam.
   if (clean(body.website)) return NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } });
 
+  // An access inquiry is only a contact request. It never provisions an Auth user,
+  // generates an invitation, activates a registration, or changes memberships.
+  const inquiryType = body.inquiryType === 'access' ? 'access' : 'demo';
+  const accessRequest = inquiryType === 'access';
   const fullName = clean(body.fullName);
   const email = clean(body.email).toLowerCase();
   const phone = clean(body.phone);
   const preferredContact = clean(body.preferredContact) || 'either';
-  const organizationName = clean(body.organizationName);
-  const organizationType = clean(body.organizationType);
+  const organizationName = clean(body.organizationName) || (accessRequest ? 'Not specified' : '');
+  const organizationType = accessRequest ? 'other' : clean(body.organizationType);
   const roleTitle = clean(body.roleTitle);
   const teamCount = clean(body.teamCount);
   const message = typeof body.message === 'string' ? body.message.trim() : '';
 
+  if (accessRequest && (!['Athlete','Parent / Guardian','Advisor / Coach','Organization Admin','Other'].includes(roleTitle) || body.ageConfirmed !== true)) return fail('Choose your role and confirm you are at least 13 years old.');
   if (fullName.length < 2 || fullName.length > 100 ||
       email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
       organizationName.length < 2 || organizationName.length > 150 ||
@@ -68,7 +73,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { data, error } = await admin.from('organization_demo_requests').insert({
-      full_name: fullName, email, phone: phone || null, preferred_contact: preferredContact, organization_name: organizationName,
+      inquiry_type: inquiryType, full_name: fullName, email, phone: phone || null, preferred_contact: preferredContact, organization_name: organizationName,
       organization_type: organizationType, role_title: roleTitle || null,
       team_count: teamCount || null, message: message || null,
     }).select('id').single();
@@ -85,17 +90,20 @@ export async function POST(request: NextRequest) {
         ['Organization type', typeLabel], ['Role', roleTitle || 'Not specified'],
         ['Number of teams', teamCount || 'Not specified'], ['Message', message || 'None'],
       ];
-      const html = '<h2>New RLTNL Recruiting demo request</h2><table cellpadding="8" cellspacing="0">' +
+      const heading = accessRequest ? 'New RLTNL Recruiting access request' : 'New RLTNL Recruiting demo request';
+      const html = '<h2>' + heading + '</h2><table cellpadding="8" cellspacing="0">' +
         fields.map(([label, value]) => '<tr><td><strong>' + escapeHtml(label) +
           '</strong></td><td style="white-space:pre-wrap">' + escapeHtml(value) +
-          '</td></tr>').join('') + '</table><p>Review all inquiries in the private RLTNL platform admin.</p>';
+          '</td></tr>').join('') + '</table><p><a href="https://www.rltnl.com/platform-admin/inquiries?inquiry=' + encodeURIComponent(data.id) + '">Open inquiry in Platform Admin</a></p>' + (accessRequest ? '<p>No account or invitation has been created. Follow up with the requester before granting access.</p>' : '');
       await sendRLTNLEmail({
         to: process.env.RLTNL_DEMO_REQUEST_TO || 'bobwad01@gmail.com',
-        subject: 'RLTNL demo request: ' + organizationName.slice(0, 80),
+        subject: accessRequest ? 'RLTNL access request: ' + fullName.slice(0,80) : 'RLTNL demo request: ' + organizationName.slice(0, 80),
+        ...(accessRequest ? {replyTo:email} : {}),
         html,
       });
-      await admin.from('organization_demo_requests')
+      const {error:notificationUpdateError}=await admin.from('organization_demo_requests')
         .update({ notification_sent_at: new Date().toISOString() }).eq('id', data.id);
+      if(notificationUpdateError)console.error('Inquiry notification status could not be saved:',notificationUpdateError.code);
     } catch (notificationError) {
       console.error('Demo request saved, notification unavailable:', notificationError);
     }

@@ -79,6 +79,7 @@ export default function InvitationRequired() {
         <ShieldCheck size={19} className="shrink-0 text-slate-700"/>
         <p>If you requested Advisor or Admin access, your organization may need to approve it first. Ask your team Admin if you need an invitation or are waiting for approval.</p>
       </div>
+      <Link href="/request-access" className="btn w-full justify-center mt-4">Request Access</Link>
       </>}{statusError&&<p role="alert" className="mt-4 text-sm text-red-700">{statusError} <button type="button" className="underline" onClick={checkStatus}>Retry</button></p>}
       <div className="mt-6 flex justify-center gap-5 text-sm font-bold">
         <button type="button" onClick={signOut} className="inline-flex items-center gap-1.5 text-slate-600 hover:text-slate-950"><LogOut size={15}/> Sign out</button>
