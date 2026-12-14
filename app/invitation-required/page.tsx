@@ -63,7 +63,7 @@ export default function InvitationRequired() {
       <h1 className="mt-5 text-center text-2xl font-black text-slate-950">Team invitation required</h1>
       <p className="mt-3 text-center text-sm leading-6 text-slate-600">
         RLTNL Recruiting is currently available through participating organizations and teams.
-        Individual subscriptions are not open yet. Your account cannot access recruiting tools
+        Individual memberships are not open yet. Your Google sign-in does not grant RLTNL access. You cannot access recruiting tools
         until you join with an active invitation.
       </p>
       <form onSubmit={connect} className="mt-7 space-y-3">

@@ -188,7 +188,7 @@ export default function OrganizationCommandCenter({onTeam}:{onTeam?:(id:string)=
           .is("archived_at", null)
           .order("name"),
       ]);
-    const accountMs = accountMemberResult.data || ms;
+    const accountMs = (accountMemberResult.data || ms).filter((member:any)=>!['revoked','left'].includes(member.status));
     const teamRows = teamResult.data || [];
     setAccountMembers(accountMs);
     setAccountOrganizations(organizationResult.data || []);
@@ -515,7 +515,7 @@ export default function OrganizationCommandCenter({onTeam}:{onTeam?:(id:string)=
       suspend: on,
     });
     setMsg(
-      error ? error.message : on ? "Account suspended." : "Account restored.",
+      error ? error.message : on ? "Organization membership suspended." : "Organization membership restored.",
     );
     if (!error) await load();
     return !error;
@@ -525,7 +525,7 @@ export default function OrganizationCommandCenter({onTeam}:{onTeam?:(id:string)=
       target_user: userId,
       target_organization: organizationId,
     });
-    setMsg(error ? error.message : "Account permanently deleted.");
+    setMsg(error ? error.message : "Organization access removed. The RLTNL account and personal recruiting history are preserved.");
     if (!error) await load();
     return !error;
   }
@@ -630,10 +630,10 @@ export default function OrganizationCommandCenter({onTeam}:{onTeam?:(id:string)=
               <div className="rr-eyebrow">CONFIRM ACCOUNT ACTION</div>
               <h2 id="account-action-title" className="mt-1 text-xl font-black">
                 {pendingAccountAction.action === "delete"
-                  ? "Permanently delete this account?"
+                  ? "Remove this person from the organization?"
                   : pendingAccountAction.action === "suspend"
-                    ? "Suspend this account?"
-                    : "Restore this account?"}
+                    ? "Suspend this organization membership?"
+                    : "Restore this organization membership?"}
               </h2>
               <dl className="mt-5 grid gap-3 rounded-xl border bg-slate-50 p-4 text-sm">
                 {[
@@ -652,7 +652,7 @@ export default function OrganizationCommandCenter({onTeam}:{onTeam?:(id:string)=
               </dl>
               {pendingAccountAction.action === "delete" && (
                 <p className="mt-4 text-sm font-semibold text-red-700">
-                  This cannot be undone.
+                  This removes access to this organization, its teams and scoped advisor relationships. The person's RLTNL account and personal recruiting history are not deleted. New access requires authorization.
                 </p>
               )}
               {accountActionError && (
@@ -683,10 +683,10 @@ export default function OrganizationCommandCenter({onTeam}:{onTeam?:(id:string)=
                   {accountActionBusy
                     ? "Working..."
                     : pendingAccountAction.action === "delete"
-                      ? "Permanently Delete Account"
+                      ? "Remove from Organization"
                       : pendingAccountAction.action === "suspend"
-                        ? "Suspend Account"
-                        : "Restore Account"}
+                        ? "Suspend Membership"
+                        : "Restore Membership"}
                 </button>
               </div>
             </div>
@@ -984,8 +984,7 @@ export default function OrganizationCommandCenter({onTeam}:{onTeam?:(id:string)=
             Account Management
           </h2>
           <p className="rr-section-subtitle">
-            Suspend, restore or permanently delete organization accounts. The
-            only active Owner is protected.
+            Suspend, restore or remove organization memberships. Personal RLTNL accounts and recruiting history are preserved.
           </p>
           <div className="rr-filter-bar mt-5">
             <label className="block min-w-0">
@@ -1180,7 +1179,7 @@ export default function OrganizationCommandCenter({onTeam}:{onTeam?:(id:string)=
                             });
                           }}
                         >
-                          Delete
+                          Remove
                         </button>
                       </>
                     )}

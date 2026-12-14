@@ -35,3 +35,26 @@ assert.match(middleware, /pathname\.startsWith\('\/api\/'\)/, "Suspended API req
 assert.match(suspendedPage, /Account access suspended/, "Suspended user sees a clear explanation");
 
 console.log("Platform account lifecycle security smoke checks passed.");
+
+const hardening=read("supabase/migrations/20261214132954_invitation_and_account_lifecycle_hardening.sql");
+const login=read("app/login/page.tsx"),signup=read("app/signup/page.tsx"),org=read("app/organization/OrganizationCommandCenter.tsx"),join=read("app/api/join/route.ts");
+assert.match(login,/Returning Users/);
+assert.match(login,/New to RLTNL Recruiting\?/);
+assert.match(login,/Create Account with Invitation/);
+assert.match(login,/Individual memberships are not yet available/);
+assert.match(signup,/const canContinue=invitedAccount&&permittedRole/);
+assert.match(hardening,/registration_required ON %I\.%I AS RESTRICTIVE/);
+assert.match(hardening,/CREATE POLICY registration_required ON storage\.objects AS RESTRICTIVE/);
+assert.match(hardening,/DELETE FROM public\.team_members WHERE user_id=target_user/);
+assert.doesNotMatch(hardening,/delete from auth\.users/i);
+assert.match(hardening,/DELETE FROM public\.organization_player_records WHERE claimed_user_id=OLD\.id/);
+assert.match(hardening,/rec\.claimed_user_id is null and rec\.claimed_at is not null/);
+assert.match(hardening,/u\.email_confirmed_at is not null/);
+assert.match(hardening,/p\.registration_status='active' and p\.account_status='active'/);
+assert.match(hardening,/DROP TRIGGER IF EXISTS profiles_auto_claim_imported_history/);
+assert.ok(join.indexOf('registration_status: "active"')<join.indexOf('supabase.rpc("claim_pending_player_records_for_current_user")'));
+assert.match(org,/Remove from Organization/);
+assert.match(org,/personal recruiting history are not deleted/);
+assert.ok(api.indexOf("await revokeGoogleRefreshToken(refreshToken)")<api.indexOf("admin.auth.admin.deleteUser(targetId)"));
+assert.match(api,/eq\("id",targetId\)\.maybeSingle\(\)/);
+console.log("Invitation-only login, restrictive data access, scoped membership removal and permanent deletion safeguards checked.");

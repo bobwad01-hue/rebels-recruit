@@ -15,7 +15,7 @@ export default function Login() {
   const [googleBusy, setGoogleBusy] = useState(false);
   const [emailMode,setEmailMode]=useState(false);
   const [joinToken,setJoinToken]=useState('');
-  useEffect(()=>{setJoinToken(new URLSearchParams(window.location.search).get('join_token')||'')},[]);
+  useEffect(()=>{const params=new URLSearchParams(window.location.search);setJoinToken(params.get('join_token')||'');if(params.get('error')==='oauth_session')setError('Google sign-in could not be completed. Please try again.');},[]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -68,11 +68,12 @@ export default function Login() {
     <div className="min-h-screen grid place-items-center p-4 sm:p-6 bg-slate-50">
       <form onSubmit={submit} className="card p-6 sm:p-8 w-full max-w-md bg-white">
         <PrimaryBrand className="text-xl justify-center"/>
-        <h1 className="text-2xl font-black mt-8">Welcome back</h1>
-        <p className="muted mt-1">Sign in to your recruiting dashboard.</p>
+        <h1 className="text-2xl font-black mt-8">Returning Users</h1>
+        <p className="muted mt-1">Sign in to your existing RLTNL Recruiting account.</p>
         {joinToken&&<p className="mt-4 text-sm rounded-xl border border-red-100 bg-red-50 p-3 font-semibold">Sign in to add your team's invitation to your existing account.</p>}
         <div className="space-y-4 mt-6">
-          <button type="button" disabled={googleBusy} onClick={continueWithGoogle} className="btn btn-red w-full min-h-12 font-black disabled:opacity-40">{googleBusy?'Connecting to Google…':'Continue with Google'}</button>
+          <button type="button" disabled={googleBusy} onClick={continueWithGoogle} className="btn btn-red w-full min-h-12 font-black disabled:opacity-40">{googleBusy?'Connecting to Google…':'Sign in with Google'}</button>
+          <p className="text-xs text-slate-500 text-center">Already have an account? Use the same Google account you registered with.</p>
           <div className="flex items-center gap-3"><div className="h-px flex-1 bg-slate-200"/><span className="text-xs font-bold text-slate-400">OR</span><div className="h-px flex-1 bg-slate-200"/></div>
           {!emailMode?<button type="button" className="btn w-full min-h-11" onClick={()=>setEmailMode(true)}>Sign in with email and password instead</button>:<div className="space-y-4 rounded-xl border p-4 bg-slate-50">
             <h2 className="font-black text-sm">Sign in with email</h2>
@@ -85,7 +86,13 @@ export default function Login() {
           </div>}
           {error&&<p role="alert" className="text-sm text-red-600">{error}</p>}
         </div>
-        <p className="text-sm muted mt-6 text-center">Have a team invitation? <Link className="font-bold text-slate-900" href={joinToken?'/signup?join_token='+encodeURIComponent(joinToken):'/signup'}>Join your team</Link></p>
+        <section aria-labelledby="new-user-heading" className="mt-7 border-t border-slate-200 pt-6">
+          <h2 id="new-user-heading" className="text-lg font-black">New to RLTNL Recruiting?</h2>
+          <p className="mt-2 text-sm text-slate-600">Registration is by invitation only. You need a Team Signup Code or an organization invitation to create an account and access recruiting tools.</p>
+          <Link className="btn w-full min-h-11 mt-4 text-center justify-center" href={joinToken?'/signup?join_token='+encodeURIComponent(joinToken):'/signup'}>Create Account with Invitation</Link>
+          <p className="mt-3 text-xs text-slate-600">Don't have a code? Contact your team or organization administrator to request an invitation. Individual memberships are not yet available.</p>
+          <p className="mt-3 text-xs text-slate-600">Interested in bringing RLTNL to your organization? <Link href="/demo" className="font-bold text-red-700 hover:underline">Request a demo</Link>.</p>
+        </section>
       </form>
     </div>
   );

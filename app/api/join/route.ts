@@ -117,6 +117,12 @@ export async function POST(req: NextRequest) {
     .update({ registration_status: "active" }).eq("id", user.id);
   if (activationError) return fail("Team access was added, but account activation could not be completed. Please retry.", 500);
 
+  // A valid invitation must be redeemed before importing any organization history.
+  if(role==="athlete"){
+    const {error:claimError}=await supabase.rpc("claim_pending_player_records_for_current_user");
+    if(claimError)console.error("Post-invitation history claim failed:",claimError.code);
+  }
+
   let next: string;
   if (role === "parent") {
     const connectPath = `/parent/connect?team=${encodeURIComponent(String(link.team_id))}`;

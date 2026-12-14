@@ -36,7 +36,10 @@ export async function GET(request: Request) {
   const supabase = await createClient()
   const admin = createAdminClient()
 
-  if (code) await supabase.auth.exchangeCodeForSession(code)
+  if (code) {
+    const {error:exchangeError}=await supabase.auth.exchangeCodeForSession(code)
+    if(exchangeError)return NextResponse.redirect(new URL('/login?error=oauth_session',requestUrl.origin))
+  }
 
   if (next === '/reset-password') {
     return NextResponse.redirect(new URL('/reset-password', requestUrl.origin))

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase-server";
 import { createAdminClient } from "@/lib/supabase-admin";
+import { decryptGoogleToken } from "@/lib/google-token-crypto";
+import { revokeGoogleRefreshToken } from "@/lib/google-token-revoke";
 
 export const dynamic = "force-dynamic";
 
@@ -98,15 +100,29 @@ export async function POST(req: NextRequest) {
         String(body.confirmIdentity || "").trim().toLowerCase() !== identity.toLowerCase()) {
       return fail("Enter DELETE and the exact account email to confirm permanent deletion.");
     }
+    // Revoke Google authorization before cascading away the encrypted tokens.
+    // This does not change requested OAuth scopes or delete mail from Gmail.
+    const {data:tokens,error:tokenError}=await admin.from("google_workspace_tokens")
+      .select("service,refresh_token_ciphertext,refresh_token_iv,refresh_token_tag").eq("user_id",targetId);
+    if(tokenError)return fail("Could not verify saved Google connections. Account was not deleted.",500);
+    try {
+      for(const token of tokens||[]){
+        const refreshToken=decryptGoogleToken(token.refresh_token_ciphertext,token.refresh_token_iv,token.refresh_token_tag);
+        if(!await revokeGoogleRefreshToken(refreshToken))return fail("Google could not confirm revocation. Account was not deleted. Disconnect Google access and try again.",502);
+      }
+    }catch{return fail("Could not revoke saved Google connections. Account was not deleted.",500);}
     // Hard delete removes auth and cascades user-owned recruiting data. FK restrictions
     // may prevent deletion when historical or shared organization records must survive.
     const { error: deletionError } = await admin.auth.admin.deleteUser(targetId);
     if (deletionError) {
       console.error("Platform account deletion blocked:", deletionError.message);
       return fail(
-        "Permanent deletion was blocked by linked account records. Suspend the account or transfer its dependent records before deleting.", 409,
+        "Permanent deletion was blocked by linked account records or stored files. Suspend the account or resolve its dependent records before deleting. Any Google authorizations already revoked must be reconnected if you keep the account.", 409,
       );
     }
+    // Confirm Auth no longer exposes this identity and its profile was cascaded.
+    const {data:remaining,error:remainingError}=await admin.from("profiles").select("id").eq("id",targetId).maybeSingle();
+    if(remainingError||remaining)return fail("Auth deletion returned success, but profile removal could not be verified. Contact support before retrying.",500);
     await audit("platform_account_deleted", {
       previousStatus: target.account_status, accountEmail: identity,
       accountRole: target.app_role, reason: reason || null,

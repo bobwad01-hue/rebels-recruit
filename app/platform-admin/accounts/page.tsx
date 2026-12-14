@@ -297,7 +297,7 @@ export default function PlatformAccountsPage() {
       setConfirmAction(null);
       if (action === "delete") {
         setSelectedId("");
-        setNotice("Account permanently deleted. Its sign-in credentials and associated user records have been removed.");
+        setNotice("Account permanently deleted. A later registration with the same email requires a new invitation and starts with a new account.");
       } else {
         setActionMessage(action === "suspend"
           ? "Account suspended. Sign-in is blocked and recruiting data is preserved."
@@ -581,7 +581,7 @@ export default function PlatformAccountsPage() {
         <p className="mt-3 break-words text-sm font-semibold text-slate-900">{nameOf(selected)} · {selected.email || selected.id}</p>
         <p className="mt-2 text-sm leading-6 text-slate-600">
           {confirmAction === "delete"
-            ? "This permanently deletes the sign-in account and can erase linked recruiting information, team relationships, messages, and other user-owned records. It cannot be undone. Deletion may be blocked when shared records require a transfer."
+            ? "This permanently deletes the sign-in account and user-owned recruiting records, including claimed imports. A later registration requires a new invitation and starts fresh. This cannot be undone. Deletion may be blocked by shared records or stored files that must be handled first."
             : confirmAction === "suspend"
               ? "The account will no longer be able to sign in or access the application. Existing recruiting information and relationships will be preserved."
               : "The account will be allowed to sign in and access its existing recruiting information again."}
