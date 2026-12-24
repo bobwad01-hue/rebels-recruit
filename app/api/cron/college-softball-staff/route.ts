@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import crypto from "node:crypto";
+import {lookup} from "node:dns/promises";
 import {createClient as createSessionClient} from "@/lib/supabase-server";
 
 export const runtime = "nodejs";
@@ -791,6 +792,123 @@ async function enrichCoachProfile(c:any,staffUrl:string){
  }catch{return c}
 }
 
+// Read-only recovery never revisits a host already blocked for this school.
+function recoveryHost(value:string|null|undefined){
+ try{
+  const u=new URL(value||"");
+  if(u.protocol!=="https:"||u.username||u.password||u.port||!/^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(u.hostname)||badOfficialUrl(u.href))return "";
+  return u.hostname.toLowerCase().replace(/^www\./,"");
+ }catch{return ""}
+}
+function recoveryStaffPath(url:string){
+ try{return /\/sports\/(?:sball|softball)\/(?:coaches|roster)(?:\/|$)|\/staff-directory\/(?:department\/softball|softball-department)(?:\/|$)/i.test(new URL(url).pathname)}
+ catch{return false}
+}
+async function previewBlockedStaff(collegeId:string){
+ const [{data:college,error:ce},{data:source,error:se},{data:queue,error:qe},{data:excluded,error:ee},{data:hosts,error:he},{data:existing,error:xe}]=await Promise.all([
+  supabase.from("colleges").select("id,name,website").eq("id",collegeId).maybeSingle(),
+  supabase.from("college_softball_sources").select("athletics_url,softball_url,staff_url,staff_navigation_url").eq("college_id",collegeId).maybeSingle(),
+  supabase.from("college_staff_bootstrap_queue").select("status,last_error").eq("college_id",collegeId).maybeSingle(),
+  supabase.from("college_recruiting_exclusions").select("reason").eq("college_id",collegeId).maybeSingle(),
+  supabase.from("college_staff_approved_hosts").select("host").eq("college_id",collegeId),
+  supabase.from("college_coaches").select("first_name,last_name,title,email,phone").eq("college_id",collegeId).eq("lifecycle_status","active")
+ ]);
+ if(ce||se||qe||ee||he||xe)throw new Error("Could not load school recovery context");
+ if(!college||excluded||queue?.status!=="blocked"||!/403|forbidden|robots|access denied/i.test(queue.last_error||""))
+  return {status:"unavailable",message:"School is not an active access-blocked exception.",candidates:[],checked:[]};
+ const blocked=recoveryHost(source?.staff_url||source?.softball_url||source?.athletics_url);
+ if(!blocked)return {status:"manual",message:"The previously blocked host is unknown. Use the official link and paste the staff listing instead.",candidates:[],checked:[]};
+ const stopped=new Set([blocked]);
+ const allowed=new Set([college.website,source?.athletics_url,source?.softball_url,source?.staff_url].map(recoveryHost).filter(Boolean));
+ for(const h of hosts||[])if(typeof h.host==="string")allowed.add(h.host.toLowerCase().replace(/^www\./,""));
+ const checked:{url:string;result:string}[]=[];
+ const pending:string[]=[];
+ const seen=new Set<string>();
+ const leads=new Set<string>();
+ const enqueue=(url:string|null|undefined)=>{
+  if(!url)return;
+  const host=recoveryHost(url);
+  if(!host||stopped.has(host))return;
+  if(!allowed.has(host)){if(recoveryStaffPath(url)&&leads.size<5)leads.add(url);return;}
+  const u=new URL(url);u.hash="";
+  if(!seen.has(u.href)&&pending.length<25){seen.add(u.href);pending.push(u.href);}
+ };
+ // Prefer exact stored official pages and the independent university website.
+ enqueue(source?.softball_url);enqueue(source?.athletics_url);enqueue(college.website);
+ for(const host of allowed){
+  if(stopped.has(host))continue;
+  for(const path of ["/sports/softball/coaches","/sports/sball/coaches/index","/staff-directory/department/softball"])
+   enqueue("https://"+host+path);
+ }
+ const started=Date.now();
+ const candidates:any[]=[];
+ const nameKey=(value:string)=>value.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/gi,"").toLowerCase();
+ const robots=new Map<string,string>();
+ // Conservative robots handling: no fetch if robots cannot be read, except a
+ // definitive 404/410. Any matching disallow is treated as a stop.
+ async function permitted(url:string){
+  const u=new URL(url),origin=u.origin;
+  let rules=robots.get(origin);
+  if(rules===undefined){
+   const r=await fetch(origin+"/robots.txt",{redirect:"manual",signal:AbortSignal.timeout(3000),headers:{"user-agent":USER_AGENT+"/1.0 (+https://www.rltnl.com)"}});
+   if(r.status===404||r.status===410)rules="";
+   else if(!r.ok)throw new Error("Robots access unavailable ("+r.status+")");
+   else rules=(await r.text()).slice(0,500000);
+   robots.set(origin,rules);
+  }
+  for(const line of rules.split(/\r?\n/)){
+   const rule=line.split("#")[0].match(/^\s*disallow\s*:\s*(\S+)/i)?.[1];
+   if(!rule)continue;
+   const pattern=rule.replace(/[.+?^{}()|[\]\\]/g,c=>"\\"+c).replace(/\*/g,".*");
+   if(new RegExp("^"+pattern).test(u.pathname+u.search))return false;
+  }
+  return true;
+ }
+ while(pending.length&&checked.length<8&&Date.now()-started<30000){
+  const url=pending.shift()!,host=recoveryHost(url);
+  if(stopped.has(host))continue;
+  try{
+   // Only public IPv4 destinations are accepted by this recovery worker.
+   // Reject special-use addresses and mixed public/private DNS results before any HTTP request.
+   const addresses=await lookup(new URL(url).hostname,{all:true});
+   if(!addresses.length||addresses.some(a=>{
+     if(a.family!==4)return true;
+     const [x,y]=a.address.split(".").map(Number);
+     return x===0||x===10||x===127||x>=224||(x===169&&y===254)||(x===172&&y>=16&&y<=31)||(x===192&&(y===168||y===0))||(x===100&&y>=64&&y<=127)||(x===198&&(y===18||y===19));
+   })){stopped.add(host);checked.push({url,result:"Non-public or unsupported DNS destination"});continue;}
+   if(!await permitted(url)){stopped.add(host);checked.push({url,result:"Robots restriction; stopped host"});continue;}
+   const r=await fetch(url,{redirect:"manual",signal:AbortSignal.timeout(3500),headers:{"user-agent":USER_AGENT+"/1.0 (+https://www.rltnl.com)","accept":"text/html,application/xhtml+xml"}});
+   if([401,403,429,451].includes(r.status)){stopped.add(host);checked.push({url,result:"Access restricted; stopped host"});continue;}
+   if(r.status>=300&&r.status<400){
+    const location=r.headers.get("location");
+    if(location&&recoveryHost(new URL(location,url).href)===host)enqueue(new URL(location,url).href);
+    checked.push({url,result:"Redirect"});continue;
+   }
+   if(!r.ok||!/text\/html|application\/xhtml\+xml/i.test(r.headers.get("content-type")||"")){checked.push({url,result:"Unavailable ("+r.status+")"});continue;}
+   const html=await r.text();
+   if(html.length>3500000){checked.push({url,result:"Page too large"});continue;}
+   checked.push({url,result:"Accessible official page"});
+   const pageLinks=links(html,url).filter(x=>recoveryStaffPath(x.url)||/softball/i.test(x.text)&&/coach|staff|softball/i.test(x.text));
+   for(const link of pageLinks.slice(0,12))enqueue(link.url);
+   if(!recoveryStaffPath(url))continue;
+   const assessed=assessStaffCandidates(parseOfficialStaff(html,url,college.name));
+   if(assessed.issue)continue;
+   const coaches=assessed.coaches.map((x:any)=>{
+    const name=x.first_name+" "+x.last_name;
+    const previous=(existing||[]).find((c:any)=>nameKey(c.first_name+" "+c.last_name)===nameKey(name));
+    const changes=["title","email","phone"].filter(field=>previous&&x[field]&&String((previous as any)[field]||"").toLowerCase()!==String(x[field]).toLowerCase());
+    return {name,title:x.title,role:x.role_category,email:x.email||"",phone:x.phone||"",comparison:!previous?"New coach":changes.length?"Review "+changes.join(", "):"Existing coach; no listed changes"};
+   });
+   candidates.push({source_url:url,coaches,missing_existing:(existing||[]).filter((c:any)=>!coaches.some((x:any)=>nameKey(x.name)===nameKey(c.first_name+" "+c.last_name))).map((c:any)=>c.first_name+" "+c.last_name)});
+   break;
+  }catch(e:any){
+   if(/robots|403|429|401|451/i.test(e?.message||""))stopped.add(host);
+   checked.push({url,result:"Could not read official page"});
+  }
+ }
+ return {status:candidates.length?"candidate":"manual",message:candidates.length?"Official alternative found. Review before saving; no records changed.":"No permitted alternative could be extracted. Paste the official coaching listing or review it manually.",candidates,checked,leads:[...leads]};
+}
+
 export async function POST(req:NextRequest){
  const auth=req.headers.get("authorization");
  const manualKey=req.headers.get("x-rlt-ingestion-key");
@@ -810,6 +928,13 @@ export async function POST(req:NextRequest){
  }
  if(!cronOk && !manualOk && !ownerOk) return NextResponse.json({error:"Unauthorized"},{status:401});
  const body=await req.json().catch(()=>({}));
+ if(body.preview_blocked_staff===true){
+   if(!ownerOk||typeof body.college_id!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.college_id))
+     return NextResponse.json({error:"Source recovery requires Super Owner access and a valid school"},{status:403});
+   try{return NextResponse.json(await previewBlockedStaff(body.college_id),{headers:{"Cache-Control":"private, no-store"}})}
+   catch(e){console.error("Official source recovery failed",e);return NextResponse.json({error:"Could not complete source recovery. No records changed."},{status:500})}
+ }
+
  // Targeted rechecks are only available to the signed-in Super Owner.
  // Scheduled workers keep their normal bounded queue behavior.
  const targetedId=body.bootstrap===true&&typeof body.college_id==="string"?body.college_id:null;

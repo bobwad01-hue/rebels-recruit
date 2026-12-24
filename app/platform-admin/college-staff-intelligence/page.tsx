@@ -39,7 +39,9 @@ type ContactRecovery={
 type QualityDiagnostic={college_id:string;name:string;source_url:string|null;status:string;issue:string;
   head_count:number;coaches:{name:string;title:string;role:string;has_email:boolean;has_bio:boolean}[]};
 
-type ManualCoach={name:string;title:string;role:string;email:string;email_source_confirmed:boolean;head_coach_override_confirmed:boolean};
+type ManualCoach={name:string;title:string;role:string;email:string;phone?:string;email_source_confirmed:boolean;head_coach_override_confirmed:boolean};
+type SourceCandidate={source_url:string;coaches:Array<{name:string;title:string;role:string;email:string;phone:string;comparison:string}>;missing_existing:string[]};
+type SourcePreview={status:string;message:string;candidates:SourceCandidate[];checked:Array<{url:string;result:string}>;leads?:string[]};
 function normalizedCoachName(value:string){
   return value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
 }
@@ -61,7 +63,7 @@ const manualRoleOptions=[
 function roleFromTitle(title:string){
   const t=title.toLowerCase();
   if(/associate.*head/.test(t))return 'associate_head_coach';
-  if(/head.*coach|head.*softball/.test(t))return 'head_coach';
+  if(/\b(?:head softball coach|softball head coach|head coach)\b/.test(t)&&!/\b(?:assistant|associate)\s+head\b/.test(t))return 'head_coach';
   if(/graduate/.test(t))return 'graduate_assistant';
   if(/volunteer/.test(t))return 'volunteer_assistant';
   if(/pitching/.test(t))return 'pitching_coach';
@@ -70,18 +72,32 @@ function roleFromTitle(title:string){
   return 'assistant_coach';
 }
 function staffFromSavedNotes(notes:string):ManualCoach[]{
-  const lines=notes.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  // Clipboard table rows (tabs) and copied card/vertical listings are both accepted.
+  // Contact details must occur within the same coach's row or immediately following
+  // name/title block. Never infer an address or attach an unrelated footer contact.
+  const lines=notes.split(/\r?\n/).flatMap(s=>s.split(/\t+/)).map(s=>s.trim()).filter(Boolean);
+  const nameLike=(s:string)=>/^[\p{Lu}][\p{L}.'’\-]+(?:\s+[\p{Lu}][\p{L}.'’\-]+){1,3}$/u.test(s)
+    &&!/\b(coach|softball|athletics|staff|directory|phone|email|name|title|contact|recruiting|university|college|assistant|head|bio)\b/i.test(s);
+  const titleLike=(s:string)=>s.length<=120&&/\b(coach|assistant|pitching|hitting|recruiting coordinator)\b/i.test(s)&&!/@/.test(s);
   const out:ManualCoach[]=[];
   for(let i=0;i+1<lines.length&&out.length<8;i++){
     const name=lines[i],title=lines[i+1];
-    if(!/^[\p{Lu}][\p{L}.'’\-]+(?:\s+[\p{Lu}][\p{L}.'’\-]+){1,3}$/u.test(name)
-       ||!/softball|coach|assistant|pitching|hitting/i.test(title)
-       ||title.length>120)continue;
-    const next=lines[i+2]||'';
-    const email=/^[\w.%+\-]+@[\w.\-]+\.[a-z]{2,}$/i.test(next)?next:'';
-    if(out.some(c=>c.name.toLowerCase()===name.toLowerCase()))continue;
-    out.push({name,title,role:roleFromTitle(title),email,email_source_confirmed:false,head_coach_override_confirmed:false});
-    i+=email?2:1;
+    if(!nameLike(name)||!titleLike(title))continue;
+    let email='',phone='';
+    let j=i+2;
+    for(;j<lines.length&&j<i+7;j++){
+      const item=lines[j];
+      if(nameLike(item)&&titleLike(lines[j+1]||''))break;
+      // Stop on unrecognized content instead of collecting general page contacts.
+      const e=item.match(/^(?:e-?mail\s*:?\s*)?([\w.%+\-]+@[\w.\-]+\.[a-z]{2,})$/i)?.[1];
+      const ph=item.match(/^(?:phone\s*:?\s*)?((?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}(?:\s*(?:ext\.?|x)\s*\d{1,6})?)$/i)?.[1];
+      if(e&&!email)email=e;
+      else if(ph&&!phone)phone=ph;
+      else if(!/^(?:e-?mail|phone|n\/a|—|-|view bio|full bio)$/i.test(item))break;
+    }
+    if(!out.some(c=>normalizedCoachName(c.name)===normalizedCoachName(name)))
+      out.push({name,title,role:roleFromTitle(title),email,phone,email_source_confirmed:false,head_coach_override_confirmed:false});
+    i=j-1;
   }
   return out;
 }
@@ -136,6 +152,12 @@ export default function Page(){
   const [verifyError,setVerifyError]=useState('');
   const [verifyResult,setVerifyResult]=useState('');
   const [verifyResultKind,setVerifyResultKind]=useState<'success'|'review'|'queued'>('queued');
+  const [sourcePreviews,setSourcePreviews]=useState<Record<string,SourcePreview>>({});
+  const [sourceChecking,setSourceChecking]=useState(false);
+  const [sourceBatch,setSourceBatch]=useState(false);
+  const [sourceError,setSourceError]=useState('');
+  const sourceStop=useRef(false);
+  const [pasteStaff,setPasteStaff]=useState('');
   const [manualMode,setManualMode]=useState(false);
   const [manualCoaches,setManualCoaches]=useState<ManualCoach[]>([]);
   const [manualConfirmed,setManualConfirmed]=useState(false);
@@ -244,8 +266,34 @@ export default function Page(){
     finally{setExclusionSaving('');}
   }
 
+  async function fetchSourcePreview(school:Exception){
+    const r=await fetch('/api/cron/college-softball-staff',{
+      method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',
+      body:JSON.stringify({preview_blocked_staff:true,college_id:school.college_id})
+    });
+    const data=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(data.error||'Source recovery failed');
+    setSourcePreviews(previous=>({...previous,[school.college_id]:data as SourcePreview}));
+  }
+  async function checkBlockedSource(){
+    if(!verifySchool||sourceChecking||sourceBatch)return;
+    setSourceChecking(true);setSourceError('');
+    try{await fetchSourcePreview(verifySchool)}catch(e){setSourceError(e instanceof Error?e.message:'Source recovery failed')}
+    finally{setSourceChecking(false)}
+  }
+  async function scanBlockedSources(){
+    if(sourceBatch||sourceChecking)return;
+    setSourceBatch(true);sourceStop.current=false;setSourceError('');
+    try{
+      for(const school of accessBlockedSchools){
+        if(sourceStop.current)break;
+        if(sourcePreviews[school.college_id]?.status==='candidate')continue;
+        try{await fetchSourcePreview(school)}catch(e){setSourcePreviews(previous=>({...previous,[school.college_id]:{status:'error',message:e instanceof Error?e.message:'Source recovery failed',candidates:[],checked:[]}}))}
+      }
+    }finally{setSourceBatch(false)}
+  }
   function openVerify(school:Exception,suggestion?:QualityDiagnostic){
-    setVerifySchool(school);
+    setVerifySchool(school);setSourceError('');setPasteStaff('');
     // An inspection is a read-only parser preview, not an approval. Prefill the
     // inspected source to save typing; the Super Owner still opens and confirms it.
     const candidate=suggestion?.source_url?.startsWith('https://')
@@ -310,7 +358,8 @@ export default function Page(){
         (saved.message||'Verification saved.'));
       setVerifyResultKind(saved.recheck_status==='host_review'||saved.recheck_status==='needs_review'?'review':'queued');
       if(saved.recheck_status==='needs_review'&&manualOnly){
-        const fromNotes=staffFromSavedNotes(verifyNotes);
+        const selected=sourcePreviews[verifySchool.college_id]?.candidates.find(c=>c.source_url===verifyUrl);
+        const fromNotes=selected?selected.coaches.map(c=>({...c,email_source_confirmed:false,head_coach_override_confirmed:false})):staffFromSavedNotes(verifyNotes);
         setManualCoaches(fromNotes.length?fromNotes:[
           {name:verifyHead.trim(),title:'Head Softball Coach',role:'head_coach',email:'',email_source_confirmed:false,head_coach_override_confirmed:false}
         ]);
@@ -676,6 +725,7 @@ export default function Page(){
   const canManualImport=Boolean(verifySchool&&verifyOutcome==='verified'&&
     activeVerification?.outcome==='verified'&&activeVerification.recheck_status==='needs_review'&&
     verifyUrl===activeVerification.source_url);
+  const activeSourcePreview=verifySchool?sourcePreviews[verifySchool.college_id]:undefined;
   const manualEmailHosts=[...(verifySchool?.email_hosts||[]),sourceHost(verifyUrl)].filter(Boolean);
   const hasUnconfirmedEmail=manualCoaches.some(c=>needsEmailSourceConfirmation(c.email,manualEmailHosts)&&!c.email_source_confirmed);
   const manualHead=manualCoaches.find(c=>c.role==='head_coach');
@@ -1051,21 +1101,22 @@ export default function Page(){
           <div>
             <h3 className="font-black text-slate-950">{accessBlockedSchools.length} official athletics sites blocked automated access</h3>
             <p className="mt-1 max-w-3xl text-sm text-slate-700">
-              These are not confirmed inactive programs. Open each current official softball coaching page in your browser.
-              RLTNL will save your verification, require independent athletics-host approval when needed, and let you manually
-              verify coaches without repeatedly retrying a 403 website. Coach names, roles and emails still require explicit approval.
+              Scan independent known official sources for coaching staff without retrying blocked hosts. Review proposed records before importing. If recovery is unavailable, copy the official staff listing into the review form.
             </p>
           </div>
-          <button type="button" className="btn btn-red" disabled={running||busy||diagnosing||verifySaving||manualSaving||hostApproving}
-            onClick={()=>openVerify(accessBlockedSchools[0])}>
-            Review first blocked school <ArrowRight size={15}/>
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="btn btn-red" disabled={sourceBatch||sourceChecking||running||busy||diagnosing}
+              onClick={()=>void scanBlockedSources()}>{sourceBatch?'Scanning official sources…':'Scan blocked schools'}</button>
+            {sourceBatch&&<button type="button" className="btn" onClick={()=>{sourceStop.current=true;}}>Stop after current</button>}
+            <button type="button" className="btn" disabled={running||busy||diagnosing||verifySaving||manualSaving||hostApproving}
+              onClick={()=>openVerify(accessBlockedSchools[0])}>Review first school <ArrowRight size={15}/></button>
+          </div>
         </div>
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
           {accessBlockedSchools.map(s=><div key={s.college_id} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-blue-200 bg-white p-3">
             <div className="min-w-0">
               <p className="font-bold text-slate-950">{s.name}</p>
-              <p className="mt-1 text-xs text-slate-500">{s.verification?.outcome==='verified'?'Official source saved · manual staff review needed':'Website denied automated access · human source verification required'}</p>
+              <p className="mt-1 text-xs text-slate-500">{sourcePreviews[s.college_id]?.status==='candidate'?'Alternative official staff found · ready to review':sourcePreviews[s.college_id]?'Recovery checked · '+sourcePreviews[s.college_id].status:s.verification?.outcome==='verified'?'Official source saved · staff review needed':'Website denied automated access'}</p>
             </div>
             <button type="button" className="btn shrink-0" disabled={running||busy||diagnosing||verifySaving||manualSaving||hostApproving}
               onClick={()=>openVerify(s)}>Review staff <ArrowRight size={14}/></button>
@@ -1330,7 +1381,24 @@ export default function Page(){
           {verifySchool.status==='blocked'&&verifySchool.reason==='blocked'&&
             <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
               <p className="font-black">Official site blocks automated access (403)</p>
-              <p className="mt-1">Open the school's current softball coaching page yourself. Confirm the source and RLTNL will open a manual staff review rather than retrying the blocked website. Any unfamiliar athletics host still requires independent university-link approval.</p>
+              <p className="mt-1">Check independent known official sources first. A blocked host will not be retried. Review any candidate source before importing.</p>
+              <button type="button" className="btn mt-3" disabled={sourceChecking||sourceBatch||verifySaving||verifySaved}
+                onClick={()=>void checkBlockedSource()}>{sourceChecking?'Checking official alternatives…':'Find alternative official source'}</button>
+              {sourceError&&<p className="mt-2 text-red-700" role="alert">{sourceError}</p>}
+              {activeSourcePreview&&<div className="mt-3 space-y-3" role="status">
+                <p>{activeSourcePreview.message}</p>
+                {activeSourcePreview.candidates.map(candidate=><div className="rounded-lg border border-blue-200 bg-white p-3" key={candidate.source_url}>
+                  <a className="break-all font-semibold text-blue-700 underline" href={candidate.source_url} target="_blank" rel="noopener noreferrer">{candidate.source_url} <ExternalLink size={12} className="inline"/></a>
+                  <div className="mt-2 space-y-2">{candidate.coaches.map(c=><div className="border-b pb-2 text-xs" key={c.name}>
+                    <strong>{c.name}</strong> · {c.title}<div>{c.email||'No email listed'}{c.phone?' · '+c.phone:''}</div>
+                    <div className="text-slate-600">{c.comparison}</div>
+                  </div>)}</div>
+                  {candidate.missing_existing.length>0&&<p className="mt-2 text-xs">Not listed on this page: {candidate.missing_existing.join(', ')}. No existing coach will be removed by this preview.</p>}
+                  <button type="button" className="btn mt-2" disabled={verifySaved||verifySaving} onClick={()=>{setVerifyUrl(candidate.source_url);setVerifyOutcome('verified');setVerifyConfirmed(false);setVerifyError('');}}>Use this source</button>
+                </div>)}
+                {activeSourcePreview.leads?.map(url=><div key={url} className="text-xs"><a href={url} className="break-all underline" target="_blank" rel="noopener noreferrer">Unverified linked lead: {url}</a></div>)}
+                <details className="text-xs"><summary>Checked sources ({activeSourcePreview.checked.length})</summary>{activeSourcePreview.checked.map((item,i)=><p key={i} className="break-all">{item.url}: {item.result}</p>)}</details>
+              </div>}
               {verifySchool.verification?.outcome==='verified'&&verifySchool.verification.source_url===verifyUrl&&
                 <p className="mt-2 font-semibold">Your previous source verification is saved. Confirm it is still current and continue without reentering it.</p>}
             </div>}
@@ -1412,7 +1480,18 @@ export default function Page(){
                 Review coaches <ArrowRight size={14}/></button>}
             </div>
             {manualMode&&<>
-              <p className="mt-3 text-xs text-amber-950">Names and emails found in your saved notes are prefilled for convenience, <strong>not automatically approved</strong>. Check each field on the official page, correct it, and remove any non-coaches.</p>
+              <p className="mt-3 text-xs text-amber-950">Review the extracted names, roles and contacts against the official page before importing.</p>
+              <div className="mt-3 rounded-lg border border-amber-200 bg-white p-3">
+                <label htmlFor="paste-staff" className="text-sm font-bold">Paste official coaching staff listing</label>
+                <textarea id="paste-staff" className="input mt-2 w-full" rows={5} maxLength={20000} value={pasteStaff}
+                  disabled={manualSaving} onChange={e=>setPasteStaff(e.target.value)} placeholder="Copy the coach rows or names, titles and contact details from the official page."/>
+                <button type="button" className="btn mt-2" disabled={!pasteStaff.trim()||manualSaving} onClick={()=>{
+                  const rows=staffFromSavedNotes(pasteStaff);
+                  if(!rows.length){setManualError('No recognizable coach rows. Copy a table or name followed by title and optional email/phone.');return;}
+                  setManualCoaches(rows);setManualConfirmed(false);setManualNoHeadConfirmed(false);setManualError('');
+                }}>Extract coaches for review</button>
+                <p className="mt-2 text-xs text-slate-600">Replaces the draft rows only. Phone numbers are shown for review; the existing manual import currently saves names, roles and emails.</p>
+              </div>
               <div className="mt-3 space-y-3">{manualCoaches.map((c,i)=>
                 <div key={i} className="rounded-lg border border-amber-200 bg-white p-3">
                   <div className="flex items-center justify-between gap-2">
@@ -1437,6 +1516,7 @@ export default function Page(){
                       <input className="input w-full" value={c.title} maxLength={120} disabled={manualSaving}
                         onChange={e=>{setManualCoaches(rows=>rows.map((r,j)=>j===i?{...r,title:e.target.value}:r));setManualConfirmed(false);setManualNoHeadConfirmed(false);}}
                         placeholder="Assistant Softball Coach"/></div>
+                    {c.phone&&<div className="text-xs text-slate-600"><strong>Listed phone:</strong> {c.phone} (preview only)</div>}
                     <div><label className="text-xs font-semibold text-slate-700">Official email (optional)</label>
                       <input className="input w-full" type="email" value={c.email} disabled={manualSaving}
                         onChange={e=>{setManualCoaches(rows=>rows.map((r,j)=>j===i?{...r,email:e.target.value,email_source_confirmed:false}:r));setManualConfirmed(false);setManualNoHeadConfirmed(false);}}
@@ -1556,7 +1636,7 @@ export default function Page(){
                 <button type="submit" className="btn btn-red" disabled={verifySaving}>
                   <ShieldCheck size={16}/>{verifySaving?'Saving verification…':
                     verifySchool.status==='blocked'&&verifySchool.reason==='blocked'&&verifyOutcome==='verified'
-                      ?'Save source & review coaches manually':'Save verification'}
+                      ?'Save source & review coaches':'Save verification'}
                 </button>
               </>}
           </div>

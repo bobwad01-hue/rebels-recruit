@@ -49,7 +49,7 @@ export async function POST(req:NextRequest){
     const name=typeof row.name==='string'?row.name.trim().replace(/\s+/g,' '):'';
     const title=typeof row.title==='string'?row.title.trim():'';
     const role=typeof row.role==='string'?row.role:'';
-    const email=typeof row.email==='string'?row.email.trim().toLowerCase():null;
+    const email=typeof row.email==='string'?(row.email.trim().toLowerCase()||null):null;
     const emailSourceConfirmed=row.email_source_confirmed===true;
     const headOverrideConfirmed=role==='head_coach'&&row.head_coach_override_confirmed===true;
     const key=name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
