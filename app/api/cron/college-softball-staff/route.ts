@@ -116,7 +116,7 @@ async function getConfirmedStaffPage(url:string,timeoutMs=FETCH_TIMEOUT_MS){
 
 function links(html:string,base:string){
  return [...html.matchAll(/<a\b[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi)]
-  .map(m=>({url:abs(m[1],base),text:clean(m[2])})).filter(x=>x.url);
+  .map(m=>({url:abs(m[1].replace(/&amp;/gi,"&").replace(/&#38;/g,"&"),base),text:clean(m[2])})).filter(x=>/^https?:\/\//i.test(x.url));
 }
 function sameHost(a:string,b:string){try{return new URL(a).hostname.replace(/^www\./,"")===new URL(b).hostname.replace(/^www\./,"")}catch{return false}}
 // A coach's social account must identify that individual. Team, sport, university,
@@ -219,7 +219,7 @@ async function sitemapSoftballCandidates(base:string){
 // Search discovery is a fallback only. Search results are leads, never verified sources.
 async function searchOfficialAthleticsHost(schoolName:string, universityUrl:string){
  const queries=[schoolName+" softball coaches official athletics",schoolName+" softball coaching staff"];
- const universityHost=new URL(universityUrl).hostname.replace(/^www\./,"");
+ if(!universityUrl||badOfficialUrl(universityUrl))return null;
  for(const query of queries){
   try{
    const searchUrl="https://www.bing.com/search?"+new URLSearchParams({q:query,count:"10"}).toString();
@@ -252,7 +252,7 @@ async function discover(start:string, seeded?:{athletics_url?:string|null,softba
  // the university homepage. This prevents a valid seeded source from being discarded
  // just because the university site does not expose athletics in a crawler-friendly way.
  const seededStart=[seeded?.softball_url,seeded?.staff_url,seeded?.athletics_url].find(x=>x&&!badOfficialUrl(x))||"";
- if(!start && !seededStart) throw new Error("School website missing");
+ if((!start||badOfficialUrl(start)) && !seededStart) throw new Error("School website missing or invalid; use official source recovery");
  const home=await get(seededStart||start); const ls=links(home.html,home.url);
  const athleticCandidates=ls.filter(x=>(/athletics?|sports/i.test(x.text+" "+x.url))&&!badOfficialUrl(x.url)).sort((x,y)=>(/athletics/i.test(y.text+" "+y.url)?2:0)-(/athletics/i.test(x.text+" "+x.url)?2:0));
  const a=athleticCandidates.length?await tryGet(athleticCandidates.slice(0,5).map(x=>x.url)):home;
@@ -802,11 +802,11 @@ function recoveryHost(value:string|null|undefined){
  }catch{return ""}
 }
 function recoveryDirectoryPath(url:string){
- try{const u=new URL(url);return /(?:staff[-_]?directory|employee[-_]?directory|athletics\/coaches|athletics\/staff)(?:[\/._-]|$)/i.test(u.pathname)||(/^directory\./i.test(u.hostname)&&/^\/directory(?:\/|$)/i.test(u.pathname))}catch{return false}
+ try{const u=new URL(url);return /(?:staff[-_]?directory|employee[-_]?directory|athletics\/coaches|athletics\/staff|\/directory|\/personnel|\/contact-us|\/athleticdepartment)(?:[\/._-]|$)/i.test(u.pathname)||(/^directory\./i.test(u.hostname)&&/^\/directory(?:\/|$)/i.test(u.pathname))}catch{return false}
 }
 function isOfficialAthleticsNavigation(text:string,url:string){
  const label=text.trim();
- return /^(?:athletics?|(?:official|explore|visit)\s+(?:[\w’'&-]+\s+){0,4}athletics?)(?:\s+(?:web\s?site|site|page))?$/i.test(label)||
+ return /^(?:(?:official|explore|visit)\s+)?(?:[\w’'&-]+\s+){0,4}athletics?(?:\s+(?:web\s?site|site|page))?$/i.test(label)||
  /^softball$/i.test(label)&&/\/sports\/(?:softball|sball)(?:\/|$)/i.test(url);
 }
 function sourceNotFound(html:string){
@@ -819,20 +819,21 @@ function explicitSoftballEmployeeRows(html:string,url:string){
  for(const table of html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)){
   const rows=[...table[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
   const cells=(row:string)=>[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(m=>m[1]);
-  const headerIndex=rows.findIndex(r=>/<th\b/i.test(r[1])&&/first name/i.test(clean(r[1]))&&/last name/i.test(clean(r[1])));
+  const headerIndex=rows.findIndex(r=>/<th\b/i.test(r[1])&&cells(r[1]).some(c=>/^(?:name|employee name|staff name|first name)$/i.test(clean(c)))&&cells(r[1]).some(c=>/^(?:job title|title|position)$/i.test(clean(c))));
   if(headerIndex<0)continue;
   const headers=cells(rows[headerIndex][1]).map(x=>clean(x).trim().toLowerCase());
-  const first=headers.indexOf("first name"),last=headers.indexOf("last name"),titleIndex=headers.findIndex(x=>/^(?:job )?title$/.test(x));
+  const first=headers.indexOf("first name"),last=headers.indexOf("last name"),full=headers.findIndex(x=>/^(?:name|employee name|staff name)$/.test(x)),titleIndex=headers.findIndex(x=>/^(?:(?:job )?title|position)$/.test(x));
   const emailIndex=headers.findIndex(x=>/^e-?mail(?: address)?$/.test(x)),phoneIndex=headers.findIndex(x=>/^(?:work )?phone(?: number)?$/.test(x));
-  if(first<0||last<0||titleIndex<0)continue;
+  if((full<0&&(first<0||last<0))||titleIndex<0)continue;
   for(const r of rows.slice(headerIndex+1)){
    const c=cells(r[1]);
    if(c.length!==headers.length)continue;
-   const name=normalizeCoachName(clean(c[first])+" "+clean(c[last])),title=clean(c[titleIndex]).trim();
+   const raw=full>=0?clean(c[full]):clean(c[first])+" "+clean(c[last]);
+   const name=normalizeCoachName(raw.includes(",")?raw.split(",").map(x=>x.trim()).reverse().join(" "):raw),title=clean(c[titleIndex]).trim();
    if(!plausibleName(name)||!/\bsoftball\b/i.test(title)||!/\bcoach\b/i.test(title)||/baseball|basketball|volleyball|football|soccer|trainer|conditioning/i.test(title))continue;
    const rr=role(title),parts=name.split(/\s+/);
    if(rr.category==="other_coaching_staff")continue;
-   const email=emailIndex>=0?c[emailIndex].match(/mailto:([^"'<>?\s]+)/i)?.[1]?.toLowerCase()||null:null;
+   const email=emailIndex>=0?(c[emailIndex].match(/mailto:([^"'<>?\s]+)/i)?.[1]||clean(c[emailIndex]).match(/^[\w.%+\-]+@[\w.\-]+\.[a-z]{2,}$/i)?.[0]||"").toLowerCase()||null:null;
    const phone=phoneIndex>=0?clean(c[phoneIndex]).match(/(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}/)?.[0]||null:null;
    out.push({first_name:parts.shift()!,last_name:parts.join(" "),title,email,phone,x_url:null,x_handle:null,official_bio_url:null,role_category:rr.category,is_recruiting_coordinator:rr.recruiting,staff_sort_order:rr.order});
    if(out.length>8)return [];
@@ -841,12 +842,44 @@ function explicitSoftballEmployeeRows(html:string,url:string){
  return out;
 }
 function recoveryStaffPath(url:string){
- try{return /\/sports\/(?:sball|softball)\/(?:coaches|roster)(?:\/|$)|\/staff-directory\/(?:department\/softball|softball-department)(?:\/|$)/i.test(new URL(url).pathname)}
+ try{return /\/sports\/(?:sball|softball)\/(?:coaches|roster)(?:\/|$)|\/softball\/(?:coaches|staff)(?:\/|$)|\/staff-directory\/(?:department\/softball|softball-department)(?:\/|$)/i.test(new URL(url).pathname)}
  catch{return false}
+}
+function recoveryTeamPath(url:string){
+ try{return /\/sports\/(?:sball|softball)(?:\/index\/?|\/?$)|\/athletics\/softball(?:\/|$)|\/softball(?:-roster)?\/?$/i.test(new URL(url).pathname)}catch{return false}
+}
+// Individual official employee profiles: allow only a clearly labeled softball
+// title adjacent to the person's heading. This is partial staff evidence.
+function recoveryEmployeeProfile(html:string,url:string){
+ if(!/\/directory\/[^/]+\.(?:php|html?)$/i.test(new URL(url).pathname))return [];
+ const headings=[...html.matchAll(/<h[1-3]\b[^>]*>([\s\S]*?)<\/h[1-3]>/gi)];
+ for(let i=0;i<headings.length-1;i++){
+  const name=normalizeCoachName(clean(headings[i][1])),title=clean(headings[i+1][1]);
+  if(!plausibleName(name)||!/\bsoftball\b/i.test(title)||!/\bcoach\b/i.test(title)||title.length>120||/baseball|basketball|volleyball|football|soccer/i.test(title))continue;
+  const rr=role(title);if(rr.category==="other_coaching_staff")continue;
+  const start=(headings[i+1].index||0)+headings[i+1][0].length;
+  const end=headings[i+2]?.index||start+1200;
+  const details=html.slice(start,Math.min(end,start+1200));
+  const emails=[...new Set([...details.matchAll(/mailto:([\w.%+\-]+@[\w.\-]+\.[a-z]{2,})/gi)].map(x=>x[1].toLowerCase()))];
+  const explicit=clean(details).match(/\be-?mail\s*:?\s*([\w.%+\-]+@[\w.\-]+\.[a-z]{2,})/i)?.[1];
+  const parts=name.split(/\s+/);
+  return [{first_name:parts.shift()!,last_name:parts.join(" "),title,email:emails.length===1?emails[0]:emails.length===0?explicit||null:null,phone:null,x_url:null,x_handle:null,official_bio_url:url,role_category:rr.category,is_recruiting_coordinator:rr.recruiting,staff_sort_order:rr.order}];
+ }
+ return [];
 }
 // Official-school URLs identified from public official athletics pages or supplied by
 // the Super Owner (Bossier). These are discovery leads, not coach verification.
 const officialRecoverySeeds:Record<string,string[]>={
+  // Source URLs verified against the school's own public website. Never seed
+  // names/emails or trust a third-party recruiting directory.
+  "Allegany College of Maryland": ["https://acmtrojans.com/sports/softball/coaches","https://allegany.edu/athletics/staff.html/1000"],
+  "Allen Community College": ["https://www.allencc.edu/activitiesathletics"],
+  "Bay College": ["https://baycollege.edu/directory/index.php","https://www.baynorse.com/landing/index"],
+  "Bakersfield College": ["https://www.bakersfieldcollege.edu/directory/casandra_goodman.html"],
+  "Bevill State Community College": ["https://www.athletics.bscc.edu/contact-us","https://www.athletics.bscc.edu/softball-roster"],
+  "Temple College": ["https://www.templecollege.edu/directory/"],
+  "Arkansas State University – Mid-South": ["https://www.asumidsouthsports.com/sports/sball/index"],
+  "Arkansas State University – Mountain Home": ["https://asumhathletics.com/sports/sball/index"],
   "Bossier Parish Community College": [
     "https://bpcc.prestosports.com/sports/sball/coaches/index"
   ],
@@ -917,9 +950,9 @@ function associationMemberLinks(html:string,schoolName:string){
  const scoped=html.slice(start,Math.min(end,start+2500));
  return links(scoped,associationDirectory).filter(x=>/^(?:visit\s+)?athletics\s+(?:website|site)/i.test(x.text)&&recoveryHost(x.url)&&!sameHost(x.url,associationDirectory)).map(x=>x.url).slice(0,2);
 }
-async function previewBlockedStaff(collegeId:string){
+async function previewAttentionStaff(collegeId:string){
  const [{data:college,error:ce},{data:source,error:se},{data:queue,error:qe},{data:excluded,error:ee},{data:hosts,error:he},{data:existing,error:xe}]=await Promise.all([
-  supabase.from("colleges").select("id,name,website,division,state,conference").eq("id",collegeId).maybeSingle(),
+  supabase.from("colleges").select("id,name,website,division,state,conference,ipeds_unitid").eq("id",collegeId).maybeSingle(),
   supabase.from("college_softball_sources").select("athletics_url,softball_url,staff_url,staff_navigation_url").eq("college_id",collegeId).maybeSingle(),
   supabase.from("college_staff_bootstrap_queue").select("status,last_error").eq("college_id",collegeId).maybeSingle(),
   supabase.from("college_recruiting_exclusions").select("reason").eq("college_id",collegeId).maybeSingle(),
@@ -927,61 +960,104 @@ async function previewBlockedStaff(collegeId:string){
   supabase.from("college_coaches").select("first_name,last_name,title,email,phone").eq("college_id",collegeId).eq("lifecycle_status","active")
  ]);
  if(ce||se||qe||ee||he||xe)throw new Error("Could not load school recovery context");
- if(!college||excluded||queue?.status!=="blocked"||!/403|forbidden|robots|access denied/i.test(queue.last_error||""))
-  return {status:"unavailable",message:"School is not an active access-blocked exception.",candidates:[],checked:[]};
+ if(!college||excluded||!queue||!(queue.status==="review"||queue.status==="blocked"&&/403|forbidden|robots|access denied/i.test(queue.last_error||"")))
+  return {status:"unavailable",message:"School is not an active source-recovery exception.",candidates:[],checked:[]};
+ return recoverAttentionContext(college,source,queue,hosts||[],existing||[]);
+}
+function recoveryRobotsAllowed(rules:string,path:string){
+ const groups:{agents:string[];rules:{allow:boolean;pattern:string}[]}[]=[];
+ let active:{agents:string[];rules:{allow:boolean;pattern:string}[]}|undefined;
+ let sawRule=false;
+ for(const line of rules.split(/\r?\n/)){
+  const m=line.split("#")[0].match(/^\s*([a-z-]+)\s*:\s*(.*?)\s*$/i);if(!m)continue;
+  const key=m[1].toLowerCase(),value=m[2];
+  if(key==="user-agent"){
+   if(!active||sawRule){active={agents:[],rules:[]};groups.push(active);sawRule=false;}
+   active.agents.push(value.toLowerCase());
+  }else if(active&&(key==="allow"||key==="disallow")){
+   sawRule=true;
+   if(value)active.rules.push({allow:key==="allow",pattern:value});
+  }
+ }
+ const agent=USER_AGENT.toLowerCase();
+ const specificity=(g:typeof groups[number])=>Math.max(-1,...g.agents.map(a=>a==="*"?0:a&&agent.includes(a)?a.length:-1));
+ const best=Math.max(-1,...groups.map(specificity));
+ if(best<0)return true;
+ let winner:{allow:boolean;length:number}|undefined;
+ for(const g of groups.filter(x=>specificity(x)===best))for(const rule of g.rules){
+  const terminal=rule.pattern.endsWith("$"),raw=terminal?rule.pattern.slice(0,-1):rule.pattern;
+  const escaped=raw.replace(/[.+?^${}()|[\]\\]/g,"\\$&").replace(/\*/g,".*");
+  if(!new RegExp("^"+escaped+(terminal?"$":"")).test(path))continue;
+  const length=raw.replace(/\*/g,"").length;
+  if(!winner||length>winner.length||length===winner.length&&rule.allow)winner={allow:rule.allow,length};
+ }
+ return winner?.allow??true;
+}
+
+async function recoverAttentionContext(college:any,source:any,queue:any,hosts:any[],existing:any[]){
+ const restricted=/403|forbidden|robots|access denied|blocks automated access/i.test(queue.last_error||"");
  // For legacy errors without a URL, the original discovery root is the only
  // known potentially blocked site. Do not retry it; start independent discovery.
  const failingUrl=String(queue.last_error||"").match(/https:\/\/[^\s]+/)?.[0];
- const blocked=recoveryHost(failingUrl||source?.staff_url||source?.softball_url||source?.athletics_url||college.website);
+ const blocked=restricted?recoveryHost(failingUrl||source?.staff_url||source?.softball_url||source?.athletics_url||college.website):"";
  const stopped=new Set([blocked].filter(Boolean));
- const universityHost=recoveryHost(college.website);
+ let universityHost=recoveryHost(college.website);
  const universityOwned=(host:string)=>Boolean(universityHost&&(host===universityHost||host.endsWith("."+universityHost)));
  const seeds=officialRecoverySeeds[college.name]||[];
- const allowed=new Set([college.website,source?.athletics_url,source?.softball_url,source?.staff_url,...seeds].map(recoveryHost).filter(Boolean));
+ const associationHost=(h:string)=>/(?:^|\.)(?:njcaa\.org|ncaa\.org|naia\.org|nwacsports\.com|cccaasports\.org|cccaastats\.org|acccathletics\.com)$/.test(h);
+ const allowed=new Set([college.website,source?.athletics_url,source?.softball_url,source?.staff_url,source?.staff_navigation_url,...seeds].map(recoveryHost).filter(h=>h&&!associationHost(h)));
  for(const h of hosts||[])if(typeof h.host==="string")allowed.add(h.host.toLowerCase().replace(/^www\./,""));
  const checked:{url:string;result:string}[]=[];
  const pending:string[]=[];
  const seen=new Set<string>();
  const leads=new Set<string>(seeds.filter(u=>Boolean(recoveryHost(u))));
  const enqueue=(url:string|null|undefined)=>{
-  if(!url)return;
+  if(!url||/[%]7[bd]|[{}]|%25(?:7b|7d)|%3c|%3e/i.test(url))return;
   const host=recoveryHost(url);
-  if(!host||stopped.has(host))return;
+  if(!host||stopped.has(host)||associationHost(host))return;
   if(!allowed.has(host))return;
   const u=new URL(url);u.hash="";
   if(!seen.has(u.href)&&pending.length<25){seen.add(u.href);pending.push(u.href);}
  };
  // Prefer exact stored official pages and the independent university website.
+ // Prefer a stored dedicated staff page, then actual independent source leads,
+ // then school navigation. Do not trust outdated press releases as staff listings.
+ for(const stored of [source?.staff_navigation_url,source?.staff_url])if(stored&&recoveryStaffPath(stored))enqueue(stored);
  for(const seed of seeds)enqueue(seed);
  enqueue(source?.staff_navigation_url);enqueue(source?.staff_url);enqueue(source?.softball_url);enqueue(source?.athletics_url);enqueue(college.website);
  for(const host of allowed){
-  if(stopped.has(host)||universityOwned(host))continue;
-  for(const path of ["/staff-directory","/sports/softball/coaches","/sports/sball/coaches/index","/staff-directory/department/softball","/athletics/coaches","/athletics"])
+  if(stopped.has(host))continue;
+  for(const path of (universityOwned(host)?["/athletics","/staff-directory","/directory"]:["/sports/sball/coaches/index","/sports/softball/coaches","/sports/softball/roster","/staff-directory","/staff-directory/department/softball","/athletics/coaches"]))
    enqueue("https://"+host+path);
  }
  const started=Date.now();
  const candidates:any[]=[];
  const nameKey=(value:string)=>value.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/gi,"").toLowerCase();
  const robots=new Map<string,string>();
- // Conservative robots handling: no fetch if robots cannot be read, except a
- // definitive 404/410. Any matching disallow is treated as a stop.
+ // Apply only the rules for the declared crawler, or the wildcard group.
+ // Use the most specific matching path, preferring Allow on equal specificity.
+ // An unavailable robots policy remains a stop (except definitive 404/410).
  async function permitted(url:string){
   const u=new URL(url),origin=u.origin;
   let rules=robots.get(origin);
   if(rules===undefined){
-   const r=await fetch(origin+"/robots.txt",{redirect:"manual",signal:AbortSignal.timeout(3000),headers:{"user-agent":USER_AGENT+"/1.0 (+https://www.rltnl.com)"}});
-   if(r.status===404||r.status===410)rules="";
-   else if(!r.ok)throw new Error("Robots access unavailable ("+r.status+")");
-   else rules=(await r.text()).slice(0,500000);
+   let robotsUrl=origin+"/robots.txt";
+   for(let attempt=0;attempt<3;attempt++){
+    const r=await fetch(robotsUrl,{redirect:"manual",signal:AbortSignal.timeout(3000),headers:{"user-agent":USER_AGENT+"/1.0 (+https://www.rltnl.com)"}});
+    if(r.status===404||r.status===410){rules="";break;}
+    if(r.status>=300&&r.status<400&&r.headers.get("location")){
+     const dest=new URL(r.headers.get("location")!,robotsUrl).href;
+     if(recoveryHost(dest)!==recoveryHost(url)||!await publicDestination(dest))throw new Error("Robots redirect unavailable");
+     robotsUrl=dest;continue;
+    }
+    if(!r.ok)throw new Error("Robots access unavailable ("+r.status+")");
+    const body=await r.text();if(body.length>500000||/^\s*</.test(body))throw new Error("Robots policy unavailable");
+    rules=body;break;
+   }
+   if(rules===undefined)throw new Error("Robots policy unavailable");
    robots.set(origin,rules);
   }
-  for(const line of rules.split(/\r?\n/)){
-   const rule=line.split("#")[0].match(/^\s*disallow\s*:\s*(\S+)/i)?.[1];
-   if(!rule)continue;
-   const pattern=rule.replace(/[.+?^{}()|[\]\\]/g,c=>"\\"+c).replace(/\*/g,".*");
-   if(new RegExp("^"+pattern).test(u.pathname+u.search))return false;
-  }
-  return true;
+  return recoveryRobotsAllowed(rules,u.pathname+u.search);
  }
  async function publicDestination(url:string){
   const addresses=await lookup(new URL(url).hostname,{all:true});
@@ -1019,6 +1095,27 @@ async function previewBlockedStaff(collegeId:string){
    checked.push({url:associationDirectory,result:"Association directory could not be read with permitted access"});
   }
  }
+ // Exact IPEDS institution ID lookup: recover a missing official website
+ // only when a matching institution heading and a labeled website agree.
+ if(!universityHost&&!restricted&&Number.isSafeInteger(Number(college.ipeds_unitid))&&Number(college.ipeds_unitid)>0){
+   const profile="https://nces.ed.gov/collegenavigator/?id="+Number(college.ipeds_unitid);
+   try{
+     if(await publicDestination(profile)&&await permitted(profile)){
+       const r=await fetch(profile,{redirect:"manual",signal:AbortSignal.timeout(4000),headers:{"user-agent":USER_AGENT+"/1.0 (+https://www.rltnl.com)","accept":"text/html"}});
+       if(r.ok&&/text\/html/i.test(r.headers.get("content-type")||"")){
+         const html=(await r.text()).slice(0,2000000);
+         const key=(x:string)=>clean(x).toLowerCase().replace(/[^a-z0-9]/g,"");
+         const heading=[...html.matchAll(/<(?:h[1-4]|title)\b[^>]*>([\s\S]*?)<\/(?:h[1-4]|title)>/gi)].some(m=>key(m[1])===key(college.name));
+         const websites=[...html.matchAll(/<(?:td|th)\b[^>]*>\s*(?:Institution(?:'s)?\s+)?(?:Web\s*site|Website|Web address)\s*:?\s*<\/(?:td|th)>\s*<(?:td|th)\b[^>]*>([\s\S]*?)<\/(?:td|th)>/gi)].flatMap(m=>links(m[1],profile)).filter(x=>recoveryHost(x.url)&&!/(?:^|\.)ed\.gov$/.test(recoveryHost(x.url)));
+         if(heading&&websites.length===1){
+           const url=websites[0].url;universityHost=recoveryHost(url);
+           allowed.add(universityHost);leads.add(url);enqueue(url);
+           checked.push({url:profile,result:"Exact IPEDS institution website found"});
+         }else checked.push({url:profile,result:"No unambiguous institution website exposed"});
+       }else checked.push({url:profile,result:"IPEDS lookup unavailable"});
+     }else checked.push({url:profile,result:"IPEDS access restricted"});
+   }catch{checked.push({url:profile,result:"IPEDS lookup unavailable"});}
+ }
  // Reserve a second discovery pass for an independent association member link.
  while(checked.length<14&&Date.now()-started<36000){
   if(!associationChecked&&Date.now()-started<24000&&(!pending.length||checked.length>=5)){await discoverAssociation();}
@@ -1032,7 +1129,10 @@ async function previewBlockedStaff(collegeId:string){
    if([401,403,429,451].includes(r.status)){stopped.add(host);checked.push({url,result:"Access restricted; stopped host"});continue;}
    if(r.status>=300&&r.status<400){
     const location=r.headers.get("location");
-    if(location&&recoveryHost(new URL(location,url).href)===host)enqueue(new URL(location,url).href);
+    if(location){
+      const destination=new URL(location,url).href,redirectHost=recoveryHost(destination);
+      if(redirectHost&&allowed.has(redirectHost)&&!stopped.has(redirectHost))enqueue(destination);
+    }
     checked.push({url,result:"Redirect"});continue;
    }
    if(!r.ok||!/text\/html|application\/xhtml\+xml/i.test(r.headers.get("content-type")||"")){checked.push({url,result:"Unavailable ("+r.status+")"});continue;}
@@ -1041,7 +1141,9 @@ async function previewBlockedStaff(collegeId:string){
    if(sourceNotFound(html)){if(/<(?:title|h1)\b[^>]*>\s*(?:access denied|forbidden)/i.test(html))stopped.add(host);checked.push({url,result:"Page not found or access denied"});continue;}
    const observation={url,result:"Readable page; no verified softball staff yet"};
    checked.push(observation);
-   const pageLinks=links(html,url).filter(x=>recoveryStaffPath(x.url)||recoveryDirectoryPath(x.url)||/softball/i.test(x.text)||isOfficialAthleticsNavigation(x.text,x.url));
+   const pageLinks=links(html,url).filter(x=>recoveryStaffPath(x.url)||recoveryDirectoryPath(x.url)||recoveryTeamPath(x.url)||/^softball(?:\s+coaches|\s+staff)?$/i.test(x.text)||isOfficialAthleticsNavigation(x.text,x.url)||/^continue to home$/i.test(x.text))
+    .filter(x=>! /\/(?:releases|news|schedule|stats|archives|tickets|recruitment|players)(?:[\/._-]|$)/i.test(new URL(x.url).pathname))
+    .sort((a,b)=>Number(recoveryStaffPath(b.url))*10+Number(recoveryTeamPath(b.url))*5+Number(recoveryDirectoryPath(b.url))*2 - (Number(recoveryStaffPath(a.url))*10+Number(recoveryTeamPath(a.url))*5+Number(recoveryDirectoryPath(a.url))*2));
    // Prioritize real page links; do not guess contact details or traverse arbitrary third parties.
    for(const link of pageLinks.slice(0,16).reverse()){
     const linkedHost=recoveryHost(link.url);
@@ -1059,10 +1161,12 @@ async function previewBlockedStaff(collegeId:string){
    }
    // A general athletics/employee directory must be explicitly scoped to softball;
    // never accept the generic parser's unscoped coach rows on a multi-sport page.
-   const dedicated=recoveryStaffPath(url)&&!(/\/roster\/coaches\//i.test(new URL(url).pathname));
-   if(!dedicated&&!recoveryDirectoryPath(url))continue;
+   const dedicated=recoveryStaffPath(url)&&!(/\/roster\/coaches\//i.test(new URL(url).pathname))&&!/\/(?:releases|news|schedule|stats|archives)(?:\/|$)/i.test(new URL(url).pathname);
+   if(!dedicated&&!recoveryDirectoryPath(url)&&!recoveryTeamPath(url))continue;
+   // Coached team pages may have a labelled staff table; general pages must
+   // never pass generic extraction (which can mix sports or player names).
    const parsed=dedicated?parseOfficialStaff(html,url,college.name):
-     [...softballDepartmentDirectory(html,url,true),...labelledSoftballCoachingTable(html,url),...explicitSoftballEmployeeRows(html,url)];
+     [...softballDepartmentDirectory(html,url,true),...labelledSoftballCoachingTable(html,url),...explicitSoftballEmployeeRows(html,url),...recoveryEmployeeProfile(html,url)];
    const assessed=assessStaffCandidates(parsed);
    if(assessed.issue){observation.result="No eligible softball staff: "+assessed.issue;continue;}
    observation.result="Softball coach candidates extracted";
@@ -1076,10 +1180,10 @@ async function previewBlockedStaff(collegeId:string){
    break;
   }catch(e:any){
    if(/robots|403|429|401|451/i.test(e?.message||""))stopped.add(host);
-   checked.push({url,result:"Could not read official page"});
+   checked.push({url,result:/robots/i.test(e?.message||"")?"Robots permission unavailable; stopped host":/timeout|aborted/i.test(e?.message||"")?"Timed out":"Could not read official page"});
   }
  }
- const staffLead=[...leads].some(u=>recoveryStaffPath(u)&&!(/\/roster\/coaches\//i.test(new URL(u).pathname)));
+ const staffLead=[...leads].some(u=>(recoveryStaffPath(u)||recoveryDirectoryPath(u))&&!(/\/roster\/coaches\//i.test(new URL(u).pathname)));
  return {status:candidates.length?"candidate":staffLead?"source_found":leads.size?"navigation_found":checked.length?"manual":"no_source",
   message:candidates.length?"Official staff candidates extracted. Review before importing; no records changed.":staffLead?"An official staff-page lead was located, but the records could not be extracted.":leads.size?"An athletics website was located, but no confirmed softball staff listing could be extracted. You can skip this school or open an official link.":checked.length?"No permitted staff listing could be extracted. You can skip this school.":"No independent official source was available to check. You can skip this school.",
   candidates,checked,leads:[...leads].slice(0,8)};
@@ -1104,10 +1208,26 @@ export async function POST(req:NextRequest){
  }
  if(!cronOk && !manualOk && !ownerOk) return NextResponse.json({error:"Unauthorized"},{status:401});
  const body=await req.json().catch(()=>({}));
- if(body.preview_blocked_staff===true){
+ if(body.recovery_previews===true){
+   if(!ownerOk)return NextResponse.json({error:"Super Owner access required"},{status:403});
+   const div=String(body.division||"");
+   if(!["JC","NAIA","NCAA D1","NCAA D2","NCAA D3"].includes(div))return NextResponse.json({previews:{}});
+   const {data,error}=await supabase.from("college_staff_recovery_previews").select("college_id,result,checked_at,colleges!inner(division)").eq("colleges.division",div).gte("checked_at",new Date(Date.now()-7*86400000).toISOString()).limit(1000);
+   if(error)return NextResponse.json({error:"Could not load saved recovery previews"},{status:500});
+   return NextResponse.json({previews:Object.fromEntries((data||[]).map((x:any)=>[x.college_id,{...x.result,checked_at:x.checked_at}]))},{headers:{"Cache-Control":"private, no-store"}});
+ }
+ if(body.preview_attention_staff===true||body.preview_blocked_staff===true){
    if(!ownerOk||typeof body.college_id!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.college_id))
      return NextResponse.json({error:"Source recovery requires Super Owner access and a valid school"},{status:403});
-   try{return NextResponse.json(await previewBlockedStaff(body.college_id),{headers:{"Cache-Control":"private, no-store"}})}
+   try{
+     const result=await previewAttentionStaff(body.college_id);
+     const checked_at=new Date().toISOString();
+     if(result.status!=="unavailable"){
+       const {error}=await supabase.from("college_staff_recovery_previews").upsert({college_id:body.college_id,result,checked_at},{onConflict:"college_id"});
+       if(error)console.error("Could not persist staff recovery preview",error);
+     }
+     return NextResponse.json({...result,checked_at},{headers:{"Cache-Control":"private, no-store"}});
+   }
    catch(e){console.error("Official source recovery failed",e);return NextResponse.json({error:"Could not complete source recovery. No records changed."},{status:500})}
  }
 
