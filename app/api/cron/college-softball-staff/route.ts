@@ -842,7 +842,7 @@ function explicitSoftballEmployeeRows(html:string,url:string){
  return out;
 }
 function recoveryStaffPath(url:string){
- try{return /\/sports\/(?:sball|softball)\/(?:coaches|roster)(?:\/|$)|\/softball\/(?:coaches|staff)(?:\/|$)|\/staff-directory\/(?:department\/softball|softball-department)(?:\/|$)/i.test(new URL(url).pathname)}
+ try{const u=new URL(url);return /\/sports\/(?:sball|softball)\/(?:coaches|roster)(?:\/|$)|\/softball\/(?:coaches|staff)(?:\/|$)|\/staff-directory\/(?:department\/softball|softball-department)(?:\/|$)/i.test(u.pathname)||(/\/coaches\.aspx$/i.test(u.pathname)&&/^(softball|sball)$/i.test(u.searchParams.get("path")||""))}
  catch{return false}
 }
 function recoveryTeamPath(url:string){
@@ -950,7 +950,7 @@ function associationMemberLinks(html:string,schoolName:string){
  const scoped=html.slice(start,Math.min(end,start+2500));
  return links(scoped,associationDirectory).filter(x=>/^(?:visit\s+)?athletics\s+(?:website|site)/i.test(x.text)&&recoveryHost(x.url)&&!sameHost(x.url,associationDirectory)).map(x=>x.url).slice(0,2);
 }
-async function previewAttentionStaff(collegeId:string){
+async function previewAttentionStaff(collegeId:string,prior?:any){
  const [{data:college,error:ce},{data:source,error:se},{data:queue,error:qe},{data:excluded,error:ee},{data:hosts,error:he},{data:existing,error:xe}]=await Promise.all([
   supabase.from("colleges").select("id,name,website,division,state,conference,ipeds_unitid").eq("id",collegeId).maybeSingle(),
   supabase.from("college_softball_sources").select("athletics_url,softball_url,staff_url,staff_navigation_url").eq("college_id",collegeId).maybeSingle(),
@@ -962,7 +962,7 @@ async function previewAttentionStaff(collegeId:string){
  if(ce||se||qe||ee||he||xe)throw new Error("Could not load school recovery context");
  if(!college||excluded||!queue||!(queue.status==="review"||queue.status==="blocked"&&/403|forbidden|robots|access denied/i.test(queue.last_error||"")))
   return {status:"unavailable",message:"School is not an active source-recovery exception.",candidates:[],checked:[]};
- return recoverAttentionContext(college,source,queue,hosts||[],existing||[]);
+ return recoverAttentionContext(college,source,queue,hosts||[],existing||[],prior);
 }
 function recoveryRobotsAllowed(rules:string,path:string){
  const groups:{agents:string[];rules:{allow:boolean;pattern:string}[]}[]=[];
@@ -994,23 +994,23 @@ function recoveryRobotsAllowed(rules:string,path:string){
  return winner?.allow??true;
 }
 
-async function recoverAttentionContext(college:any,source:any,queue:any,hosts:any[],existing:any[]){
+async function recoverAttentionContext(college:any,source:any,queue:any,hosts:any[],existing:any[],prior?:any){
  const restricted=/403|forbidden|robots|access denied|blocks automated access/i.test(queue.last_error||"");
  // For legacy errors without a URL, the original discovery root is the only
  // known potentially blocked site. Do not retry it; start independent discovery.
  const failingUrl=String(queue.last_error||"").match(/https:\/\/[^\s]+/)?.[0];
  const blocked=restricted?recoveryHost(failingUrl||source?.staff_url||source?.softball_url||source?.athletics_url||college.website):"";
- const stopped=new Set([blocked].filter(Boolean));
+ const stopped=new Set([blocked,...(prior?.checked||[]).filter((x:any)=>/restricted|robots|403|forbidden|access denied|429|401/i.test(x.result)).map((x:any)=>recoveryHost(x.url))].filter(Boolean));
  let universityHost=recoveryHost(college.website);
  const universityOwned=(host:string)=>Boolean(universityHost&&(host===universityHost||host.endsWith("."+universityHost)));
  const seeds=officialRecoverySeeds[college.name]||[];
  const associationHost=(h:string)=>/(?:^|\.)(?:njcaa\.org|ncaa\.org|naia\.org|nwacsports\.com|cccaasports\.org|cccaastats\.org|acccathletics\.com)$/.test(h);
- const allowed=new Set([college.website,source?.athletics_url,source?.softball_url,source?.staff_url,source?.staff_navigation_url,...seeds].map(recoveryHost).filter(h=>h&&!associationHost(h)));
+ const allowed=new Set([college.website,source?.athletics_url,source?.softball_url,source?.staff_url,source?.staff_navigation_url,...seeds,...(prior?.leads||[])].map(recoveryHost).filter(h=>h&&!associationHost(h)));
  for(const h of hosts||[])if(typeof h.host==="string")allowed.add(h.host.toLowerCase().replace(/^www\./,""));
  const checked:{url:string;result:string}[]=[];
  const pending:string[]=[];
  const seen=new Set<string>();
- const leads=new Set<string>(seeds.filter(u=>Boolean(recoveryHost(u))));
+ const leads=new Set<string>([...seeds,...(prior?.leads||[])].filter(u=>Boolean(recoveryHost(u))));
  const enqueue=(url:string|null|undefined)=>{
   if(!url||/[%]7[bd]|[{}]|%25(?:7b|7d)|%3c|%3e/i.test(url))return;
   const host=recoveryHost(url);
@@ -1023,6 +1023,7 @@ async function recoverAttentionContext(college:any,source:any,queue:any,hosts:an
  // Prefer a stored dedicated staff page, then actual independent source leads,
  // then school navigation. Do not trust outdated press releases as staff listings.
  for(const stored of [source?.staff_navigation_url,source?.staff_url])if(stored&&recoveryStaffPath(stored))enqueue(stored);
+ for(const lead of [...leads].sort((a,b)=>Number(recoveryStaffPath(b))-Number(recoveryStaffPath(a)))){if(allowed.has(recoveryHost(lead)))enqueue(lead);}
  for(const seed of seeds)enqueue(seed);
  enqueue(source?.staff_navigation_url);enqueue(source?.staff_url);enqueue(source?.softball_url);enqueue(source?.athletics_url);enqueue(college.website);
  for(const host of allowed){
@@ -1075,6 +1076,7 @@ async function recoverAttentionContext(college:any,source:any,queue:any,hosts:an
  let associationChecked=false;
  async function discoverAssociation(){
  if(associationChecked||!associationEligible)return;
+ if(stopped.has(recoveryHost(associationDirectory))){associationChecked=true;return;}
  associationChecked=true;
   try{
    if(directoryCache?.restricted&&directoryCache.expires>Date.now())throw new Error("Directory access remains restricted");
@@ -1097,7 +1099,7 @@ async function recoverAttentionContext(college:any,source:any,queue:any,hosts:an
  }
  // Exact IPEDS institution ID lookup: recover a missing official website
  // only when a matching institution heading and a labeled website agree.
- if(!universityHost&&!restricted&&Number.isSafeInteger(Number(college.ipeds_unitid))&&Number(college.ipeds_unitid)>0){
+ if(!universityHost&&!restricted&&!stopped.has("nces.ed.gov")&&Number.isSafeInteger(Number(college.ipeds_unitid))&&Number(college.ipeds_unitid)>0){
    const profile="https://nces.ed.gov/collegenavigator/?id="+Number(college.ipeds_unitid);
    try{
      if(await publicDestination(profile)&&await permitted(profile)){
@@ -1186,7 +1188,7 @@ async function recoverAttentionContext(college:any,source:any,queue:any,hosts:an
  const staffLead=[...leads].some(u=>(recoveryStaffPath(u)||recoveryDirectoryPath(u))&&!(/\/roster\/coaches\//i.test(new URL(u).pathname)));
  return {status:candidates.length?"candidate":staffLead?"source_found":leads.size?"navigation_found":checked.length?"manual":"no_source",
   message:candidates.length?"Official staff candidates extracted. Review before importing; no records changed.":staffLead?"An official staff-page lead was located, but the records could not be extracted.":leads.size?"An athletics website was located, but no confirmed softball staff listing could be extracted. You can skip this school or open an official link.":checked.length?"No permitted staff listing could be extracted. You can skip this school.":"No independent official source was available to check. You can skip this school.",
-  candidates,checked,leads:[...leads].slice(0,8)};
+  candidates,checked:[...checked,...(prior?.checked||[]).filter((x:any)=>/restricted|robots|403|forbidden|access denied|429|401/i.test(x.result)&&!checked.some(y=>y.url===x.url))].slice(0,40),leads:[...leads].slice(0,8)};
 }
 
 export async function POST(req:NextRequest){
@@ -1220,11 +1222,15 @@ export async function POST(req:NextRequest){
    if(!ownerOk||typeof body.college_id!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.college_id))
      return NextResponse.json({error:"Source recovery requires Super Owner access and a valid school"},{status:403});
    try{
-     const result=await previewAttentionStaff(body.college_id);
+     const {data:prior,error:priorError}=await supabase.from("college_staff_recovery_previews").select("result,checked_at").eq("college_id",body.college_id).maybeSingle();
+     if(priorError)throw priorError;
+     if(prior?.result?.status==="candidate")return NextResponse.json({...prior.result,checked_at:prior.checked_at},{headers:{"Cache-Control":"private, no-store"}});
+     if(body.target_status&&prior?.result?.status!==body.target_status)return NextResponse.json({error:"Saved result changed; refresh before retrying"},{status:409});
+     const result=await previewAttentionStaff(body.college_id,prior?.result);
      const checked_at=new Date().toISOString();
      if(result.status!=="unavailable"){
-       const {error}=await supabase.from("college_staff_recovery_previews").upsert({college_id:body.college_id,result,checked_at},{onConflict:"college_id"});
-       if(error)console.error("Could not persist staff recovery preview",error);
+       const saved=prior?await supabase.from("college_staff_recovery_previews").update({result,checked_at}).eq("college_id",body.college_id).eq("checked_at",prior.checked_at).select("college_id"):await supabase.from("college_staff_recovery_previews").insert({college_id:body.college_id,result,checked_at}).select("college_id");
+       if(saved.error||!saved.data?.length)return NextResponse.json({error:"Saved recovery result changed or could not be saved; refresh and retry"},{status:409});
      }
      return NextResponse.json({...result,checked_at},{headers:{"Cache-Control":"private, no-store"}});
    }
@@ -1333,7 +1339,9 @@ export async function POST(req:NextRequest){
    }
    // Claim a small batch atomically; 3 parallel bio checks stay within the
    // worker's 60-second execution budget even with slow official sources.
-   const {data:queued,error:qErr}=recoveryMode
+   const contactDivision=typeof body.division==="string"&&body.division!=="all"?body.division:"";
+   if(contactDivision&&(!ownerOk||runId||recoveryMode||!["JC","NAIA","NCAA D1","NCAA D2","NCAA D3"].includes(contactDivision)))return NextResponse.json({error:"Invalid division contact check"},{status:400});
+   const {data:queued,error:qErr}=contactDivision?await supabase.rpc("claim_division_college_coach_profile_batch",{p_division:contactDivision,p_limit:3}):recoveryMode
      ?await supabase.rpc("claim_college_coach_contact_recovery_batch",{
        p_limit:Math.min(Math.max(Number(body.limit)||2,1),2)
      })
@@ -1363,7 +1371,7 @@ export async function POST(req:NextRequest){
        if(u.protocol!=="https:"||s.protocol!=="https:"||u.username||u.password||u.port||
           !sameHost(u.href,s.href)||badOfficialUrl(u.href))
          throw new Error("Coach bio is not on the approved HTTPS athletics host");
-       const p=await get(u.href,9000);
+       const p=await getConfirmedStaffPage(u.href,9000);
        if(!p.url.startsWith("https:")||!sameHost(p.url,u.href))
          throw new Error("Coach bio redirected off the approved HTTPS athletics host");
        const sidearm=Boolean(sidearmBioSlug(u.href));
@@ -1385,7 +1393,7 @@ export async function POST(req:NextRequest){
            origin+"/staff-directory/softball-department",origin+"/staff-directory"];
          for(const alt of alternates){
            try{
-             const d=await get(alt,5000);
+             const d=await getConfirmedStaffPage(alt,5000);
              if(!d.url.startsWith("https:")||!sameHost(d.url,s.href))continue;
              const exact=[...softballDepartmentDirectory(d.html,d.url,true),...labelledSoftballCoachingTable(d.html,d.url),...explicitSoftballEmployeeRows(d.html,d.url)].find((x:any)=>
                x.first_name.toLowerCase()===coach.first_name.toLowerCase() &&
@@ -1480,10 +1488,11 @@ export async function POST(req:NextRequest){
      if(error)throw error;
      queued=data||[];
      if(queued.length){
-       const {error:claimError}=await supabase.from("college_staff_bootstrap_queue")
+       const {data:claimed,error:claimError}=await supabase.from("college_staff_bootstrap_queue")
          .update({status:"processing",updated_at:new Date().toISOString()})
-         .eq("college_id",targetedId).eq("status","pending");
+         .eq("college_id",targetedId).eq("status","pending").select("college_id");
        if(claimError)throw claimError;
+       if(!claimed?.length)queued=[];
      }
    }else if(division==="JC"||division==="NCAA D3"){
      const {data,error}=await supabase.rpc("claim_college_staff_division",{p_division:division});
@@ -1539,10 +1548,12 @@ export async function POST(req:NextRequest){
    }
    if(bootstrap){
      const {data:review,error:reviewErr}=await supabase.from("college_staff_source_verifications")
-       .select("outcome,head_coach_name,source_url,recheck_status,verified_at").eq("college_id",college.id).maybeSingle();
+       .select("outcome,head_coach_name,source_url,recheck_status,verified_at,batch_review_snapshot").eq("college_id",college.id).maybeSingle();
      if(reviewErr)throw reviewErr;
      verification=review;
    }
+   const batchSnapshot=verification?.batch_review_snapshot;
+   const batch=verification?.outcome==="verified"&&batchSnapshot&&Date.parse(batchSnapshot.verified_at)===Date.parse(verification.verified_at)?batchSnapshot:null;
    const {data:knownSource}=await supabase.from("college_softball_sources").select("athletics_url,softball_url,staff_url,staff_navigation_url,status").eq("college_id",college.id).maybeSingle();
    let d:any;
    let page:any;
@@ -1595,7 +1606,7 @@ export async function POST(req:NextRequest){
    // be fetched successfully but contain no actual softball head coach.
    // Before failing the quality gate, try a bounded set of canonical official
    // coaching routes on the same previously discovered athletics host.
-   if(bootstrap && Boolean(assessStaffCandidates(coaches).issue)){
+   if(bootstrap && !batch && Boolean(assessStaffCandidates(coaches).issue)){
      const origins=[...new Set([page.url,d.staff_url,d.softball_url,d.athletics_url]
        .filter(Boolean).map((u:string)=>{try{return new URL(u).origin}catch{return ""}}).filter(Boolean))];
      const routes=[
@@ -1626,18 +1637,22 @@ export async function POST(req:NextRequest){
    const keyName=(value:string)=>normalizeCoachName(value).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/gi,"").toLowerCase();
    const headMismatch=Boolean(expectedHead&&!coaches.some((x:any)=>
      x.role_category==="head_coach"&&keyName(x.first_name+" "+x.last_name)===keyName(expectedHead)));
-   const suspicious=Boolean(assessed.issue||headMismatch);
-   const gateReason=assessed.issue||"head coach does not match human-verified name";
+   const rowKey=(name:string,role:string,title:string,email:string,phone:string)=>JSON.stringify([keyName(name),role,String(title||"").trim().toLowerCase(),String(email||"").trim().toLowerCase(),String(phone||"").replace(/[^0-9]/g,"")]);
+   const actualRows=coaches.map((c:any)=>rowKey(c.first_name+" "+c.last_name,c.role_category,c.title,c.email,c.phone)).sort();
+   const reviewedRows=batch?.coaches?.map((c:any)=>rowKey(c.name,c.role,c.title,c.email,c.phone)).sort();
+   const batchMismatch=Boolean(batch&&(page.url.split("#")[0]!==batch.source_url.split("#")[0]||JSON.stringify(actualRows)!==JSON.stringify(reviewedRows)));
+   const suspicious=Boolean(assessed.issue||headMismatch||batchMismatch);
+   const gateReason=assessed.issue||(batchMismatch?"Official staff changed since batch approval; individual review required":"head coach does not match human-verified name");
    const gateMessage=`Bootstrap quality gate: ${gateReason} (${coaches.length} candidates, ${headCount} head coach candidates)`;
    if(bootstrap&&suspicious){
-     await supabase.from("college_softball_sources").upsert({college_id:college.id,...d,last_checked_at:now,last_status:page.status,content_hash:hash(page.html),status:"review",updated_at:now});
+     if(!batchMismatch)await supabase.from("college_softball_sources").upsert({college_id:college.id,...d,last_checked_at:now,last_status:page.status,content_hash:hash(page.html),status:"review",updated_at:now});
      await supabase.from("college_staff_bootstrap_queue").update({status:"review",attempts:((queuedAttempt(college.id))+1),last_error:gateMessage,updated_at:now}).eq("college_id",college.id);
      await markRecheck(verification,college.id,"needs_review",gateMessage);
      results.push({college:college.name,status:"review",staff_url:page.url,coaches:coaches.length,error:gateMessage}); continue;
    }
    // Optional contact enrichment cannot rescue a failed identity/role quality gate.
    // Bound enrichment so it cannot exhaust the serverless worker budget.
-   for(let i=0;i<coaches.length;i++){
+   for(let i=0;!batch&&i<coaches.length;i++){
      if(bootstrap && Date.now()-collegeStartedAt>35000) break;
      coaches[i]=await enrichCoachProfile(coaches[i],page.url);
    }
