@@ -292,6 +292,9 @@ export default function Page(){
       }
     }finally{setSourceBatch(false)}
   }
+  function isCoachingLead(url:string){
+    try{return /\/sports\/(?:sball|softball)\/(?:coaches|roster)(?:\/|$)|\/staff-directory(?:\/|$)|\/athletics\/coaches(?:\/|$)/i.test(new URL(url).pathname)}catch{return false}
+  }
   function openVerify(school:Exception,suggestion?:QualityDiagnostic){
     setVerifySchool(school);setSourceError('');setPasteStaff('');
     // An inspection is a read-only parser preview, not an approval. Prefill the
@@ -302,7 +305,9 @@ export default function Page(){
     const preferred=candidate&&navigation&&candidate.split('#')[0]===navigation.split('#')[0]
       ?navigation:candidate;
     // A saved human-reviewed source takes precedence over any stale parser preview.
-    setVerifyUrl(school.verification?.source_url||preferred||navigation||school.staff_url||school.softball_url||'');
+    const preview=sourcePreviews[school.college_id];
+    const lead=preview?.candidates[0]?.source_url||preview?.leads?.find(isCoachingLead);
+    setVerifyUrl(school.verification?.source_url||preferred||navigation||school.staff_url||lead||school.softball_url||'');
     setVerifyOutcome(suggestion?'verified':school.verification?.outcome||'verified');
     const suggestedHeads=suggestion?.coaches.filter(c=>c.role==='head_coach')||[];
     setVerifyHead(school.verification?.head_coach_name||
@@ -1116,7 +1121,7 @@ export default function Page(){
           {accessBlockedSchools.map(s=><div key={s.college_id} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-blue-200 bg-white p-3">
             <div className="min-w-0">
               <p className="font-bold text-slate-950">{s.name}</p>
-              <p className="mt-1 text-xs text-slate-500">{sourcePreviews[s.college_id]?.status==='candidate'?'Alternative official staff found · ready to review':sourcePreviews[s.college_id]?'Recovery checked · '+sourcePreviews[s.college_id].status:s.verification?.outcome==='verified'?'Official source saved · staff review needed':'Website denied automated access'}</p>
+              <p className="mt-1 text-xs text-slate-500">{sourcePreviews[s.college_id]?.status==='candidate'?'Alternative official staff found · ready to review':sourcePreviews[s.college_id]?.status==='source_found'?'Official source found · review link':sourcePreviews[s.college_id]?.status==='no_source'?'No independent source found · search needed':sourcePreviews[s.college_id]?.status==='manual'?'Sources checked · manual extraction needed':sourcePreviews[s.college_id]?'Recovery '+sourcePreviews[s.college_id].status:s.verification?.outcome==='verified'?'Official source saved · staff review needed':'Website denied automated access'}</p>
             </div>
             <button type="button" className="btn shrink-0" disabled={running||busy||diagnosing||verifySaving||manualSaving||hostApproving}
               onClick={()=>openVerify(s)}>Review staff <ArrowRight size={14}/></button>
@@ -1396,7 +1401,11 @@ export default function Page(){
                   {candidate.missing_existing.length>0&&<p className="mt-2 text-xs">Not listed on this page: {candidate.missing_existing.join(', ')}. No existing coach will be removed by this preview.</p>}
                   <button type="button" className="btn mt-2" disabled={verifySaved||verifySaving} onClick={()=>{setVerifyUrl(candidate.source_url);setVerifyOutcome('verified');setVerifyConfirmed(false);setVerifyError('');}}>Use this source</button>
                 </div>)}
-                {activeSourcePreview.leads?.map(url=><div key={url} className="text-xs"><a href={url} className="break-all underline" target="_blank" rel="noopener noreferrer">Unverified linked lead: {url}</a></div>)}
+                {activeSourcePreview.leads?.filter(url=>!activeSourcePreview.candidates.some(c=>c.source_url===url)).map(url=><div key={url} className="rounded-lg border border-blue-200 bg-white p-3 text-xs">
+                  <p className="font-semibold text-slate-700">Official source lead · coach details not yet verified</p>
+                  <a href={url} className="mt-1 block break-all text-blue-700 underline" target="_blank" rel="noopener noreferrer">{url} <ExternalLink size={12} className="inline"/></a>
+                  {isCoachingLead(url)&&<button type="button" className="btn mt-2" disabled={verifySaved||verifySaving} onClick={()=>{setVerifyUrl(url);setVerifyOutcome('verified');setVerifyConfirmed(false);setVerifyError('');}}>Use this source</button>}
+                </div>)}
                 <details className="text-xs"><summary>Checked sources ({activeSourcePreview.checked.length})</summary>{activeSourcePreview.checked.map((item,i)=><p key={i} className="break-all">{item.url}: {item.result}</p>)}</details>
               </div>}
               {verifySchool.verification?.outcome==='verified'&&verifySchool.verification.source_url===verifyUrl&&
