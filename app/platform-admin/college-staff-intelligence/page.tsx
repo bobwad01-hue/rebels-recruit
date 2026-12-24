@@ -157,6 +157,8 @@ export default function Page(){
   const [sourceBatch,setSourceBatch]=useState(false);
   const [sourceError,setSourceError]=useState('');
   const sourceStop=useRef(false);
+  const sourceReviewSequence=useRef(0);
+  const reviewBody=useRef<HTMLDivElement>(null);
   const [pasteStaff,setPasteStaff]=useState('');
   const [manualMode,setManualMode]=useState(false);
   const [manualCoaches,setManualCoaches]=useState<ManualCoach[]>([]);
@@ -274,11 +276,16 @@ export default function Page(){
     const data=await r.json().catch(()=>({}));
     if(!r.ok)throw new Error(data.error||'Source recovery failed');
     setSourcePreviews(previous=>({...previous,[school.college_id]:data as SourcePreview}));
+    return data as SourcePreview;
   }
   async function checkBlockedSource(){
     if(!verifySchool||sourceChecking||sourceBatch)return;
     setSourceChecking(true);setSourceError('');
-    try{await fetchSourcePreview(verifySchool)}catch(e){setSourceError(e instanceof Error?e.message:'Source recovery failed')}
+    try{
+      const data=await fetchSourcePreview(verifySchool);
+      const lead=data.candidates[0]?.source_url||data.leads?.find(isCoachingLead);
+      if(lead&&!verifySchool.verification?.source_url){setVerifyUrl(lead);setVerifyConfirmed(false);}
+    }catch(e){setSourceError(e instanceof Error?e.message:'Source recovery failed')}
     finally{setSourceChecking(false)}
   }
   async function scanBlockedSources(){
@@ -307,7 +314,18 @@ export default function Page(){
     // A saved human-reviewed source takes precedence over any stale parser preview.
     const preview=sourcePreviews[school.college_id];
     const lead=preview?.candidates[0]?.source_url||preview?.leads?.find(isCoachingLead);
-    setVerifyUrl(school.verification?.source_url||preferred||navigation||school.staff_url||lead||school.softball_url||'');
+    const initialUrl=school.verification?.source_url||preferred||lead||navigation||school.staff_url||school.softball_url||'';
+    setVerifyUrl(initialUrl);
+    const sequence=++sourceReviewSequence.current;
+    if(school.status==='blocked'&&school.reason==='blocked'&&!preview&&!sourceBatch&&!sourceChecking){
+      setSourceChecking(true);
+      void fetchSourcePreview(school).then(data=>{
+        if(sequence!==sourceReviewSequence.current)return;
+        const discovered=data.candidates[0]?.source_url||data.leads?.find(isCoachingLead);
+        if(discovered&&!school.verification?.source_url)setVerifyUrl(current=>current===initialUrl?discovered:current);
+      }).catch(e=>{if(sequence===sourceReviewSequence.current)setSourceError(e instanceof Error?e.message:'Source recovery failed')})
+        .finally(()=>setSourceChecking(false));
+    }
     setVerifyOutcome(suggestion?'verified':school.verification?.outcome||'verified');
     const suggestedHeads=suggestion?.coaches.filter(c=>c.role==='head_coach')||[];
     setVerifyHead(school.verification?.head_coach_name||
@@ -318,9 +336,9 @@ export default function Page(){
     const needsManual=school.verification?.outcome==='verified'&&school.verification?.recheck_status==='needs_review';
     setManualMode(Boolean(needsManual));
     const fromNotes=staffFromSavedNotes(school.verification?.notes||'');
-    setManualCoaches(fromNotes.length?fromNotes:[
-      {name:school.verification?.head_coach_name||'',title:'Head Softball Coach',role:'head_coach',email:'',email_source_confirmed:false,head_coach_override_confirmed:false}
-    ]);
+    setManualCoaches(fromNotes.length?fromNotes:school.verification?.head_coach_name?[
+      {name:school.verification.head_coach_name,title:'Head Softball Coach',role:'head_coach',email:'',email_source_confirmed:false,head_coach_override_confirmed:false}
+    ]:[]);
     setManualConfirmed(false);setManualNoHeadConfirmed(false);setManualError('');
     setHostEvidenceUrl('');setHostEvidence(null);setHostError('');
     setHostChecking(false);setHostApproving(false);setHostConfirmed(false);setHostEditing(false);
@@ -328,7 +346,7 @@ export default function Page(){
   }
   async function saveVerification(event:React.FormEvent<HTMLFormElement>){
     event.preventDefault();
-    if(!verifySchool||verifySaving||verifySaved)return;
+    if(!verifySchool||verifySaving||verifySaved||sourceChecking)return;
     if(verifyOutcome!=='inactive_program'&&(running||busy||diagnosing||enriching||backfillRunning||recoveryRunning)){
       setVerifyError('Another pipeline task is running. Finish or stop it before saving this verification.');
       return;
@@ -363,11 +381,11 @@ export default function Page(){
         (saved.message||'Verification saved.'));
       setVerifyResultKind(saved.recheck_status==='host_review'||saved.recheck_status==='needs_review'?'review':'queued');
       if(saved.recheck_status==='needs_review'&&manualOnly){
-        const selected=sourcePreviews[verifySchool.college_id]?.candidates.find(c=>c.source_url===verifyUrl);
+        const selected=sourcePreviews[verifySchool.college_id]?.candidates.find(c=>c.source_url===(saved.source_url||verifyUrl));
         const fromNotes=selected?selected.coaches.map(c=>({...c,email_source_confirmed:false,head_coach_override_confirmed:false})):staffFromSavedNotes(verifyNotes);
-        setManualCoaches(fromNotes.length?fromNotes:[
+        setManualCoaches(fromNotes.length?fromNotes:verifyHead.trim()?[
           {name:verifyHead.trim(),title:'Head Softball Coach',role:'head_coach',email:'',email_source_confirmed:false,head_coach_override_confirmed:false}
-        ]);
+        ]:[]);
         setManualMode(true);setManualConfirmed(false);
       }
       await load();
@@ -492,9 +510,9 @@ export default function Page(){
       if(data.recheck_status!=='needs_review')
         throw new Error('Saved source is not ready for manual coaching staff review');
       const fromNotes=staffFromSavedNotes(saved.notes||'');
-      setManualCoaches(fromNotes.length?fromNotes:[
-        {name:saved.head_coach_name||'',title:'Head Softball Coach',role:'head_coach',email:'',email_source_confirmed:false,head_coach_override_confirmed:false}
-      ]);
+      setManualCoaches(fromNotes.length?fromNotes:saved.head_coach_name?[
+        {name:saved.head_coach_name,title:'Head Softball Coach',role:'head_coach',email:'',email_source_confirmed:false,head_coach_override_confirmed:false}
+      ]:[]);
       setVerifyUrl(saved.source_url);setVerifyOutcome('verified');
       setManualMode(true);setManualConfirmed(false);
       setHostApprovalComplete(false);setVerifySaved(true);
@@ -731,6 +749,9 @@ export default function Page(){
     activeVerification?.outcome==='verified'&&activeVerification.recheck_status==='needs_review'&&
     verifyUrl===activeVerification.source_url);
   const activeSourcePreview=verifySchool?sourcePreviews[verifySchool.college_id]:undefined;
+  const staffStep=canManualImport&&manualMode;
+  useEffect(()=>{reviewBody.current?.scrollTo({top:0});},[staffStep,verifySchool?.college_id,verifyResultKind]);
+
   const manualEmailHosts=[...(verifySchool?.email_hosts||[]),sourceHost(verifyUrl)].filter(Boolean);
   const hasUnconfirmedEmail=manualCoaches.some(c=>needsEmailSourceConfirmation(c.email,manualEmailHosts)&&!c.email_source_confirmed);
   const manualHead=manualCoaches.find(c=>c.role==='head_coach');
@@ -1106,7 +1127,7 @@ export default function Page(){
           <div>
             <h3 className="font-black text-slate-950">{accessBlockedSchools.length} official athletics sites blocked automated access</h3>
             <p className="mt-1 max-w-3xl text-sm text-slate-700">
-              Scan independent known official sources for coaching staff without retrying blocked hosts. Review proposed records before importing. If recovery is unavailable, copy the official staff listing into the review form.
+              Search accessible official sources and review any staff found. Manual entry is a fallback only.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -1114,11 +1135,11 @@ export default function Page(){
               onClick={()=>void scanBlockedSources()}>{sourceBatch?'Scanning official sources…':'Scan blocked schools'}</button>
             {sourceBatch&&<button type="button" className="btn" onClick={()=>{sourceStop.current=true;}}>Stop after current</button>}
             <button type="button" className="btn" disabled={running||busy||diagnosing||verifySaving||manualSaving||hostApproving}
-              onClick={()=>openVerify(accessBlockedSchools[0])}>Review first school <ArrowRight size={15}/></button>
+              onClick={()=>openVerify(accessBlockedSchools.find(s=>sourcePreviews[s.college_id]?.status==='candidate')||accessBlockedSchools[0])}>Review next school <ArrowRight size={15}/></button>
           </div>
         </div>
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {accessBlockedSchools.map(s=><div key={s.college_id} className="flex min-w-0 items-center justify-between gap-3 rounded-xl border border-blue-200 bg-white p-3">
+        <div className="mt-4 grid grid-cols-1 gap-x-6 sm:grid-cols-2">
+          {[...accessBlockedSchools].sort((a,b)=>Number(sourcePreviews[b.college_id]?.status==='candidate')-Number(sourcePreviews[a.college_id]?.status==='candidate')).map(s=><div key={s.college_id} className="flex min-w-0 items-center justify-between gap-3 border-b border-slate-200 py-3">
             <div className="min-w-0">
               <p className="font-bold text-slate-950">{s.name}</p>
               <p className="mt-1 text-xs text-slate-500">{sourcePreviews[s.college_id]?.status==='candidate'?'Alternative official staff found · ready to review':sourcePreviews[s.college_id]?.status==='source_found'?'Official source found · review link':sourcePreviews[s.college_id]?.status==='no_source'?'No independent source found · search needed':sourcePreviews[s.college_id]?.status==='manual'?'Sources checked · manual extraction needed':sourcePreviews[s.college_id]?'Recovery '+sourcePreviews[s.college_id].status:s.verification?.outcome==='verified'?'Official source saved · staff review needed':'Website denied automated access'}</p>
@@ -1321,19 +1342,18 @@ export default function Page(){
   </main>    {verifySchool&&<div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/60 p-3 sm:p-6"
       onMouseDown={e=>{if(e.target===e.currentTarget&&!verifySaving&&!manualSaving&&!hostChecking&&!hostApproving)setVerifySchool(null);}}>
       <section role="dialog" aria-modal="true" aria-labelledby="verify-title"
-        className="w-full max-w-xl overflow-hidden rounded-2xl bg-white shadow-2xl">
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
-          <div><div className="rr-eyebrow">OFFICIAL SOURCE VERIFICATION</div>
+        className="flex max-h-[calc(100dvh-1.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl sm:max-h-[calc(100dvh-3rem)]">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
+          <div><div className="rr-eyebrow">{staffStep?"REVIEW COACHES":"VERIFY OFFICIAL SOURCE"}</div>
             <h2 id="verify-title" className="mt-1 text-xl font-black text-slate-950">{verifySchool.name}</h2>
-            <p className="mt-1 text-xs text-slate-500">{hostApprovalComplete
-              ?'Saved coaching URL checked. Coaching staff quality-check results are below.'
-              :'Confirm the source. If automated parsing fails, review the staff manually without repeating verification.'}</p>
+            <p className="mt-1 text-xs text-slate-500">{staffStep?'Official source saved · approve only the listed staff':hostApprovalComplete?'Source validation results':'Confirm the official softball source.'}</p>
           </div>
           <button type="button" disabled={verifySaving||manualSaving||hostChecking||hostApproving} aria-label="Close verification"
             onClick={()=>setVerifySchool(null)} className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 disabled:opacity-50">
             <X size={20}/></button>
         </div>
-        <form onSubmit={e=>{if(hostApprovalComplete||manualMode||(needsHostApproval&&!hostEditing)){e.preventDefault();return;}void saveVerification(e);}} className="max-h-[min(75vh,720px)] space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+        <form onSubmit={e=>{if(hostApprovalComplete||manualMode||(needsHostApproval&&!hostEditing)){e.preventDefault();return;}void saveVerification(e);}} className="flex min-h-0 flex-1 flex-col">
+          <div ref={reviewBody} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
           {hostApprovalComplete?
             <section className={'rounded-xl border p-5 text-sm '+
               (verifyResultKind==='success'?'border-green-200 bg-green-50 text-green-950':
@@ -1352,7 +1372,7 @@ export default function Page(){
               {hostApproving&&<p className="mt-3 font-semibold" role="status">Running the one-school quality check. This can take a few moments.</p>}
             </section>
           :<>
-          {activeVerification?.outcome==='verified'&&<div className={'rounded-xl border p-3 text-sm '+
+          {!staffStep&&activeVerification?.outcome==='verified'&&<div className={'rounded-xl border p-3 text-sm '+
             (activeVerification.recheck_status==='passed'?'border-green-200 bg-green-50 text-green-900':
               'border-amber-200 bg-amber-50 text-amber-950')}>
             <strong>Official source verification saved.</strong>
@@ -1382,40 +1402,37 @@ export default function Page(){
               Saved coaching URL is wrong? Edit source instead
             </button>
           </section>}
-          {(!needsHostApproval||hostEditing)&&<>
+          {!staffStep&&verifyResultKind!=='success'&&(!needsHostApproval||hostEditing)&&<>
           {verifySchool.status==='blocked'&&verifySchool.reason==='blocked'&&
-            <div className="rounded-xl border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
-              <p className="font-black">Official site blocks automated access (403)</p>
-              <p className="mt-1">Check independent known official sources first. A blocked host will not be retried. Review any candidate source before importing.</p>
-              <button type="button" className="btn mt-3" disabled={sourceChecking||sourceBatch||verifySaving||verifySaved}
-                onClick={()=>void checkBlockedSource()}>{sourceChecking?'Checking official alternatives…':'Find alternative official source'}</button>
+            <section className="border-b pb-4 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-bold text-slate-900">{sourceChecking?'Searching official alternatives…':activeSourcePreview?.candidates.length?'Coaches found for review':'Official source discovery'}</h3>
+                <button type="button" className="btn" disabled={sourceChecking||sourceBatch||verifySaving||verifySaved}
+                  onClick={()=>void checkBlockedSource()}>{sourceChecking?'Searching…':'Search alternatives'}</button>
+              </div>
               {sourceError&&<p className="mt-2 text-red-700" role="alert">{sourceError}</p>}
-              {activeSourcePreview&&<div className="mt-3 space-y-3" role="status">
-                <p>{activeSourcePreview.message}</p>
-                {activeSourcePreview.candidates.map(candidate=><div className="rounded-lg border border-blue-200 bg-white p-3" key={candidate.source_url}>
-                  <a className="break-all font-semibold text-blue-700 underline" href={candidate.source_url} target="_blank" rel="noopener noreferrer">{candidate.source_url} <ExternalLink size={12} className="inline"/></a>
-                  <div className="mt-2 space-y-2">{candidate.coaches.map(c=><div className="border-b pb-2 text-xs" key={c.name}>
-                    <strong>{c.name}</strong> · {c.title}<div>{c.email||'No email listed'}{c.phone?' · '+c.phone:''}</div>
-                    <div className="text-slate-600">{c.comparison}</div>
-                  </div>)}</div>
-                  {candidate.missing_existing.length>0&&<p className="mt-2 text-xs">Not listed on this page: {candidate.missing_existing.join(', ')}. No existing coach will be removed by this preview.</p>}
-                  <button type="button" className="btn mt-2" disabled={verifySaved||verifySaving} onClick={()=>{setVerifyUrl(candidate.source_url);setVerifyOutcome('verified');setVerifyConfirmed(false);setVerifyError('');}}>Use this source</button>
+              {activeSourcePreview&&<div className="mt-2 space-y-2" role="status">
+                <p className="text-slate-600">{activeSourcePreview.candidates.length?'Choose an official listing to review the extracted coaches.':activeSourcePreview.message}</p>
+                {activeSourcePreview.candidates.map(candidate=><div key={candidate.source_url} className="border-b pb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <a className="min-w-0 break-all font-semibold text-blue-700 underline" href={candidate.source_url} target="_blank" rel="noopener noreferrer">Open coaching listing <ExternalLink size={12} className="inline"/></a>
+                    <button type="button" className="btn" disabled={verifySaved||verifySaving||verifyUrl===candidate.source_url} onClick={()=>{setVerifyUrl(candidate.source_url);setVerifyOutcome('verified');setVerifyConfirmed(false);setVerifyError('');}}>{verifyUrl===candidate.source_url?'Selected':'Use source'}</button>
+                  </div>
+                  {candidate.coaches.map(c=><p className="mt-1 text-xs" key={c.name}><strong>{c.name}</strong> · {c.title} · {c.email||'No email listed'}{c.phone?' · '+c.phone:''}</p>)}
+                  {candidate.missing_existing.length>0&&<p className="mt-2 text-xs">Not listed: {candidate.missing_existing.join(', ')}. Existing records will not be removed.</p>}
                 </div>)}
-                {activeSourcePreview.leads?.filter(url=>!activeSourcePreview.candidates.some(c=>c.source_url===url)).map(url=><div key={url} className="rounded-lg border border-blue-200 bg-white p-3 text-xs">
-                  <p className="font-semibold text-slate-700">Official source lead · coach details not yet verified</p>
-                  <a href={url} className="mt-1 block break-all text-blue-700 underline" target="_blank" rel="noopener noreferrer">{url} <ExternalLink size={12} className="inline"/></a>
-                  {isCoachingLead(url)&&<button type="button" className="btn mt-2" disabled={verifySaved||verifySaving} onClick={()=>{setVerifyUrl(url);setVerifyOutcome('verified');setVerifyConfirmed(false);setVerifyError('');}}>Use this source</button>}
+                {activeSourcePreview.leads?.filter(url=>!activeSourcePreview.candidates.some(c=>c.source_url===url)&&url!==verifyUrl).map(url=><div key={url} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <a href={url} className="min-w-0 break-all text-blue-700 underline" target="_blank" rel="noopener noreferrer">{url} <ExternalLink size={12} className="inline"/></a>
+                  {isCoachingLead(url)&&<button type="button" className="btn" disabled={verifySaved||verifySaving} onClick={()=>{setVerifyUrl(url);setVerifyOutcome('verified');setVerifyConfirmed(false);setVerifyError('');}}>Use source</button>}
                 </div>)}
-                <details className="text-xs"><summary>Checked sources ({activeSourcePreview.checked.length})</summary>{activeSourcePreview.checked.map((item,i)=><p key={i} className="break-all">{item.url}: {item.result}</p>)}</details>
+                <details className="text-xs text-slate-500"><summary className="cursor-pointer">Checked sources ({activeSourcePreview.checked.length})</summary>{activeSourcePreview.checked.map((item,i)=><p key={i} className="break-all">{item.url}: {item.result}</p>)}</details>
               </div>}
-              {verifySchool.verification?.outcome==='verified'&&verifySchool.verification.source_url===verifyUrl&&
-                <p className="mt-2 font-semibold">Your previous source verification is saved. Confirm it is still current and continue without reentering it.</p>}
-            </div>}
+            </section>}
           {verifyError&&<div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-900">{verifyError}</div>}
           <div>
             <label htmlFor="verify-url" className="mb-1 block text-sm font-bold">Official softball coaching page URL</label>
             <input id="verify-url" type="url" autoFocus required={verifyOutcome==='verified'} value={verifyUrl}
-              onChange={e=>{setVerifyUrl(e.target.value);setVerifyResult('');}}
+              onChange={e=>{setVerifyUrl(e.target.value);setVerifyConfirmed(false);setVerifyResult('');}}
               placeholder="https://schoolathletics.edu/sports/softball/coaches" className="input w-full" disabled={verifySaving||verifySaved}/>
             <div className="mt-2 flex flex-wrap gap-4 text-xs">
               {verifyUrl.startsWith('https://')&&<a href={verifyUrl} target="_blank" rel="noopener noreferrer"
@@ -1438,19 +1455,19 @@ export default function Page(){
                   <div key={i}>{c.name} · {c.title}</div>)}
               </div>
             </div>}
-          <fieldset className="space-y-2">
-            <legend className="mb-1 text-sm font-bold">What did you find?</legend>
-            {[
-              ['verified','Correct official coaching page'],
-              ['incorrect_source','Incorrect or outdated source'],
-              ['unable_to_verify','Cannot access or verify'],
-              ['inactive_program','Softball program inactive']
-            ].map(([value,label])=><label key={value} className={'flex cursor-pointer items-center gap-2.5 rounded-xl border p-3 text-sm '+(verifyOutcome===value?'border-slate-900 bg-slate-50':'border-slate-200')}>
-              <input type="radio" name="verification-result" value={value} checked={verifyOutcome===value}
-                onChange={()=>{setVerifyOutcome(value);setVerifyConfirmed(false);setVerifyResult('');}} disabled={verifySaving||verifySaved}/>
-              <span className="font-medium">{label}</span>
-            </label>)}
-          </fieldset>
+          <div>
+            <label htmlFor="verification-result" className="mb-1 block text-sm font-bold">Source status</label>
+            <select id="verification-result" className="input w-full" value={verifyOutcome} disabled={verifySaving||verifySaved}
+              onChange={e=>{setVerifyOutcome(e.target.value);setVerifyConfirmed(false);setVerifyResult('');}}>
+              <option value="verified">Correct official coaching page</option>
+              <option value="incorrect_source">Incorrect or outdated source</option>
+              <option value="unable_to_verify">Cannot access or verify</option>
+              <option value="inactive_program">Softball program inactive</option>
+            </select>
+          </div>
+          <details className="text-sm" open={Boolean(verifyHead||verifyNotes)||undefined}>
+            <summary className="cursor-pointer font-semibold text-slate-600">Optional coach name &amp; notes</summary>
+            <div className="mt-3 space-y-3">
           {verifyOutcome==='verified'&&<div>
             <label htmlFor="verify-head" className="mb-1 block text-sm font-bold">Current head coach <span className="font-normal text-slate-500">(optional)</span></label>
             <input id="verify-head" className="input w-full" value={verifyHead} maxLength={120}
@@ -1462,6 +1479,8 @@ export default function Page(){
             <textarea id="verify-notes" rows={2} maxLength={1000} value={verifyNotes} disabled={verifySaving||verifySaved}
               onChange={e=>setVerifyNotes(e.target.value)} placeholder="For example: Head coach shown in the 2026 staff listing" className="input w-full resize-y"/>
           </div>
+            </div>
+          </details>
           {(verifyOutcome==='verified'||verifyOutcome==='inactive_program')&&<label className="flex items-start gap-2.5 rounded-xl bg-slate-50 p-3 text-sm">
             <input id="verify-confirmation" type="checkbox" checked={verifyConfirmed}
               onChange={e=>{setVerifyConfirmed(e.target.checked);if(e.target.checked)setVerifyError('');}}
@@ -1471,26 +1490,20 @@ export default function Page(){
               ?'I checked this school’s official athletics or university source and confirm this URL is for its softball coaching staff.'
               :'I checked an official school source indicating this softball program is inactive.'}</span>
           </label>}
-          {(verifyOutcome==='verified'||verifyOutcome==='inactive_program')&&!verifyConfirmed&&
-            <p className="text-xs text-amber-800">Required: confirm the official school source before saving.</p>}
-          {verifyOutcome==='verified'&&<p className="text-xs text-slate-500">
-            {verifySchool.status==='blocked'&&verifySchool.reason==='blocked'
-              ?'An access-blocked official source opens manual staff review instead of retrying the 403 page. The same coach identity and contact quality gates still apply. Unfamiliar domains require independent approval.'
-              :'Saving a recognized official host starts a targeted recheck. Coach imports still require the existing quality gates; unfamiliar domains are held for review.'}
-          </p>}
-
           </>}
-          {canManualImport&&<section className="rounded-xl border border-amber-300 bg-amber-50 p-3 sm:p-4">
+          {canManualImport&&<section>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div><h3 className="font-black text-amber-950">Finish this school: verified staff</h3>
-                <p className="mt-1 text-xs text-amber-900">The official source was saved. Automated extraction could not safely finish. Your verified manual review can resolve this exception.</p></div>
+              <div><h3 className="font-black text-slate-950">Coaching staff</h3>
+                <a href={verifyUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-blue-700 underline">Open official coaching page <ExternalLink size={13}/></a></div>
               {!manualMode&&<button type="button" className="btn btn-red"
                 onClick={()=>{setManualMode(true);setManualError('');}}>
                 Review coaches <ArrowRight size={14}/></button>}
             </div>
             {manualMode&&<>
-              <p className="mt-3 text-xs text-amber-950">Review the extracted names, roles and contacts against the official page before importing.</p>
-              <div className="mt-3 rounded-lg border border-amber-200 bg-white p-3">
+              <p className="mt-2 text-sm text-slate-600">{manualCoaches.length?'Review the staff below against the official page.':'Automated extraction could not finish. Paste the official listing once or add coach records manually.'}</p>
+              <details className="mt-4 border-b pb-4" open={manualCoaches.length===0||undefined}>
+                <summary className="cursor-pointer text-sm font-semibold">Paste staff listing (fallback)</summary>
+                <div className="mt-2">
                 <label htmlFor="paste-staff" className="text-sm font-bold">Paste official coaching staff listing</label>
                 <textarea id="paste-staff" className="input mt-2 w-full" rows={5} maxLength={20000} value={pasteStaff}
                   disabled={manualSaving} onChange={e=>setPasteStaff(e.target.value)} placeholder="Copy the coach rows or names, titles and contact details from the official page."/>
@@ -1499,10 +1512,11 @@ export default function Page(){
                   if(!rows.length){setManualError('No recognizable coach rows. Copy a table or name followed by title and optional email/phone.');return;}
                   setManualCoaches(rows);setManualConfirmed(false);setManualNoHeadConfirmed(false);setManualError('');
                 }}>Extract coaches for review</button>
-                <p className="mt-2 text-xs text-slate-600">Replaces the draft rows only. Phone numbers are shown for review; the existing manual import currently saves names, roles and emails.</p>
-              </div>
+                <p className="mt-2 text-xs text-slate-600">Replaces draft rows only. Phone numbers are preview-only.</p>
+                </div>
+              </details>
               <div className="mt-3 space-y-3">{manualCoaches.map((c,i)=>
-                <div key={i} className="rounded-lg border border-amber-200 bg-white p-3">
+                <div key={i} className="border-b border-slate-200 pb-4">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-800">Coach {i+1}</span>
                     <button type="button" className="text-xs font-bold text-red-700 underline"
@@ -1575,11 +1589,11 @@ export default function Page(){
                   {name:'',title:'Assistant Softball Coach',role:'assistant_coach',email:'',email_source_confirmed:false,head_coach_override_confirmed:false}]);setManualConfirmed(false);setManualNoHeadConfirmed(false);}}>
                 Add another coach
               </button>}
-              <label className="mt-3 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-white p-3 text-sm">
+              {manualCoaches.length>0&&<label className="mt-4 flex items-start gap-2.5 border-t pt-4 text-sm">
                 <input type="checkbox" checked={manualConfirmed} disabled={manualSaving}
                   onChange={e=>setManualConfirmed(e.target.checked)} className="mt-1"/>
                 <span>I checked <strong>each coach's name, coaching role, and any email entered</strong> against the official school page. Import these structured records and preserve any existing verified contacts.</span>
-              </label>
+              </label>}
               {hasUnconfirmedNoHead&&<p className="mt-3 text-xs font-semibold text-amber-950">Confirm that the official page does not list a head coach before importing the available staff.</p>}
               {hasUnconfirmedHeadConflict&&<p className="mt-3 text-xs font-semibold text-amber-950">Confirm the corrected head coach on the official staff page before importing. The previous suggestion will be preserved in the source history.</p>}
               {hasUnconfirmedEmail&&<p className="mt-3 text-xs font-semibold text-amber-950">Confirm each different-domain email on the official coaching page before importing. Your confirmation will be recorded in the coach’s source history.</p>}
@@ -1588,11 +1602,12 @@ export default function Page(){
           </section>}
           </>}
           {verifyError&&<div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{verifyError}</div>}
-          {verifyResult&&<div role="status" className={'rounded-xl border p-3 text-sm '+
+          {verifyResult&&!staffStep&&<div role="status" className={'rounded-xl border p-3 text-sm '+
             (verifyResultKind==='success'?'border-green-200 bg-green-50 text-green-900':
               verifyResultKind==='review'?'border-amber-200 bg-amber-50 text-amber-900':
               'border-slate-200 bg-slate-50 text-slate-800')}>{verifyResult}</div>}
-          <div className="sticky bottom-0 z-10 -mx-5 -mb-5 flex flex-wrap justify-end gap-2 border-t bg-white px-5 py-4 shadow-[0_-6px_12px_rgba(15,23,42,0.05)] sm:-mx-6 sm:px-6">
+          </div>
+          <div className="flex shrink-0 flex-wrap justify-end gap-2 border-t bg-white px-5 py-4 sm:px-6">
             {hostApprovalComplete?
               <>
                 {liveAccessBlocked&&verifyResultKind!=='success'&&<button type="button" className="btn btn-red"
@@ -1620,10 +1635,10 @@ export default function Page(){
             manualMode&&canManualImport?
               <>
                 <button type="button" className="btn" disabled={manualSaving}
-                  onClick={()=>{setManualMode(false);setManualError('');}}>Back</button>
-                <button type="button" className="btn btn-red" disabled={manualSaving||!manualConfirmed||manualCoaches.length===0||hasUnconfirmedEmail||hasUnconfirmedHeadConflict||hasUnconfirmedNoHead||hasMultipleManualHeads}
+                  onClick={()=>setVerifySchool(null)}>Close</button>
+                <button type="button" className="btn btn-red" disabled={manualSaving||!manualConfirmed||manualCoaches.length===0||manualCoaches.some(c=>!c.name.trim()||!c.title.trim())||hasUnconfirmedEmail||hasUnconfirmedHeadConflict||hasUnconfirmedNoHead||hasMultipleManualHeads}
                   onClick={()=>void importManuallyVerifiedStaff()}>
-                  <ShieldCheck size={16}/>{manualSaving?'Importing verified coaches…':'Import '+manualCoaches.length+' verified coaches'}
+                  <ShieldCheck size={16}/>{manualSaving?'Importing verified coaches…':manualCoaches.length?'Import '+manualCoaches.length+' coach'+(manualCoaches.length===1?'':'es'):'Import coaches'}
                 </button>
               </>:
             verifySaved?
@@ -1642,7 +1657,7 @@ export default function Page(){
                 <button type="button" className="btn" disabled={verifySaving} onClick={()=>setVerifySchool(null)}>
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-red" disabled={verifySaving}>
+                <button type="submit" className="btn btn-red" disabled={verifySaving||sourceChecking}>
                   <ShieldCheck size={16}/>{verifySaving?'Saving verification…':
                     verifySchool.status==='blocked'&&verifySchool.reason==='blocked'&&verifyOutcome==='verified'
                       ?'Save source & review coaches':'Save verification'}

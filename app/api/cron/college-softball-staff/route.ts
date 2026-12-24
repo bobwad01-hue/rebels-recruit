@@ -597,9 +597,9 @@ function labelledSoftballCoachingTable(html:string,url:string){
 
 // Staff-directory department pages can contain a single softball section followed
 // by unrelated departments. Only use the table rows after the SOFTBALL divider.
-function softballDepartmentDirectory(html:string,url:string){
+function softballDepartmentDirectory(html:string,url:string,allowGeneral=false){
  const pathname=new URL(url).pathname.toLowerCase();
- if(!/\/staff-directory\/(?:softball-department|department\/softball)/.test(pathname))return [];
+ if(!allowGeneral&&!/\/staff-directory\/(?:softball-department|department\/softball)/.test(pathname))return [];
  // Sidearm's department filter can return a full university directory.
  // Anchor at the explicit Softball department heading, not the page URL.
  const rows=[...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
@@ -607,10 +607,10 @@ function softballDepartmentDirectory(html:string,url:string){
  for(const row of rows){
   const cells=[...row[1].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(m=>m[1]);
   const values=cells.map(c=>clean(c).trim());
-  if(values.some(v=>/^softball$/i.test(v))){inSoftball=true;continue;}
+  if(values.some(v=>/^softball$/i.test(v))&&(!allowGeneral||cells.length===1||/colspan=/i.test(row[1]))){inSoftball=true;continue;}
   if(!inSoftball)continue;
   // A new department heading terminates the softball section.
-  if(cells.length<2){if(values.some(v=>/^[a-z][a-z\s/&-]{2,45}$/i.test(v)))break;continue;}
+  if(cells.length<2||allowGeneral&&/colspan=/i.test(row[1])){if(values.some(v=>/^[a-z][a-z\s/&-]{2,45}$/i.test(v)))break;continue;}
   const name=normalizeCoachName(values[0]),title=values[1];
   if(!plausibleName(name)||!/coach|recruiting coordinator/i.test(title))continue;
   const rr=role(title),parts=name.split(/\s+/);
@@ -624,6 +624,7 @@ function softballDepartmentDirectory(html:string,url:string){
  // Some Sidearm layouts use a heading outside the table. In that case,
  // isolate the first coach table following the Softball heading.
  if(!inSoftball){
+  if(allowGeneral)return [];
   const marker=html.match(/<(?:h[1-6]|div|span|th)\b[^>]*>\s*Softball\s*<\/(?:h[1-6]|div|span|th)>/i);
   if(!marker)return [];
   const tail=html.slice((marker.index||0)+marker[0].length);
@@ -800,6 +801,9 @@ function recoveryHost(value:string|null|undefined){
   return u.hostname.toLowerCase().replace(/^www\./,"");
  }catch{return ""}
 }
+function recoveryDirectoryPath(url:string){
+ try{return /(?:staff[-_]?directory|employee[-_]?directory|athletics\/coaches|athletics\/staff)(?:[\/._-]|$)/i.test(new URL(url).pathname)}catch{return false}
+}
 function recoveryStaffPath(url:string){
  try{return /\/sports\/(?:sball|softball)\/(?:coaches|roster)(?:\/|$)|\/staff-directory\/(?:department\/softball|softball-department)(?:\/|$)/i.test(new URL(url).pathname)}
  catch{return false}
@@ -810,6 +814,8 @@ const officialRecoverySeeds:Record<string,string[]>={
   "Bossier Parish Community College": [
     "https://bpcc.prestosports.com/sports/sball/coaches/index"
   ],
+  "Walla Walla Community College": ["https://warriors.wwcc.edu/"],
+  "Los Angeles Harbor College": ["https://www.lahc.edu/campus-life/athletics"],
   "Cloud County Community College": [
     "https://cloudtbirds.com/staff-directory/softball-department/8",
     "https://cloudtbirds.com/sports/softball/roster"
@@ -892,16 +898,16 @@ async function previewBlockedStaff(collegeId:string){
   if(!url)return;
   const host=recoveryHost(url);
   if(!host||stopped.has(host))return;
-  if(!allowed.has(host)){if(recoveryStaffPath(url)&&leads.size<5)leads.add(url);return;}
+  if(!allowed.has(host)){if(recoveryStaffPath(url)&&leads.size<8)leads.add(url);return;}
   const u=new URL(url);u.hash="";
   if(!seen.has(u.href)&&pending.length<25){seen.add(u.href);pending.push(u.href);}
  };
  // Prefer exact stored official pages and the independent university website.
  for(const seed of seeds)enqueue(seed);
- enqueue(source?.softball_url);enqueue(source?.athletics_url);enqueue(college.website);
+ enqueue(source?.staff_navigation_url);enqueue(source?.staff_url);enqueue(source?.softball_url);enqueue(source?.athletics_url);enqueue(college.website);
  for(const host of allowed){
   if(stopped.has(host))continue;
-  for(const path of ["/sports/softball/coaches","/sports/sball/coaches/index","/staff-directory/department/softball"])
+  for(const path of ["/staff-directory","/sports/softball/coaches","/sports/sball/coaches/index","/staff-directory/department/softball","/athletics/coaches","/athletics"])
    enqueue("https://"+host+path);
  }
  const started=Date.now();
@@ -939,7 +945,10 @@ async function previewBlockedStaff(collegeId:string){
  }
  // An association member directory is a navigation source only. It may link
  // to an independent official athletics website; never import contacts from it.
- if(!pending.length&&college.division==="JC"&&college.state!=="California"&&!/Northwest Athletic Conference/i.test(college.conference||"")){
+ let associationChecked=false;
+ async function discoverAssociation(){
+ if(associationChecked||college.division!=="JC"||college.state==="California"||/Northwest Athletic Conference/i.test(college.conference||""))return;
+ associationChecked=true;
   try{
    if(directoryCache?.restricted&&directoryCache.expires>Date.now())throw new Error("Directory access remains restricted");
    let html=directoryCache&&directoryCache.expires>Date.now()?directoryCache.html:null;
@@ -953,13 +962,16 @@ async function previewBlockedStaff(collegeId:string){
    }
    const found=associationMemberLinks(html,college.name);
    checked.push({url:associationDirectory,result:found.length?"Exact member athletics link found":"No exact member athletics link exposed"});
-   for(const url of found){leads.add(url);const h=recoveryHost(url);if(h&&!stopped.has(h)){allowed.add(h);enqueue(url);}}
+   for(const url of found){leads.add(url);const h=recoveryHost(url);if(h&&!stopped.has(h)){allowed.add(h);enqueue(url);const canonical=new URL(url);canonical.hash="";const index=pending.indexOf(canonical.href);if(index>=0)pending.unshift(...pending.splice(index,1));}}
   }catch{
    directoryCache={html:"",expires:Date.now()+600000,restricted:true};
    checked.push({url:associationDirectory,result:"Association directory could not be read with permitted access"});
   }
  }
- while(pending.length&&checked.length<9&&Date.now()-started<30000){
+ // Reserve a second discovery pass for an independent association member link.
+ while(checked.length<14&&Date.now()-started<36000){
+  if(!associationChecked&&Date.now()-started<24000&&(!pending.length||checked.length>=5)){await discoverAssociation();}
+  if(!pending.length)break;
   const url=pending.shift()!,host=recoveryHost(url);
   if(stopped.has(host))continue;
   try{
@@ -976,14 +988,28 @@ async function previewBlockedStaff(collegeId:string){
    const html=await r.text();
    if(html.length>3500000){checked.push({url,result:"Page too large"});continue;}
    checked.push({url,result:"Accessible official page"});
-   const pageLinks=links(html,url).filter(x=>recoveryStaffPath(x.url)||/softball/i.test(x.text)||/^athletics(?: website)?$/i.test(x.text));
+   const pageLinks=links(html,url).filter(x=>recoveryStaffPath(x.url)||recoveryDirectoryPath(x.url)||/softball/i.test(x.text)||/^(?:explore |visit )?athletics(?: website| site)?$/i.test(x.text));
    // Prioritize real page links; do not guess contact details or traverse arbitrary third parties.
-   for(const link of pageLinks.slice(0,12)){
-    if(recoveryHost(link.url)&&recoveryStaffPath(link.url))leads.add(link.url);
+   for(const link of pageLinks.slice(0,16).reverse()){
+    const linkedHost=recoveryHost(link.url);
+    // Explicit school-site athletics links are authoritative navigation leads.
+    // Other cross-domain links remain manual leads; never fetch private or blocked destinations.
+    if(linkedHost&&sameHost(url,college.website||"")&&/^(?:explore |visit )?athletics(?: website| site)?$/i.test(link.text)){
+      allowed.add(linkedHost);leads.add(link.url);
+    }
+    if(linkedHost&&(recoveryStaffPath(link.url)||recoveryDirectoryPath(link.url)))leads.add(link.url);
     enqueue(link.url);
+    const canonical=(()=>{try{const u=new URL(link.url);u.hash="";return u.href}catch{return ""}})();
+    const index=pending.indexOf(canonical);
+    if(index>=0)pending.unshift(...pending.splice(index,1));
    }
-   if(!recoveryStaffPath(url))continue;
-   const assessed=assessStaffCandidates(parseOfficialStaff(html,url,college.name));
+   // A general athletics/employee directory must be explicitly scoped to softball;
+   // never accept the generic parser's unscoped coach rows on a multi-sport page.
+   const dedicated=recoveryStaffPath(url)&&!(/\/roster\/coaches\//i.test(new URL(url).pathname));
+   if(!dedicated&&!recoveryDirectoryPath(url))continue;
+   const parsed=dedicated?parseOfficialStaff(html,url,college.name):
+     [...softballDepartmentDirectory(html,url,true),...labelledSoftballCoachingTable(html,url)];
+   const assessed=assessStaffCandidates(parsed);
    if(assessed.issue)continue;
    const coaches=assessed.coaches.map((x:any)=>{
     const name=x.first_name+" "+x.last_name;
