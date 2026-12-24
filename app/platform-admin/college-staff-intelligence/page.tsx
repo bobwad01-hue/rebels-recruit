@@ -40,7 +40,7 @@ type QualityDiagnostic={college_id:string;name:string;source_url:string|null;sta
   head_count:number;coaches:{name:string;title:string;role:string;has_email:boolean;has_bio:boolean}[]};
 
 type ManualCoach={name:string;title:string;role:string;email:string;phone?:string;email_source_confirmed:boolean;head_coach_override_confirmed:boolean};
-type SourceCandidate={source_url:string;coaches:Array<{name:string;title:string;role:string;email:string;phone:string;comparison:string}>;missing_existing:string[]};
+type SourceCandidate={source_url:string;partial_directory?:boolean;coaches:Array<{name:string;title:string;role:string;email:string;phone:string;comparison:string}>;missing_existing:string[]};
 type SourcePreview={status:string;message:string;candidates:SourceCandidate[];checked:Array<{url:string;result:string}>;leads?:string[]};
 function normalizedCoachName(value:string){
   return value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
@@ -143,6 +143,7 @@ export default function Page(){
   const [diagnosticError,setDiagnosticError]=useState('');
   const [verifySchool,setVerifySchool]=useState<Exception|null>(null);
   const [verifyUrl,setVerifyUrl]=useState('');
+  const [manualUrlOpen,setManualUrlOpen]=useState(false);
   const [verifyOutcome,setVerifyOutcome]=useState('verified');
   const [verifyHead,setVerifyHead]=useState('');
   const [verifyNotes,setVerifyNotes]=useState('');
@@ -303,7 +304,7 @@ export default function Page(){
     try{return /\/sports\/(?:sball|softball)\/(?:coaches|roster)(?:\/|$)|\/staff-directory(?:\/|$)|\/athletics\/coaches(?:\/|$)/i.test(new URL(url).pathname)}catch{return false}
   }
   function openVerify(school:Exception,suggestion?:QualityDiagnostic){
-    setVerifySchool(school);setSourceError('');setPasteStaff('');
+    setVerifySchool(school);setSourceError('');setPasteStaff('');setManualUrlOpen(false);
     // An inspection is a read-only parser preview, not an approval. Prefill the
     // inspected source to save typing; the Super Owner still opens and confirms it.
     const candidate=suggestion?.source_url?.startsWith('https://')
@@ -314,7 +315,9 @@ export default function Page(){
     // A saved human-reviewed source takes precedence over any stale parser preview.
     const preview=sourcePreviews[school.college_id];
     const lead=preview?.candidates[0]?.source_url||preview?.leads?.find(isCoachingLead);
-    const initialUrl=school.verification?.source_url||preferred||lead||navigation||school.staff_url||school.softball_url||'';
+    const accessBlocked=school.status==='blocked'&&school.reason==='blocked';
+    const savedStaff=school.verification?.source_url||preferred||lead||navigation||school.staff_url||'';
+    const initialUrl=accessBlocked?(school.verification?.source_url||preferred||lead||[navigation,school.staff_url].find(u=>u&&isCoachingLead(u))||''):(savedStaff||school.softball_url||'');
     setVerifyUrl(initialUrl);
     const sequence=++sourceReviewSequence.current;
     if(school.status==='blocked'&&school.reason==='blocked'&&!preview&&!sourceBatch&&!sourceChecking){
@@ -347,6 +350,7 @@ export default function Page(){
   async function saveVerification(event:React.FormEvent<HTMLFormElement>){
     event.preventDefault();
     if(!verifySchool||verifySaving||verifySaved||sourceChecking)return;
+    if(verifyOutcome==='verified'&&!verifyUrl.trim()){setVerifyError('No official staff source selected.');return;}
     if(verifyOutcome!=='inactive_program'&&(running||busy||diagnosing||enriching||backfillRunning||recoveryRunning)){
       setVerifyError('Another pipeline task is running. Finish or stop it before saving this verification.');
       return;
@@ -750,6 +754,7 @@ export default function Page(){
     verifyUrl===activeVerification.source_url);
   const activeSourcePreview=verifySchool?sourcePreviews[verifySchool.college_id]:undefined;
   const staffStep=canManualImport&&manualMode;
+  const sourceUnresolved=Boolean(verifySchool?.status==='blocked'&&verifySchool.reason==='blocked'&&!verifyUrl&&!manualUrlOpen&&!verifySaved);
   useEffect(()=>{reviewBody.current?.scrollTo({top:0});},[staffStep,verifySchool?.college_id,verifyResultKind]);
 
   const manualEmailHosts=[...(verifySchool?.email_hosts||[]),sourceHost(verifyUrl)].filter(Boolean);
@@ -1142,7 +1147,7 @@ export default function Page(){
           {[...accessBlockedSchools].sort((a,b)=>Number(sourcePreviews[b.college_id]?.status==='candidate')-Number(sourcePreviews[a.college_id]?.status==='candidate')).map(s=><div key={s.college_id} className="flex min-w-0 items-center justify-between gap-3 border-b border-slate-200 py-3">
             <div className="min-w-0">
               <p className="font-bold text-slate-950">{s.name}</p>
-              <p className="mt-1 text-xs text-slate-500">{sourcePreviews[s.college_id]?.status==='candidate'?'Alternative official staff found · ready to review':sourcePreviews[s.college_id]?.status==='source_found'?'Official source found · review link':sourcePreviews[s.college_id]?.status==='no_source'?'No independent source found · search needed':sourcePreviews[s.college_id]?.status==='manual'?'Sources checked · manual extraction needed':sourcePreviews[s.college_id]?'Recovery '+sourcePreviews[s.college_id].status:s.verification?.outcome==='verified'?'Official source saved · staff review needed':'Website denied automated access'}</p>
+              <p className="mt-1 text-xs text-slate-500">{sourcePreviews[s.college_id]?.status==='candidate'?'Alternative official staff found · ready to review':sourcePreviews[s.college_id]?.status==='source_found'?'Staff-page lead found · review link':sourcePreviews[s.college_id]?.status==='navigation_found'?'Athletics website found · staff page not located':sourcePreviews[s.college_id]?.status==='no_source'?'No independent source found · search needed':sourcePreviews[s.college_id]?.status==='manual'?'Sources checked · manual extraction needed':sourcePreviews[s.college_id]?'Recovery '+sourcePreviews[s.college_id].status:s.verification?.outcome==='verified'?'Official source saved · staff review needed':'Website denied automated access'}</p>
             </div>
             <button type="button" className="btn shrink-0" disabled={running||busy||diagnosing||verifySaving||manualSaving||hostApproving}
               onClick={()=>openVerify(s)}>Review staff <ArrowRight size={14}/></button>
@@ -1412,39 +1417,44 @@ export default function Page(){
               </div>
               {sourceError&&<p className="mt-2 text-red-700" role="alert">{sourceError}</p>}
               {activeSourcePreview&&<div className="mt-2 space-y-2" role="status">
-                <p className="text-slate-600">{activeSourcePreview.candidates.length?'Choose an official listing to review the extracted coaches.':activeSourcePreview.message}</p>
+                <p className="text-slate-600">{activeSourcePreview.candidates.length?'Staff records are ready for review. The source is selected automatically.':activeSourcePreview.message}</p>
                 {activeSourcePreview.candidates.map(candidate=><div key={candidate.source_url} className="border-b pb-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <a className="min-w-0 break-all font-semibold text-blue-700 underline" href={candidate.source_url} target="_blank" rel="noopener noreferrer">Open coaching listing <ExternalLink size={12} className="inline"/></a>
                     <button type="button" className="btn" disabled={verifySaved||verifySaving||verifyUrl===candidate.source_url} onClick={()=>{setVerifyUrl(candidate.source_url);setVerifyOutcome('verified');setVerifyConfirmed(false);setVerifyError('');}}>{verifyUrl===candidate.source_url?'Selected':'Use source'}</button>
                   </div>
                   {candidate.coaches.map(c=><p className="mt-1 text-xs" key={c.name}><strong>{c.name}</strong> · {c.title} · {c.email||'No email listed'}{c.phone?' · '+c.phone:''}</p>)}
+                  {candidate.partial_directory&&<p className="mt-1 text-xs text-amber-800">Directory evidence may list only some coaches. Confirm the current staff before importing.</p>}
                   {candidate.missing_existing.length>0&&<p className="mt-2 text-xs">Not listed: {candidate.missing_existing.join(', ')}. Existing records will not be removed.</p>}
                 </div>)}
                 {activeSourcePreview.leads?.filter(url=>!activeSourcePreview.candidates.some(c=>c.source_url===url)&&url!==verifyUrl).map(url=><div key={url} className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <a href={url} className="min-w-0 break-all text-blue-700 underline" target="_blank" rel="noopener noreferrer">{url} <ExternalLink size={12} className="inline"/></a>
+                  <a href={url} className="min-w-0 break-all text-blue-700 underline" target="_blank" rel="noopener noreferrer">{isCoachingLead(url)?'Open staff-page lead':'Open athletics website'} <span className="text-slate-500">({sourceHost(url)})</span> <ExternalLink size={12} className="inline"/></a>
                   {isCoachingLead(url)&&<button type="button" className="btn" disabled={verifySaved||verifySaving} onClick={()=>{setVerifyUrl(url);setVerifyOutcome('verified');setVerifyConfirmed(false);setVerifyError('');}}>Use source</button>}
                 </div>)}
                 <details className="text-xs text-slate-500"><summary className="cursor-pointer">Checked sources ({activeSourcePreview.checked.length})</summary>{activeSourcePreview.checked.map((item,i)=><p key={i} className="break-all">{item.url}: {item.result}</p>)}</details>
               </div>}
             </section>}
           {verifyError&&<div role="alert" className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-900">{verifyError}</div>}
-          <div>
-            <label htmlFor="verify-url" className="mb-1 block text-sm font-bold">Official softball coaching page URL</label>
-            <input id="verify-url" type="url" autoFocus required={verifyOutcome==='verified'} value={verifyUrl}
-              onChange={e=>{setVerifyUrl(e.target.value);setVerifyConfirmed(false);setVerifyResult('');}}
-              placeholder="https://schoolathletics.edu/sports/softball/coaches" className="input w-full" disabled={verifySaving||verifySaved}/>
+          {sourceUnresolved?<div className="space-y-2">
+            <p className="text-sm text-slate-600">{sourceChecking?'Searching official sources.':'No coaching staff source is ready to verify. Skip this school without changing its records.'}</p>
+            <button type="button" className="text-sm font-semibold text-slate-700 underline" onClick={()=>setManualUrlOpen(true)}>Enter source manually or change status</button>
+          </div>:<div>
+            <label htmlFor="verify-url" className="mb-1 block text-sm font-bold">Official softball staff source</label>
+            {verifyUrl.startsWith('https://')&&!manualUrlOpen&&verifySchool.status==='blocked'?
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <a href={verifyUrl} target="_blank" rel="noopener noreferrer" className="min-w-0 break-all text-sm font-semibold text-blue-700 underline">{verifyUrl} <ExternalLink size={12} className="inline"/></a>
+                <button type="button" className="text-xs font-semibold text-slate-600 underline" disabled={verifySaving||verifySaved} onClick={()=>setManualUrlOpen(true)}>Change source</button>
+              </div>:
+              <input id="verify-url" type="url" required={verifyOutcome==='verified'} value={verifyUrl}
+                onChange={e=>{setVerifyUrl(e.target.value);setVerifyConfirmed(false);setVerifyResult('');}}
+                placeholder="https://schoolathletics.edu/sports/softball/coaches" className="input w-full" disabled={verifySaving||verifySaved}/>}
             <div className="mt-2 flex flex-wrap gap-4 text-xs">
-              {verifyUrl.startsWith('https://')&&<a href={verifyUrl} target="_blank" rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-semibold text-blue-700 underline">Open entered URL <ExternalLink size={12}/></a>}
-              <a href={'https://www.google.com/search?q='+encodeURIComponent(verifySchool.name+' softball coaches official athletics')}
-                target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-blue-700 underline">
-                Find official page <ExternalLink size={12}/></a>
+              {manualUrlOpen&&verifyUrl.startsWith('https://')&&<a href={verifyUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-blue-700 underline">Open entered URL <ExternalLink size={12}/></a>}
+              {(manualUrlOpen||verifySchool.status!=='blocked')&&<a href={'https://www.google.com/search?q='+encodeURIComponent(verifySchool.name+' softball coaches official athletics')}
+                target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-blue-700 underline">Find official page <ExternalLink size={12}/></a>}
             </div>
-            {verifyUrl.includes('#')&&<p className="mt-2 text-xs text-slate-600">
-              RLTNL keeps this # section link for opening the coaching section. The importer fetches the same page without the # anchor.
-            </p>}
-          </div>
+          </div>}
+          {!sourceUnresolved&&<>
           {diagnostics.some(x=>x.college_id===verifySchool.college_id)&&
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
               <div className="font-bold text-slate-900">Read-only coaching preview · not yet verified</div>
@@ -1487,9 +1497,10 @@ export default function Page(){
               disabled={verifySaving||verifySaved} aria-invalid={Boolean(verifyError&&!verifyConfirmed)}
               className="mt-1"/>
             <span>{verifyOutcome==='verified'
-              ?'I checked this school’s official athletics or university source and confirm this URL is for its softball coaching staff.'
+              ?'I checked this school’s official athletics or university source and confirm this source lists its softball coaching staff.'
               :'I checked an official school source indicating this softball program is inactive.'}</span>
           </label>}
+          </>}
           </>}
           {canManualImport&&<section>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1501,6 +1512,7 @@ export default function Page(){
             </div>
             {manualMode&&<>
               <p className="mt-2 text-sm text-slate-600">{manualCoaches.length?'Review the staff below against the official page.':'Automated extraction could not finish. Paste the official listing once or add coach records manually.'}</p>
+              {activeSourcePreview?.candidates.some(c=>c.source_url===verifyUrl&&c.partial_directory)&&<p className="mt-1 text-xs text-amber-800">This directory may list only part of the coaching staff. Review the listed coaches; existing records will not be removed.</p>}
               <details className="mt-4 border-b pb-4" open={manualCoaches.length===0||undefined}>
                 <summary className="cursor-pointer text-sm font-semibold">Paste staff listing (fallback)</summary>
                 <div className="mt-2">
@@ -1640,6 +1652,14 @@ export default function Page(){
                   onClick={()=>void importManuallyVerifiedStaff()}>
                   <ShieldCheck size={16}/>{manualSaving?'Importing verified coaches…':manualCoaches.length?'Import '+manualCoaches.length+' coach'+(manualCoaches.length===1?'':'es'):'Import coaches'}
                 </button>
+              </>:
+            sourceUnresolved?
+              <>
+                <button type="button" className="btn" onClick={()=>setVerifySchool(null)}>Close</button>
+                <button type="button" className="btn btn-red" disabled={sourceChecking} onClick={()=>{
+                  const i=accessBlockedSchools.findIndex(s=>s.college_id===verifySchool.college_id);
+                  const next=accessBlockedSchools[i+1];if(next)openVerify(next);else setVerifySchool(null);
+                }}>Skip school <ArrowRight size={15}/></button>
               </>:
             verifySaved?
               <>
