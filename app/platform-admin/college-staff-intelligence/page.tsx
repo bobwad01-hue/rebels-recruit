@@ -659,7 +659,7 @@ export default function Page(){
       const missing=results.filter((x:{status:string})=>x.status==='no_email').length;
       const failed=results.filter((x:{status:string})=>x.status==='error'||x.status==='blocked').length;
       setMessage(data.processed
-        ?'Contact-only check complete: '+enriched+' coach profiles enriched, '+missing+' without published email, '+failed+' need review. '+(data.pending||0)+' still queued. Existing contact fields were preserved.'
+        ?'Contact-only check complete: '+enriched+' coach profiles enriched, '+missing+' with no new published contact, '+failed+' need review. '+(data.pending||0)+' still queued. Existing contact fields were preserved.'
         :'No coach profiles are currently queued for contact enrichment.');
       await load();
     }catch(e){setError(e instanceof Error?e.message:'Could not enrich coach contacts');}
@@ -1186,7 +1186,7 @@ export default function Page(){
       {attentionRecoverySchools.length>0&&<div className="border-b border-blue-200 bg-blue-50 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h3 className="font-black text-slate-950">Recover coaching staff</h3>
-            <p className="mt-1 text-sm text-slate-700">{attentionRecoverySchools.length} schools · {accessBlockedSchools.length} access blocked · {readyRecoverySchools.length} ready for review · {examinedRecoverySchools.length} checked</p><p className="mt-1 text-xs text-slate-600">{attentionRecoverySchools.filter(s=>s.active_coach_count===0).length} without active coaches · {attentionRecoverySchools.filter(s=>(s.active_coach_count||0)>0).length} with existing coaches, staff review pending</p>
+            <p className="mt-1 text-sm text-slate-700">{attentionRecoverySchools.length} schools · {accessBlockedSchools.length} access blocked · {readyRecoverySchools.length} ready for review · {examinedRecoverySchools.length} checked</p><p className="mt-1 text-xs text-slate-600">{attentionRecoverySchools.filter(s=>s.active_coach_count===0).length} without active coaches · {attentionRecoverySchools.filter(s=>(s.active_coach_count||0)>0).length} with existing coaches, staff review pending</p>{previewDivision===division&&<p className="mt-1 text-xs text-slate-600">{attentionRecoverySchools.filter(s=>sourcePreviews[s.college_id]?.status==='source_found').length} staff page leads · {attentionRecoverySchools.filter(s=>sourcePreviews[s.college_id]?.status==='navigation_found').length} athletics website leads · {attentionRecoverySchools.filter(s=>['manual','no_source','error'].includes(sourcePreviews[s.college_id]?.status||'')).length} unresolved source checks</p>}
             <p className="mt-1 text-xs text-slate-600">Scans review and access-blocked schools in this division. Drafts are saved; no coach records change until approved.</p></div>
           <div className="flex flex-wrap gap-2">
             <button type="button" className="btn btn-red" disabled={sourceBatch||sourceChecking||running||busy||diagnosing||verifySaving||previewDivision!==division}
