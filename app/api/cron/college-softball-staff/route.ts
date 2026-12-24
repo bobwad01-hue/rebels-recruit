@@ -806,7 +806,7 @@ function recoveryDirectoryPath(url:string){
 }
 function isOfficialAthleticsNavigation(text:string,url:string){
  const label=text.trim();
- return /^(?:(?:official|explore|visit)\s+)?(?:[\w’'&-]+\s+){0,4}athletics?(?:\s+(?:web\s?site|site|page))?$/i.test(label)||
+ return /^(?:athletic department|intercollegiate athletics|athletics home|athletics website|visit athletics website|go to athletics website)$/i.test(label)|| /^(?:(?:official|explore|visit)\s+)?(?:[\w’'&-]+\s+){0,4}athletics?(?:\s+(?:web\s?site|site|page))?$/i.test(label)||
  /^softball$/i.test(label)&&/\/sports\/(?:softball|sball)(?:\/|$)/i.test(url);
 }
 function sourceNotFound(html:string){
@@ -1212,7 +1212,7 @@ export async function POST(req:NextRequest){
    if(!ownerOk)return NextResponse.json({error:"Super Owner access required"},{status:403});
    const div=String(body.division||"");
    if(!["JC","NAIA","NCAA D1","NCAA D2","NCAA D3"].includes(div))return NextResponse.json({previews:{}});
-   const {data,error}=await supabase.from("college_staff_recovery_previews").select("college_id,result,checked_at,colleges!inner(division)").eq("colleges.division",div).gte("checked_at",new Date(Date.now()-7*86400000).toISOString()).limit(1000);
+   const {data,error}=await supabase.from("college_staff_recovery_previews").select("college_id,result,checked_at,colleges!inner(division)").eq("colleges.division",div).limit(1000);
    if(error)return NextResponse.json({error:"Could not load saved recovery previews"},{status:500});
    return NextResponse.json({previews:Object.fromEntries((data||[]).map((x:any)=>[x.college_id,{...x.result,checked_at:x.checked_at}]))},{headers:{"Cache-Control":"private, no-store"}});
  }
