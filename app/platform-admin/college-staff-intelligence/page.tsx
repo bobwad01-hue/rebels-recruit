@@ -931,6 +931,7 @@ export default function Page(){
   return <AppShell><main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 md:px-8">
     <PageHeader eyebrow="PLATFORM ADMIN" title="College Staff Intelligence"
       subtitle="Official-source ingestion, coaching staff coverage and cleanup across college softball."/>
+    <div className="mt-3"><a className="text-sm font-semibold text-red-700 underline hover:text-red-900" href="/platform-admin/coach-directory/missing-emails">Manage coaches missing emails</a></div>
     <div className="mt-6 flex flex-wrap items-center gap-3">
       <label htmlFor="division" className="text-xs font-black uppercase text-slate-500">Division</label>
       <select id="division" className="input w-full max-w-52" value={division} disabled={running||busy||diagnosing||verifySaving||sourceBatch||sourceChecking||batchBusy}
