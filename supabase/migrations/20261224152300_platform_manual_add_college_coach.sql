@@ -68,5 +68,6 @@ begin
  end if;
  return new;
 end; $$;
+drop trigger if exists aa_protect_manually_verified_coach on public.college_coaches;
 create trigger aa_protect_manually_verified_coach before update on public.college_coaches for each row execute function public.protect_manually_verified_coach();
 commit;
