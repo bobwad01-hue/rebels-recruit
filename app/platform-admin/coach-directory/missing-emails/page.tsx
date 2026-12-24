@@ -38,7 +38,7 @@ export default function MissingEmailsPage(){
  const filtersDisabled=saving||Boolean(editing);
  return <AppShell><main className="mx-auto max-w-[1400px] px-5 py-6 md:px-8">
   <PageHeader eyebrow="PLATFORM ADMIN" title="Coach Directory" subtitle="Manage official college coaching records across all divisions."/>
-  <nav aria-label="Coach Directory views" className="mt-5 flex gap-5 border-b border-slate-200 text-sm font-bold"><Link className="px-1 pb-3 text-slate-600 hover:text-red-700" href="/platform-admin/coach-directory">All coaches</Link><span aria-current="page" className="border-b-2 border-red-600 px-1 pb-3 text-red-700">Missing emails</span></nav>
+  <nav aria-label="Coach Directory views" className="mt-5 flex flex-wrap gap-x-5 gap-y-2 border-b border-slate-200 text-sm font-bold"><Link className="px-1 pb-3 text-slate-600 hover:text-red-700" href="/platform-admin/coach-directory">All coaches</Link><span aria-current="page" className="border-b-2 border-red-600 px-1 pb-3 text-red-700">Missing emails</span><Link className="px-1 pb-3 text-slate-600 hover:text-red-700" href="/platform-admin/coach-directory/schools-missing-coaches">Schools missing coaches</Link></nav>
   <div className="mt-6 flex flex-wrap items-start justify-between gap-3">
    <div><h2 className="text-xl font-black">Coaches missing emails</h2><p className="mt-1 text-sm text-slate-600">Add verified email addresses for active coaches already in the directory. Saved coaches automatically leave this list.</p></div>
    <button type="button" className="btn" disabled={filtersDisabled||loading} onClick={()=>setRevision(v=>v+1)}>Refresh</button>
