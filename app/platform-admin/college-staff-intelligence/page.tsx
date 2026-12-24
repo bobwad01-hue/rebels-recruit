@@ -3,6 +3,7 @@
 import {useCallback,useEffect,useRef,useState} from 'react';
 import AppShell from '@/components/AppShell';
 import PageHeader from '@/components/PageHeader';
+import AddCollegeCoachModal from '@/components/AddCollegeCoachModal';
 import {AlertCircle,ArrowRight,CheckCircle2,ChevronDown,ExternalLink,Play,RefreshCw,Square,ShieldCheck,X} from 'lucide-react';
 
 const opts=[['all','All Divisions'],['NCAA D1','D1'],['NCAA D2','D2'],['NCAA D3','D3'],['NAIA','NAIA'],['JC','JUCO']];
@@ -15,7 +16,7 @@ type Verification={outcome:'verified'|'incorrect_source'|'unable_to_verify'|'ina
   source_url:string|null;head_coach_name:string|null;notes:string|null;verified_by_user_id:string;
   verified_at:string;recheck_status:string;recheck_message:string|null;rechecked_at:string|null};
 type Exception={college_id:string;name:string;status:string;reason:string;last_error:string|null;
-  attempts:number;updated_at:string;staff_url:string|null;staff_navigation_url:string|null;
+  active_coach_count?:number;attempts:number;updated_at:string;staff_url:string|null;staff_navigation_url:string|null;
   softball_url:string|null;email_hosts:string[];verification:Verification|null};
 type Cleanup={division:string;exceptions:Exception[];summary:Record<string,number>};
 type HostEvidence={verified:boolean;school_website:string;athletics_host:string;
@@ -112,6 +113,8 @@ const errorLabel=(r:string)=>({
 export default function Page(){
   const [d,setD]=useState<any>(null);
   const [division,setDivision]=useState('NCAA D2');
+  const currentDivision=useRef(division);
+  const [addSchool,setAddSchool]=useState<{id:string;name:string}|null>(null);
   const [divisionRun,setDivisionRun]=useState<{status:string;last_error?:string|null;updated_at?:string}|null>(null);
   const [divisionActionBusy,setDivisionActionBusy]=useState(false);
   const [cleanup,setCleanup]=useState<Cleanup|null>(null);
@@ -157,9 +160,10 @@ export default function Page(){
   const [verifyResult,setVerifyResult]=useState('');
   const [verifyResultKind,setVerifyResultKind]=useState<'success'|'review'|'queued'>('queued');
   const [sourcePreviews,setSourcePreviews]=useState<Record<string,SourcePreview>>({});
+  const [previewDivision,setPreviewDivision]=useState('');
   const [sourceChecking,setSourceChecking]=useState(false);
   const [sourceBatch,setSourceBatch]=useState(false);
-  const [sourceProgress,setSourceProgress]=useState({done:0,total:0,ready:0});
+  const [sourceProgress,setSourceProgress]=useState({division:'',done:0,total:0,ready:0});
   const [sourceError,setSourceError]=useState('');
   const sourceStop=useRef(false);
   const sourceReviewSequence=useRef(0);
@@ -185,13 +189,16 @@ export default function Page(){
     try{
       const response=await fetch('/api/platform/college-staff-intelligence/status?division='+encodeURIComponent(division),{cache:'no-store'});
       if(!response.ok) throw new Error('Could not load ingestion status');
-      setD(await response.json());
+      const statusData=await response.json();
+      if(currentDivision.current!==division)return;
+      setD(statusData);
       if(division!=='all'){
         const r=await fetch('/api/platform/college-staff-intelligence/cleanup?division='+encodeURIComponent(division),{cache:'no-store'});
         if(!r.ok) throw new Error('Could not load cleanup workbench');
-        setCleanup(await r.json());
+        const cleanupData=await r.json();
+        if(currentDivision.current===division)setCleanup(cleanupData);
       }else setCleanup(null);
-    }catch(e){setError(e instanceof Error?e.message:'Could not load status');}
+    }catch(e){if(currentDivision.current===division)setError(e instanceof Error?e.message:'Could not load status');}
   },[division]);
   useEffect(()=>{void load();const timer=window.setInterval(()=>{void load()},15000);return()=>window.clearInterval(timer)},[load]);
   const loadDivisionRun=useCallback(async()=>{
@@ -199,7 +206,7 @@ export default function Page(){
     try{
       const r=await fetch('/api/platform/college-staff-intelligence/division-import/status?division='+encodeURIComponent(division),{cache:'no-store'});
       const data=await r.json();
-      if(r.ok)setDivisionRun(data);
+      if(r.ok&&currentDivision.current===division)setDivisionRun(data);
     }catch{}
   },[division]);
   useEffect(()=>{void loadDivisionRun();const id=window.setInterval(()=>void loadDivisionRun(),15000);return()=>window.clearInterval(id)},[loadDivisionRun]);
@@ -287,7 +294,7 @@ export default function Page(){
       body:JSON.stringify({recovery_previews:true,division})}).then(async r=>{
       if(!r.ok)throw new Error('Saved recovery results could not be loaded');
       const data=await r.json();
-      if(!cancelled)setSourcePreviews(previous=>({...data.previews,...previous}));
+      if(!cancelled){setPreviewDivision(division);setSourcePreviews(previous=>{const merged={...previous};for(const [id,preview] of Object.entries(data.previews||{}) as [string,SourcePreview][]){if(!merged[id]?.checked_at||Date.parse(preview.checked_at||'')>=Date.parse(merged[id].checked_at||''))merged[id]=preview;}return merged;});}
     }).catch(()=>{if(!cancelled)setSourceError('Saved recovery results could not be loaded. You can still scan schools.')});
     return()=>{cancelled=true;sourceStop.current=true;};
   },[division]);
@@ -314,13 +321,13 @@ export default function Page(){
     finally{setSourceChecking(false)}
   }
   async function scanAttentionSources(){
-    if(sourceBatch||sourceChecking)return;
+    if(sourceBatch||sourceChecking||previewDivision!==division)return;
     // Resume the current division without repeating recently checked schools.
-    const schools=attentionRecoverySchools.filter(s=>!sourcePreviews[s.college_id]?.checked_at||
-      Date.now()-Date.parse(sourcePreviews[s.college_id].checked_at!)>86400000);
+    const schools=attentionRecoverySchools.filter(s=>sourcePreviews[s.college_id]?.status!=='candidate'&&(!sourcePreviews[s.college_id]?.checked_at||
+      Date.now()-Date.parse(sourcePreviews[s.college_id].checked_at!)>86400000));
     const work=schools.length?schools:attentionRecoverySchools.filter(s=>sourcePreviews[s.college_id]?.status!=='candidate');
     setSourceBatch(true);sourceStop.current=false;setSourceError('');
-    setSourceProgress({done:0,total:work.length,ready:0});
+    setSourceProgress({division,done:0,total:work.length,ready:0});
     let index=0;
     async function worker(){
       while(!sourceStop.current&&index<work.length){
@@ -652,7 +659,7 @@ export default function Page(){
       const missing=results.filter((x:{status:string})=>x.status==='no_email').length;
       const failed=results.filter((x:{status:string})=>x.status==='error'||x.status==='blocked').length;
       setMessage(data.processed
-        ?'Contact-only check complete: '+enriched+' coach profiles enriched, '+missing+' without published email, '+failed+' need review. '+(data.pending||0)+' still queued. Existing contact fields were preserved.'
+        ?'Contact-only check complete: '+enriched+' coach profiles enriched, '+missing+' with no new published contact, '+failed+' need review. '+(data.pending||0)+' still queued. Existing contact fields were preserved.'
         :'No coach profiles are currently queued for contact enrichment.');
       await load();
     }catch(e){setError(e instanceof Error?e.message:'Could not enrich coach contacts');}
@@ -869,7 +876,7 @@ export default function Page(){
     <div className="mt-6 flex flex-wrap items-center gap-3">
       <label htmlFor="division" className="text-xs font-black uppercase text-slate-500">Division</label>
       <select id="division" className="input w-full max-w-52" value={division} disabled={running||busy||diagnosing||verifySaving||sourceBatch||sourceChecking}
-        onChange={e=>{diagnoseStop.current=true;setDiagnostics([]);setDiagnosticTotal(0);setDiagnosticError('');setDivision(e.target.value);setD(null);setCleanup(null);setExpanded(false);setFilter('auto');setGroup('all');setMessage('');setError('');}}>
+        onChange={e=>{diagnoseStop.current=true;setDiagnostics([]);setDiagnosticTotal(0);setDiagnosticError('');currentDivision.current=e.target.value;setDivision(e.target.value);setDivisionRun(null);setPreviewDivision('');setSourceError('');setVerifySchool(null);setD(null);setCleanup(null);setExpanded(false);setFilter('auto');setGroup('all');setMessage('');setError('');}}>
         {opts.map(([v,l])=><option value={v} key={v}>{l}</option>)}
       </select>
       {division!=='all'&&<a href="#college-staff-cleanup" className="btn btn-red ml-auto">
@@ -1179,17 +1186,17 @@ export default function Page(){
       {attentionRecoverySchools.length>0&&<div className="border-b border-blue-200 bg-blue-50 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h3 className="font-black text-slate-950">Recover coaching staff</h3>
-            <p className="mt-1 text-sm text-slate-700">{attentionRecoverySchools.length} schools · {accessBlockedSchools.length} access blocked · {readyRecoverySchools.length} ready for review · {examinedRecoverySchools.length} checked</p>
+            <p className="mt-1 text-sm text-slate-700">{attentionRecoverySchools.length} schools · {accessBlockedSchools.length} access blocked · {readyRecoverySchools.length} ready for review · {examinedRecoverySchools.length} checked</p><p className="mt-1 text-xs text-slate-600">{attentionRecoverySchools.filter(s=>s.active_coach_count===0).length} without active coaches · {attentionRecoverySchools.filter(s=>(s.active_coach_count||0)>0).length} with existing coaches, staff review pending</p>{previewDivision===division&&<p className="mt-1 text-xs text-slate-600">{attentionRecoverySchools.filter(s=>sourcePreviews[s.college_id]?.status==='source_found').length} staff page leads · {attentionRecoverySchools.filter(s=>sourcePreviews[s.college_id]?.status==='navigation_found').length} athletics website leads · {attentionRecoverySchools.filter(s=>['manual','no_source','error'].includes(sourcePreviews[s.college_id]?.status||'')).length} unresolved source checks</p>}
             <p className="mt-1 text-xs text-slate-600">Scans review and access-blocked schools in this division. Drafts are saved; no coach records change until approved.</p></div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn btn-red" disabled={sourceBatch||sourceChecking||running||busy||diagnosing||verifySaving}
+            <button type="button" className="btn btn-red" disabled={sourceBatch||sourceChecking||running||busy||diagnosing||verifySaving||previewDivision!==division}
               onClick={()=>void scanAttentionSources()}>{sourceBatch?'Scanning…':examinedRecoverySchools.length===attentionRecoverySchools.length?'Rescan unresolved':'Scan schools requiring attention'}</button>
             {sourceBatch&&<button type="button" className="btn" onClick={()=>{sourceStop.current=true;}}>Pause scan</button>}
             <button type="button" className="btn" disabled={!readyRecoverySchools.length||running||busy||diagnosing||verifySaving||manualSaving||hostApproving}
               onClick={()=>{setSkippedRecoveryIds(new Set());openVerify(readyRecoverySchools[0]);}}>Review next ready school <ArrowRight size={15}/></button>
           </div>
         </div>
-        {sourceProgress.total>0&&<p className="mt-3 text-sm font-semibold" role="status">{sourceBatch?'Scanning':'Scan stopped or completed'}: {sourceProgress.done} / {sourceProgress.total} checked · {sourceProgress.ready} with coach drafts</p>}
+        {sourceBatch&&sourceProgress.division===division&&sourceProgress.total>0&&<p className="mt-3 text-sm font-semibold" role="status">Scanning: {sourceProgress.done} / {sourceProgress.total} checked · {sourceProgress.ready} with coach drafts</p>}
         {sourceError&&<p role="alert" className="mt-2 text-sm text-red-700">{sourceError}</p>}
       </div>}
       {(inactiveBlockedSchools.length>0||otherBlockedSchools.length>0)&&<div className="border-b p-5 sm:p-6">
@@ -1322,7 +1329,7 @@ export default function Page(){
           </thead>
           <tbody className="divide-y">{shown.map(x=><tr key={x.college_id} className="hover:bg-slate-50/80">
             <td className="px-5 py-3">
-              <div className="font-bold">{x.name}</div>
+              <div className="font-bold">{x.name}</div>{typeof x.active_coach_count==='number'&&<div className="mt-1 text-xs text-slate-600">{x.active_coach_count===0?'No active coaches':x.active_coach_count+' active coach records'}</div>}
               <div className="mt-1 text-xs text-slate-500">{sourcePreviews[x.college_id]?.status==='candidate'?'Staff found · ready to review':sourcePreviews[x.college_id]?.status==='source_found'?'Source located · staff not extracted':sourcePreviews[x.college_id]?.checked_at?'Checked · unresolved':x.status}</div>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <button type="button" disabled={running||busy||diagnosing||verifySaving}
@@ -1332,7 +1339,7 @@ export default function Page(){
                 </button>
                 <details className="relative inline-block text-left">
                   <summary className="cursor-pointer list-none rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-semibold hover:bg-slate-50">Manage School ▾</summary>
-                  <div className="absolute left-0 top-full z-30 mt-1 w-72 rounded-xl border border-slate-200 bg-white p-2 shadow-xl">
+                  <div className="absolute left-0 top-full z-30 mt-1 w-72 rounded-xl border border-slate-200 bg-white p-2 shadow-xl"><button type="button" className="block w-full rounded-lg px-3 py-2 text-left text-xs font-bold hover:bg-slate-50" onClick={()=>setAddSchool({id:x.college_id,name:x.name})}>Add Coach Manually</button>
                     <button type="button" disabled={exclusionSaving===x.college_id} className="block w-full rounded-lg px-3 py-2 text-left hover:bg-slate-50" onClick={()=>void changeExclusion(x.college_id,x.name,'inactive_program')}>
                       <span className="block text-xs font-bold">Mark softball inactive</span><span className="block text-[11px] text-slate-500">Program no longer operates; stop staff imports.</span>
                     </button>
@@ -1397,6 +1404,7 @@ export default function Page(){
         </div>
         <form onSubmit={e=>{if(hostApprovalComplete||manualMode||(needsHostApproval&&!hostEditing)){e.preventDefault();return;}void saveVerification(e);}} className="flex min-h-0 flex-1 flex-col">
           <div ref={reviewBody} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-5 sm:px-6">
+          <div className="flex justify-end"><button type="button" className="btn" disabled={verifySaving||manualSaving} onClick={()=>setAddSchool({id:verifySchool.college_id,name:verifySchool.name})}>+ Add Coach Manually</button></div>
           {hostApprovalComplete?
             <section className={'rounded-xl border p-5 text-sm '+
               (verifyResultKind==='success'?'border-green-200 bg-green-50 text-green-950':
@@ -1766,5 +1774,6 @@ export default function Page(){
         </form>
       </section>
     </div>}
+{addSchool&&<AddCollegeCoachModal school={addSchool} onClose={()=>setAddSchool(null)} onAdded={message=>{setAddSchool(null);setMessage(message);void load()}}/>}
 </AppShell>;
 }

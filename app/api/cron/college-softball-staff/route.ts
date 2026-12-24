@@ -806,7 +806,7 @@ function recoveryDirectoryPath(url:string){
 }
 function isOfficialAthleticsNavigation(text:string,url:string){
  const label=text.trim();
- return /^(?:(?:official|explore|visit)\s+)?(?:[\w’'&-]+\s+){0,4}athletics?(?:\s+(?:web\s?site|site|page))?$/i.test(label)||
+ return /^(?:athletic department|intercollegiate athletics|athletics home|athletics website|visit athletics website|go to athletics website)$/i.test(label)|| /^(?:(?:official|explore|visit)\s+)?(?:[\w’'&-]+\s+){0,4}athletics?(?:\s+(?:web\s?site|site|page))?$/i.test(label)||
  /^softball$/i.test(label)&&/\/sports\/(?:softball|sball)(?:\/|$)/i.test(url);
 }
 function sourceNotFound(html:string){
@@ -1212,7 +1212,7 @@ export async function POST(req:NextRequest){
    if(!ownerOk)return NextResponse.json({error:"Super Owner access required"},{status:403});
    const div=String(body.division||"");
    if(!["JC","NAIA","NCAA D1","NCAA D2","NCAA D3"].includes(div))return NextResponse.json({previews:{}});
-   const {data,error}=await supabase.from("college_staff_recovery_previews").select("college_id,result,checked_at,colleges!inner(division)").eq("colleges.division",div).gte("checked_at",new Date(Date.now()-7*86400000).toISOString()).limit(1000);
+   const {data,error}=await supabase.from("college_staff_recovery_previews").select("college_id,result,checked_at,colleges!inner(division)").eq("colleges.division",div).limit(1000);
    if(error)return NextResponse.json({error:"Could not load saved recovery previews"},{status:500});
    return NextResponse.json({previews:Object.fromEntries((data||[]).map((x:any)=>[x.college_id,{...x.result,checked_at:x.checked_at}]))},{headers:{"Cache-Control":"private, no-store"}});
  }
@@ -1375,9 +1375,10 @@ export async function POST(req:NextRequest){
          :scopedGenericProfileContact(p.html,p.url,coach.first_name,coach.last_name);
        if(!contact)contact={email:null,phone:null,x_url:null,x_handle:null};
        let contactSource=p.url,contactHash=hash(p.html);
+       let directoryAddedEmail=false,directoryAddedPhone=false;
        // Second-source lookup is allowed only on the same official athletics host,
        // with an exact coach-name match. Never guess email patterns.
-       if(!contact.email&&(!recoveryMode||!coach.email)){
+       if((!coach.email&&!contact.email)||(!coach.phone&&!contact.phone)){
          const origin=s.origin;
          const alternates=recoveryMode?[origin+"/staff-directory"]:
            [origin+"/staff-directory/department/softball",
@@ -1386,14 +1387,29 @@ export async function POST(req:NextRequest){
            try{
              const d=await get(alt,5000);
              if(!d.url.startsWith("https:")||!sameHost(d.url,s.href))continue;
-             const exact=extract(d.html,d.url).find((x:any)=>
+             const exact=[...softballDepartmentDirectory(d.html,d.url,true),...labelledSoftballCoachingTable(d.html,d.url),...explicitSoftballEmployeeRows(d.html,d.url)].find((x:any)=>
                x.first_name.toLowerCase()===coach.first_name.toLowerCase() &&
-               x.last_name.toLowerCase()===coach.last_name.toLowerCase() && x.email
+               x.last_name.toLowerCase()===coach.last_name.toLowerCase() &&
+               ((!coach.email&&!contact.email&&x.email)||(!coach.phone&&!contact.phone&&x.phone))
              );
              if(exact){
-               contact={email:exact.email,phone:exact.phone||contact.phone,
-                 x_url:exact.x_url||contact.x_url,x_handle:exact.x_handle||contact.x_handle};
-               contactSource=d.url;contactHash=hash(d.html);break;
+               // Persist only fields actually observed on this directory page.
+               const {data:directoryMerged,error:directoryMergeError}=await supabase.rpc("merge_verified_college_coach_contacts",{
+                 p_coach_id:id,p_email:!coach.email&&!contact.email?exact.email||null:null,
+                 p_phone:!coach.phone&&!contact.phone?exact.phone||null:null,
+                 p_x_url:null,p_x_handle:null,p_source_url:d.url
+               });
+               if(directoryMergeError)throw directoryMergeError;
+               const {error:directorySnapshotError}=await supabase.from("college_coach_source_snapshots").insert({
+                 college_id:coach.college_id,coach_id:id,source_url:d.url,observed_name:`${coach.first_name} ${coach.last_name}`,
+                 observed_title:exact.title,observed_email:exact.email||null,observed_phone:exact.phone||null,
+                 content_hash:hash(d.html),confidence:0.98,verification_status:"high_confidence",
+                 raw_evidence:{official_source:true,parser:"scoped-softball-directory-contact"}
+               });
+               if(directorySnapshotError)throw directorySnapshotError;
+               directoryAddedEmail=directoryMerged?.added_email===true;
+               directoryAddedPhone=directoryMerged?.added_phone===true;
+               break;
              }
            }catch{}
          }
@@ -1403,7 +1419,8 @@ export async function POST(req:NextRequest){
          p_x_url:runId||recoveryMode?null:contact.x_url,p_x_handle:runId||recoveryMode?null:contact.x_handle,p_source_url:contactSource
        });
        if(mergeError)throw mergeError;
-       const addedEmail=merged?.added_email===true,addedPhone=merged?.added_phone===true;
+       const addedEmail=directoryAddedEmail||merged?.added_email===true,addedPhone=directoryAddedPhone||merged?.added_phone===true;
+       const addedX=!runId&&!recoveryMode&&!coach.x_url&&Boolean(contact.x_url);
        const {error:snapshotError}=await supabase.from("college_coach_source_snapshots").insert({
          college_id:coach.college_id,coach_id:id,source_url:contactSource,
          observed_name:`${coach.first_name} ${coach.last_name}`,observed_title:coach.title,
@@ -1415,13 +1432,13 @@ export async function POST(req:NextRequest){
            contact_backfill:Boolean(runId),contact_recovery:recoveryMode,added_email:addedEmail,added_phone:addedPhone}
        });
        if(snapshotError)throw snapshotError;
-       const status=addedEmail||addedPhone?"enriched":(recoveryMode?"checked":"no_email");
+       const status=addedEmail||addedPhone||addedX?"enriched":(recoveryMode?"checked":"no_email");
        const {error:queueError}=await supabase.from(queueTable)
          .update({status,added_email:addedEmail,added_phone:addedPhone,last_error:null,
            updated_at:new Date().toISOString(),...(recoveryMode?{checked_at:new Date().toISOString()}:{})})
          .eq("coach_id",id);
        if(queueError)throw queueError;
-       return {coach_id:id,status,added_email:addedEmail,added_phone:addedPhone};
+       return {coach_id:id,status,added_email:addedEmail,added_phone:addedPhone,added_x:addedX};
      }catch(e:any){
        const msg=e?.message||String(e),status=/403|robots/i.test(msg)?"blocked":"error";
        await supabase.from(queueTable)

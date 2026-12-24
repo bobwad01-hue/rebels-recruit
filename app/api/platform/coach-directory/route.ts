@@ -67,3 +67,15 @@ const {data,error}=await admin.rpc('platform_manual_edit_college_coach',{
  p_expected_updated_at:b.expected_updated_at||null
 });
 return error?NextResponse.json({error:error.message},{status:400}):NextResponse.json(data)}
+
+export async function POST(req:NextRequest){
+ const {c,user}=await owner();
+ if(!user||req.headers.get('origin')!==new URL(req.url).origin)return NextResponse.json({error:'Super Owner access required'},{status:403});
+ const body=await req.json().catch(()=>null);
+ if(!body||typeof body.college_id!=='string'||!body.fields||typeof body.fields!=='object'||Array.isArray(body.fields)||typeof body.verified!=='boolean')return NextResponse.json({error:'Invalid coach details'},{status:400});
+ const fields:Record<string,string>={};
+ for(const k of ['first_name','last_name','role_category','title','email','phone','x_url','official_bio_url','official_source_url'])if(typeof body.fields[k]==='string')fields[k]=body.fields[k].trim();
+ const {data,error}=await c.rpc('platform_manual_add_college_coach',{p_college_id:body.college_id,p_fields:fields,p_verified:body.verified,p_notes:typeof body.notes==='string'?body.notes.trim():''});
+ if(error)return NextResponse.json({error:error.message},{status:error.code==='23505'?409:error.code==='42501'?403:400});
+ return NextResponse.json(data,{status:201});
+}

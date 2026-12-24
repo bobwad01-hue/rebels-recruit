@@ -54,6 +54,16 @@ async function load(admin:ReturnType<typeof createAdminClient>,division:string){
     try{const url=new URL(value);return url.protocol==="https:"&&!url.username&&!url.password&&!url.port
       ?url.hostname.toLowerCase().replace(/^www\./,""):null;}catch{return null;}
   };
+  const activeCounts=new Map<string,number>();
+  // Page the active coach rows rather than relying on the default REST row limit.
+  for(let start=0;start<ids.length;start+=100){
+    for(let offset=0;;offset+=500){
+      const {data,error}=await admin.from("college_coaches").select("college_id,id").in("college_id",ids.slice(start,start+100)).eq("lifecycle_status","active").order("id").range(offset,offset+499);
+      if(error)throw error;
+      for(const c of data||[])activeCounts.set(c.college_id,(activeCounts.get(c.college_id)||0)+1);
+      if((data||[]).length<500)break;
+    }
+  }
   const bySchool=new Map((schools||[]).map(x=>[x.id,x]));
   const bySource=new Map((sources||[]).map(x=>[x.college_id,x]));
   const byVerification=new Map((verifications||[]).map(x=>[x.college_id,x]));
@@ -61,7 +71,7 @@ async function load(admin:ReturnType<typeof createAdminClient>,division:string){
     const school=bySchool.get(q.college_id);
     const source=bySource.get(q.college_id);
     return {college_id:q.college_id,name:school?.name||"Unknown college",status:q.status,
-      reason:reason(q.last_error),last_error:q.last_error,attempts:q.attempts,
+      active_coach_count:activeCounts.get(q.college_id)||0,reason:reason(q.last_error),last_error:q.last_error,attempts:q.attempts,
       updated_at:q.updated_at,staff_url:source?.staff_url||null,
       staff_navigation_url:source?.staff_navigation_url||null,
       softball_url:source?.softball_url||null,
@@ -113,3 +123,4 @@ export async function POST(req:NextRequest){
     return NextResponse.json({error:"Could not requeue review schools"},{status:500,headers});
   }
 }
+
