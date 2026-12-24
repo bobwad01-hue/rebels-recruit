@@ -964,6 +964,34 @@ async function previewAttentionStaff(collegeId:string){
   return {status:"unavailable",message:"School is not an active source-recovery exception.",candidates:[],checked:[]};
  return recoverAttentionContext(college,source,queue,hosts||[],existing||[]);
 }
+function recoveryRobotsAllowed(rules:string,path:string){
+ const groups:{agents:string[];rules:{allow:boolean;pattern:string}[]}[]=[];
+ let active:{agents:string[];rules:{allow:boolean;pattern:string}[]}|undefined;
+ for(const line of rules.split(/\r?\n/)){
+  const m=line.split("#")[0].match(/^\s*([a-z-]+)\s*:\s*(.*?)\s*$/i);if(!m)continue;
+  const key=m[1].toLowerCase(),value=m[2];
+  if(key==="user-agent"){
+   if(!active||active.rules.length){active={agents:[],rules:[]};groups.push(active);}
+   active.agents.push(value.toLowerCase());
+  }else if(active&&(key==="allow"||key==="disallow")&&value){
+   active.rules.push({allow:key==="allow",pattern:value});
+  }
+ }
+ const agent=USER_AGENT.toLowerCase();
+ const specificity=(g:typeof groups[number])=>Math.max(-1,...g.agents.map(a=>a==="*"?0:a&&agent.includes(a)?a.length:-1));
+ const best=Math.max(-1,...groups.map(specificity));
+ if(best<0)return true;
+ let winner:{allow:boolean;length:number}|undefined;
+ for(const g of groups.filter(x=>specificity(x)===best))for(const rule of g.rules){
+  const terminal=rule.pattern.endsWith("$"),raw=terminal?rule.pattern.slice(0,-1):rule.pattern;
+  const escaped=raw.replace(/[.+?^${}()|[\]\\]/g,"\\$&").replace(/\*/g,".*");
+  if(!new RegExp("^"+escaped+(terminal?"$":"")).test(path))continue;
+  const length=raw.replace(/\*/g,"").length;
+  if(!winner||length>winner.length||length===winner.length&&rule.allow)winner={allow:rule.allow,length};
+ }
+ return winner?.allow??true;
+}
+
 async function recoverAttentionContext(college:any,source:any,queue:any,hosts:any[],existing:any[]){
  const restricted=/403|forbidden|robots|access denied|blocks automated access/i.test(queue.last_error||"");
  // For legacy errors without a URL, the original discovery root is the only
@@ -982,7 +1010,7 @@ async function recoverAttentionContext(college:any,source:any,queue:any,hosts:an
  const seen=new Set<string>();
  const leads=new Set<string>(seeds.filter(u=>Boolean(recoveryHost(u))));
  const enqueue=(url:string|null|undefined)=>{
-  if(!url)return;
+  if(!url||/[%]7[bd]|[{}]|%25(?:7b|7d)|%3c|%3e/i.test(url))return;
   const host=recoveryHost(url);
   if(!host||stopped.has(host)||associationHost(host))return;
   if(!allowed.has(host))return;
@@ -1004,25 +1032,30 @@ async function recoverAttentionContext(college:any,source:any,queue:any,hosts:an
  const candidates:any[]=[];
  const nameKey=(value:string)=>value.normalize("NFKD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/gi,"").toLowerCase();
  const robots=new Map<string,string>();
- // Conservative robots handling: no fetch if robots cannot be read, except a
- // definitive 404/410. Any matching disallow is treated as a stop.
+ // Apply only the rules for the declared crawler, or the wildcard group.
+ // Use the most specific matching path, preferring Allow on equal specificity.
+ // An unavailable robots policy remains a stop (except definitive 404/410).
  async function permitted(url:string){
   const u=new URL(url),origin=u.origin;
   let rules=robots.get(origin);
   if(rules===undefined){
-   const r=await fetch(origin+"/robots.txt",{redirect:"manual",signal:AbortSignal.timeout(3000),headers:{"user-agent":USER_AGENT+"/1.0 (+https://www.rltnl.com)"}});
-   if(r.status===404||r.status===410)rules="";
-   else if(!r.ok)throw new Error("Robots access unavailable ("+r.status+")");
-   else rules=(await r.text()).slice(0,500000);
+   let robotsUrl=origin+"/robots.txt";
+   for(let attempt=0;attempt<3;attempt++){
+    const r=await fetch(robotsUrl,{redirect:"manual",signal:AbortSignal.timeout(3000),headers:{"user-agent":USER_AGENT+"/1.0 (+https://www.rltnl.com)"}});
+    if(r.status===404||r.status===410){rules="";break;}
+    if(r.status>=300&&r.status<400&&r.headers.get("location")){
+     const dest=new URL(r.headers.get("location")!,robotsUrl).href;
+     if(recoveryHost(dest)!==recoveryHost(url)||!await publicDestination(dest))throw new Error("Robots redirect unavailable");
+     robotsUrl=dest;continue;
+    }
+    if(!r.ok)throw new Error("Robots access unavailable ("+r.status+")");
+    const body=await r.text();if(body.length>500000||/^\s*</.test(body))throw new Error("Robots policy unavailable");
+    rules=body;break;
+   }
+   if(rules===undefined)throw new Error("Robots policy unavailable");
    robots.set(origin,rules);
   }
-  for(const line of rules.split(/\r?\n/)){
-   const rule=line.split("#")[0].match(/^\s*disallow\s*:\s*(\S+)/i)?.[1];
-   if(!rule)continue;
-   const pattern=rule.replace(/[.+?^{}()|[\]\\]/g,c=>"\\"+c).replace(/\*/g,".*");
-   if(new RegExp("^"+pattern).test(u.pathname+u.search))return false;
-  }
-  return true;
+  return recoveryRobotsAllowed(rules,u.pathname+u.search);
  }
  async function publicDestination(url:string){
   const addresses=await lookup(new URL(url).hostname,{all:true});
