@@ -66,6 +66,15 @@ export async function POST(req:NextRequest){
   }
   if(outcome==='verified'&&!url)
     return NextResponse.json({error:'Enter the official coaching staff URL'},{status:400,headers});
+  if(body.batch_preview_checked_at!==undefined){
+    if(outcome!=='verified'||manualOnly||reuseSaved||!url||typeof body.batch_preview_checked_at!=='string'||!Number.isFinite(Date.parse(body.batch_preview_checked_at)))
+      return NextResponse.json({error:'Invalid batch approval'},{status:400,headers});
+    const {data:state,error}=await admin.rpc('approve_college_staff_recovery_draft',{
+      p_college_id:collegeId,p_user_id:user.id,p_checked_at:body.batch_preview_checked_at,p_source_url:body.source_url
+    });
+    if(error)return NextResponse.json({error:error.code==='P0001'?error.message:'Batch approval could not be saved'},{status:409,headers});
+    return NextResponse.json({recheck_status:state,should_recheck:state==='pending'},{headers});
+  }
   try{
     const {data:school,error:schoolError}=await admin.from('colleges')
       .select('id,name,website,division').eq('id',collegeId).maybeSingle();
@@ -129,3 +138,4 @@ export async function POST(req:NextRequest){
     return NextResponse.json({error:'Could not save verification. No import was started.'},{status:500,headers});
   }
 }
+
