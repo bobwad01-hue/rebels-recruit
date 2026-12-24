@@ -967,14 +967,16 @@ async function previewAttentionStaff(collegeId:string){
 function recoveryRobotsAllowed(rules:string,path:string){
  const groups:{agents:string[];rules:{allow:boolean;pattern:string}[]}[]=[];
  let active:{agents:string[];rules:{allow:boolean;pattern:string}[]}|undefined;
+ let sawRule=false;
  for(const line of rules.split(/\r?\n/)){
   const m=line.split("#")[0].match(/^\s*([a-z-]+)\s*:\s*(.*?)\s*$/i);if(!m)continue;
   const key=m[1].toLowerCase(),value=m[2];
   if(key==="user-agent"){
-   if(!active||active.rules.length){active={agents:[],rules:[]};groups.push(active);}
+   if(!active||sawRule){active={agents:[],rules:[]};groups.push(active);sawRule=false;}
    active.agents.push(value.toLowerCase());
-  }else if(active&&(key==="allow"||key==="disallow")&&value){
-   active.rules.push({allow:key==="allow",pattern:value});
+  }else if(active&&(key==="allow"||key==="disallow")){
+   sawRule=true;
+   if(value)active.rules.push({allow:key==="allow",pattern:value});
   }
  }
  const agent=USER_AGENT.toLowerCase();
@@ -1728,20 +1730,4 @@ export async function POST(req:NextRequest){
  const {count:pending}=bootstrap?await supabase.from("college_staff_bootstrap_queue").select("*",{count:"exact",head:true}).eq("status","pending"):{count:null};
  const {count:processing}=bootstrap?await supabase.from("college_staff_bootstrap_queue").select("*",{count:"exact",head:true}).eq("status","processing"):{count:null};
  return NextResponse.json({processed:results.length,dry_run:dryRun,pending,processing,results});
-}
-
-// Preview-only, fixed official-source smoke test; removed before production merge.
-// No database access, arbitrary URL input, contact writes or secret access.
-export async function GET(req:NextRequest){
- if(process.env.VERCEL_ENV!=="preview")return NextResponse.json({error:"Not found"},{status:404});
- const sample=new URL(req.url).searchParams.get("smoke");
- const cases:Record<string,any>={
-  allegany:{name:"Allegany College of Maryland",website:"https://www.allegany.edu/",division:"JC",state:"Maryland"},
-  bakersfield:{name:"Bakersfield College",website:"https://www.bakersfieldcollege.edu/",division:"JC",state:"California"},
-  bay:{name:"Bay College",website:"https://www.baycollege.edu/",division:"JC",state:"Michigan"},
-  bevill:{name:"Bevill State Community College",website:"https://www.bscc.edu/",division:"JC",state:"Alabama"}
- };
- if(!sample||!cases[sample])return NextResponse.json({error:"Not found"},{status:404});
- const result=await recoverAttentionContext(cases[sample],null,{status:"review",last_error:"Invalid URL"},[],[]);
- return NextResponse.json({status:result.status,checked:result.checked,candidates:result.candidates.map(c=>({source_url:c.source_url,coach_count:c.coaches.length,partial_directory:c.partial_directory}))},{headers:{"Cache-Control":"private, no-store"}});
 }
