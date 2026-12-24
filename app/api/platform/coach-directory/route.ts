@@ -1,4 +1,4 @@
-import {NextRequest,NextResponse} from 'next/server';import {createClient} from '@/lib/supabase-server';
+import {NextRequest,NextResponse} from 'next/server';import {createClient} from '@/lib/supabase-server';import {createAdminClient} from '@/lib/supabase-admin';
 async function owner(){const c=await createClient();const{data:{user}}=await c.auth.getUser();if(!user)return {c,user:null};const{data}=await c.from('platform_roles').select('role').eq('user_id',user.id).eq('role','super_owner').maybeSingle();return {c,user:data?user:null}}
 export async function GET(req:NextRequest){
  const {c:admin,user}=await owner();
@@ -32,6 +32,31 @@ export async function GET(req:NextRequest){
  const missingOnly=u.searchParams.get('mode')==='missing_email';
  const pageSize=missingOnly?25:100;
  const page=Math.max(1,Math.min(100000,Number.parseInt(u.searchParams.get('page')||'1',10)||1));
+ if(missingOnly){
+  const research=u.searchParams.get('research')||'needs_research';
+  if(!['all','needs_research','no_email_found','recheck_later'].includes(research))return NextResponse.json({error:'Invalid research filter'},{status:400});
+  const service=createAdminClient();
+  let work=service.from('college_coach_missing_email_worklist').select('*',{count:'exact'});
+  if(research!=='all')work=work.eq('research_status',research);
+  if(college!=='all')work=work.eq('college_id',college);
+  if(division!=='all')work=work.eq('division',division);
+  const role=u.searchParams.get('role');
+  if(role&&role!=='all')work=work.eq('role_category',role);
+  if(source==='official')work=work.not('official_source_url','is',null);
+  if(source==='missing')work=work.is('official_source_url',null);
+  if(q)for(const term of q.replace(/[%_*"\\]/g,' ').split(/\s+/).filter(Boolean).slice(0,6))work=work.or('first_name.ilike.%'+term+'%,last_name.ilike.%'+term+'%,title.ilike.%'+term+'%,school_name.ilike.%'+term+'%');
+  const order=u.searchParams.get('sort')||'school';
+  if(order==='school'||order==='school_desc')work=work.order('school_name',{ascending:order==='school'});
+  else if(order==='division')work=work.order('division').order('school_name');
+  else if(order==='status')work=work.order('research_status').order('school_name');
+  else if(order==='recent'||order==='oldest')work=work.order('research_date',{ascending:order==='oldest',nullsFirst:false});
+  work=work.order('last_name',{ascending:order!=='za'}).order('first_name',{ascending:order!=='za'}).order('id');
+  const {data,error,count}=await work.range((page-1)*pageSize,page*pageSize-1);
+  if(error)return NextResponse.json({error:'Could not load email research worklist'},{status:500});
+  const total=count||0;
+  const coaches=(data||[]).map((row:any)=>({...row,colleges:{id:row.college_id,name:row.school_name,division:row.division}}));
+  return NextResponse.json({coaches,total,page,pageSize,totalPages:Math.max(1,Math.ceil(total/pageSize))},{headers:{'Cache-Control':'private, no-store'}});
+ }
  const ascending=sort!=='za';
  // Filter BEFORE pagination, including division. An inner college join
  // ensures every page and the total count represent the same result set.
@@ -66,14 +91,25 @@ export async function GET(req:NextRequest){
   coaches:data||[],total,page,pageSize,totalPages:Math.max(1,Math.ceil(total/pageSize))
  },{headers:{'Cache-Control':'private, no-store'}});
 }
-export async function PATCH(req:NextRequest){const{c:admin,user}=await owner();if(!user)return NextResponse.json({error:'Forbidden'},{status:403});const b=await req.json();if(!b.id)return NextResponse.json({error:'Missing id'},{status:400});
+export async function PATCH(req:NextRequest){const{c:admin,user}=await owner();if(!user)return NextResponse.json({error:'Forbidden'},{status:403});const b=await req.json().catch(()=>null);if(!b)return NextResponse.json({error:'Invalid request'},{status:400});
+if(b.action==='mark_email_research'){
+ if(req.headers.get('origin')!==new URL(req.url).origin)return NextResponse.json({error:'Same-origin request required'},{status:403});
+ const ids=b.ids, status=b.status, notes=typeof b.notes==='string'?b.notes.trim():'';
+ if(!Array.isArray(ids)||!ids.length||ids.length>100||ids.some((id:any)=>typeof id!=='string'||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))||new Set(ids).size!==ids.length||!['needs_research','no_email_found','recheck_later'].includes(status)||notes.length>1000)
+  return NextResponse.json({error:'Invalid research selection'},{status:400});
+ const service=createAdminClient();
+ const {data,error}=await service.rpc('platform_mark_coach_email_research',{p_actor:user.id,p_ids:ids,p_status:status,p_notes:notes});
+ if(error)return NextResponse.json({error:error.message},{status:error.code==='42501'?403:error.code==='40001'?409:400});
+ return NextResponse.json({count:data},{headers:{'Cache-Control':'private, no-store'}});
+}
+if(!b.id)return NextResponse.json({error:'Missing id'},{status:400});
 if(b.action==='add_missing_email'){
  if(req.headers.get('origin')!==new URL(req.url).origin)return NextResponse.json({error:'Same-origin request required'},{status:403});
  const email=typeof b.email==='string'?b.email.trim().toLowerCase():'';
  const evidence=typeof b.evidence_url==='string'?b.evidence_url.trim():'';
  const expected=typeof b.expected_updated_at==='string'?b.expected_updated_at:'';
- if(!/^[^\s@]+@[^\s@]+[.][^\s@]+$/.test(email)||email.length>254||!expected||!Number.isFinite(Date.parse(expected))||b.confirmed_official!==true)
-  return NextResponse.json({error:'Provide a valid email and confirm the official source.'},{status:400});
+ if(!/^[^\s@]+@[^\s@]+[.][^\s@]+$/.test(email)||email.length>254||!expected||!Number.isFinite(Date.parse(expected)))
+  return NextResponse.json({error:'Provide a valid email and refresh the coach record if needed.'},{status:400});
  try{const url=new URL(evidence);if(url.protocol!=='https:'||url.username||url.password||url.port||!url.hostname.includes('.')||evidence.length>1500)throw new Error('Invalid source');}
  catch{return NextResponse.json({error:'Provide the HTTPS official page where you found this coach’s email.'},{status:400});}
  const {data:coach,error:lookupError}=await admin.from('college_coaches').select('id,email,updated_at,lifecycle_status,college_id').eq('id',b.id).maybeSingle();
