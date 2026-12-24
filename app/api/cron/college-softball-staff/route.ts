@@ -945,9 +945,11 @@ async function previewBlockedStaff(collegeId:string){
  }
  // An association member directory is a navigation source only. It may link
  // to an independent official athletics website; never import contacts from it.
+ const associationEligible=college.division==="JC"&&college.state!=="California"&&!/Northwest Athletic Conference/i.test(college.conference||"");
+ const associationSchoolName=college.name;
  let associationChecked=false;
  async function discoverAssociation(){
- if(associationChecked||college.division!=="JC"||college.state==="California"||/Northwest Athletic Conference/i.test(college.conference||""))return;
+ if(associationChecked||!associationEligible)return;
  associationChecked=true;
   try{
    if(directoryCache?.restricted&&directoryCache.expires>Date.now())throw new Error("Directory access remains restricted");
@@ -960,7 +962,7 @@ async function previewBlockedStaff(collegeId:string){
     if(html.length>3500000)throw new Error("Directory page exceeded safe size");
     directoryCache={html,expires:Date.now()+600000};
    }
-   const found=associationMemberLinks(html,college.name);
+   const found=associationMemberLinks(html,associationSchoolName);
    checked.push({url:associationDirectory,result:found.length?"Exact member athletics link found":"No exact member athletics link exposed"});
    for(const url of found){leads.add(url);const h=recoveryHost(url);if(h&&!stopped.has(h)){allowed.add(h);enqueue(url);const canonical=new URL(url);canonical.hash="";const index=pending.indexOf(canonical.href);if(index>=0)pending.unshift(...pending.splice(index,1));}}
   }catch{
