@@ -802,7 +802,43 @@ function recoveryHost(value:string|null|undefined){
  }catch{return ""}
 }
 function recoveryDirectoryPath(url:string){
- try{return /(?:staff[-_]?directory|employee[-_]?directory|athletics\/coaches|athletics\/staff)(?:[\/._-]|$)/i.test(new URL(url).pathname)}catch{return false}
+ try{const u=new URL(url);return /(?:staff[-_]?directory|employee[-_]?directory|athletics\/coaches|athletics\/staff)(?:[\/._-]|$)/i.test(u.pathname)||(/^directory\./i.test(u.hostname)&&/^\/directory(?:\/|$)/i.test(u.pathname))}catch{return false}
+}
+function isOfficialAthleticsNavigation(text:string,url:string){
+ const label=text.trim();
+ return /^(?:athletics?|(?:official|explore|visit)\s+(?:[\w’'&-]+\s+){0,4}athletics?)(?:\s+(?:web\s?site|site|page))?$/i.test(label)||
+ /^softball$/i.test(label)&&/\/sports\/(?:softball|sball)(?:\/|$)/i.test(url);
+}
+function sourceNotFound(html:string){
+ return [...html.matchAll(/<(?:title|h1)\b[^>]*>([\s\S]*?)<\/(?:title|h1)>/gi)].some(m=>/^(?:404(?:\s+error)?|(?:page|resource) not found|error 404|access denied|forbidden)(?:\b|\s|$)/i.test(clean(m[1])));
+}
+// University-wide employee directories are not a complete roster. Accept only
+// explicitly softball-titled people, and only labeled fields from their own row.
+function explicitSoftballEmployeeRows(html:string,url:string){
+ const out:any[]=[];
+ for(const table of html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)){
+  const rows=[...table[1].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
+  const cells=(row:string)=>[...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(m=>m[1]);
+  const headerIndex=rows.findIndex(r=>/<th\b/i.test(r[1])&&/first name/i.test(clean(r[1]))&&/last name/i.test(clean(r[1])));
+  if(headerIndex<0)continue;
+  const headers=cells(rows[headerIndex][1]).map(x=>clean(x).trim().toLowerCase());
+  const first=headers.indexOf("first name"),last=headers.indexOf("last name"),titleIndex=headers.findIndex(x=>/^(?:job )?title$/.test(x));
+  const emailIndex=headers.findIndex(x=>/^e-?mail(?: address)?$/.test(x)),phoneIndex=headers.findIndex(x=>/^(?:work )?phone(?: number)?$/.test(x));
+  if(first<0||last<0||titleIndex<0)continue;
+  for(const r of rows.slice(headerIndex+1)){
+   const c=cells(r[1]);
+   if(c.length!==headers.length)continue;
+   const name=normalizeCoachName(clean(c[first])+" "+clean(c[last])),title=clean(c[titleIndex]).trim();
+   if(!plausibleName(name)||!/\bsoftball\b/i.test(title)||!/\bcoach\b/i.test(title)||/baseball|basketball|volleyball|football|soccer|trainer|conditioning/i.test(title))continue;
+   const rr=role(title),parts=name.split(/\s+/);
+   if(rr.category==="other_coaching_staff")continue;
+   const email=emailIndex>=0?c[emailIndex].match(/mailto:([^"'<>?\s]+)/i)?.[1]?.toLowerCase()||null:null;
+   const phone=phoneIndex>=0?clean(c[phoneIndex]).match(/(?:\+?1[-.\s]?)?\(?\d{3}\)?[-.\s]\d{3}[-.\s]\d{4}/)?.[0]||null:null;
+   out.push({first_name:parts.shift()!,last_name:parts.join(" "),title,email,phone,x_url:null,x_handle:null,official_bio_url:null,role_category:rr.category,is_recruiting_coordinator:rr.recruiting,staff_sort_order:rr.order});
+   if(out.length>8)return [];
+  }
+ }
+ return out;
 }
 function recoveryStaffPath(url:string){
  try{return /\/sports\/(?:sball|softball)\/(?:coaches|roster)(?:\/|$)|\/staff-directory\/(?:department\/softball|softball-department)(?:\/|$)/i.test(new URL(url).pathname)}
@@ -840,11 +876,22 @@ const officialRecoverySeeds:Record<string,string[]>={
     "https://www.pc.maricopa.edu/athletics/coaches/index.html"
   ],
   "Chandler-Gilbert Community College": [
+    "https://cgccathletics.prestosports.com/sports/sball/index",
     "https://catalog.cgc.edu/college-services-regulations/athletics/"
   ],
   "Chattanooga State Community College": [
+    "https://chattstatetigers.com/sports/sball/index",
+    "https://directory.chattanoogastate.edu/directory/all?field_department_target_id_entityreference_filter=5494&field_first_name_value=&field_last_name_value_1=&field_location_value=&order=field_last_name&sort=asc",
     "https://chattanoogastate.edu/athletics/"
   ],
+  // Official athletics destinations linked by the colleges themselves.
+  "East Los Angeles College": ["https://www.elacathletics.com/landing/index"],
+  "Coastal Bend College": ["https://www.cbcathletics.com/landing/index"],
+  "Mesa Community College": ["https://mesatbirdsports.com/"],
+  "Prince George's Community College": ["https://www.pgccowls.com/"],
+  "Scottsdale Community College": ["https://www.gochokes.com/"],
+  "South Mountain Community College": ["https://smcccougars.com/"],
+  "St. Charles Community College": ["https://sccathletics.com/"],
   "Los Angeles Valley College": [
     "https://www.lavc.edu/campus-life/athletics"
   ],
@@ -887,6 +934,8 @@ async function previewBlockedStaff(collegeId:string){
  const failingUrl=String(queue.last_error||"").match(/https:\/\/[^\s]+/)?.[0];
  const blocked=recoveryHost(failingUrl||source?.staff_url||source?.softball_url||source?.athletics_url||college.website);
  const stopped=new Set([blocked].filter(Boolean));
+ const universityHost=recoveryHost(college.website);
+ const universityOwned=(host:string)=>Boolean(universityHost&&(host===universityHost||host.endsWith("."+universityHost)));
  const seeds=officialRecoverySeeds[college.name]||[];
  const allowed=new Set([college.website,source?.athletics_url,source?.softball_url,source?.staff_url,...seeds].map(recoveryHost).filter(Boolean));
  for(const h of hosts||[])if(typeof h.host==="string")allowed.add(h.host.toLowerCase().replace(/^www\./,""));
@@ -898,7 +947,7 @@ async function previewBlockedStaff(collegeId:string){
   if(!url)return;
   const host=recoveryHost(url);
   if(!host||stopped.has(host))return;
-  if(!allowed.has(host)){if(recoveryStaffPath(url)&&leads.size<8)leads.add(url);return;}
+  if(!allowed.has(host))return;
   const u=new URL(url);u.hash="";
   if(!seen.has(u.href)&&pending.length<25){seen.add(u.href);pending.push(u.href);}
  };
@@ -906,7 +955,7 @@ async function previewBlockedStaff(collegeId:string){
  for(const seed of seeds)enqueue(seed);
  enqueue(source?.staff_navigation_url);enqueue(source?.staff_url);enqueue(source?.softball_url);enqueue(source?.athletics_url);enqueue(college.website);
  for(const host of allowed){
-  if(stopped.has(host))continue;
+  if(stopped.has(host)||universityOwned(host))continue;
   for(const path of ["/staff-directory","/sports/softball/coaches","/sports/sball/coaches/index","/staff-directory/department/softball","/athletics/coaches","/athletics"])
    enqueue("https://"+host+path);
  }
@@ -989,17 +1038,20 @@ async function previewBlockedStaff(collegeId:string){
    if(!r.ok||!/text\/html|application\/xhtml\+xml/i.test(r.headers.get("content-type")||"")){checked.push({url,result:"Unavailable ("+r.status+")"});continue;}
    const html=await r.text();
    if(html.length>3500000){checked.push({url,result:"Page too large"});continue;}
-   checked.push({url,result:"Accessible official page"});
-   const pageLinks=links(html,url).filter(x=>recoveryStaffPath(x.url)||recoveryDirectoryPath(x.url)||/softball/i.test(x.text)||/^(?:explore |visit )?athletics(?: website| site)?$/i.test(x.text));
+   if(sourceNotFound(html)){if(/<(?:title|h1)\b[^>]*>\s*(?:access denied|forbidden)/i.test(html))stopped.add(host);checked.push({url,result:"Page not found or access denied"});continue;}
+   const observation={url,result:"Readable page; no verified softball staff yet"};
+   checked.push(observation);
+   const pageLinks=links(html,url).filter(x=>recoveryStaffPath(x.url)||recoveryDirectoryPath(x.url)||/softball/i.test(x.text)||isOfficialAthleticsNavigation(x.text,x.url));
    // Prioritize real page links; do not guess contact details or traverse arbitrary third parties.
    for(const link of pageLinks.slice(0,16).reverse()){
     const linkedHost=recoveryHost(link.url);
     // Explicit school-site athletics links are authoritative navigation leads.
-    // Other cross-domain links remain manual leads; never fetch private or blocked destinations.
-    if(linkedHost&&sameHost(url,college.website||"")&&/^(?:explore |visit )?athletics(?: website| site)?$/i.test(link.text)){
+    // Other cross-domain links are ignored; never fetch private or blocked destinations.
+    if(linkedHost&&universityOwned(host)&&isOfficialAthleticsNavigation(link.text,link.url)){
       allowed.add(linkedHost);leads.add(link.url);
     }
-    if(linkedHost&&(recoveryStaffPath(link.url)||recoveryDirectoryPath(link.url)))leads.add(link.url);
+    if(linkedHost&&universityOwned(host)&&universityOwned(linkedHost)&&recoveryDirectoryPath(link.url))allowed.add(linkedHost);
+    if(linkedHost&&allowed.has(linkedHost)&&(recoveryStaffPath(link.url)||recoveryDirectoryPath(link.url)))leads.add(link.url);
     enqueue(link.url);
     const canonical=(()=>{try{const u=new URL(link.url);u.hash="";return u.href}catch{return ""}})();
     const index=pending.indexOf(canonical);
@@ -1010,24 +1062,26 @@ async function previewBlockedStaff(collegeId:string){
    const dedicated=recoveryStaffPath(url)&&!(/\/roster\/coaches\//i.test(new URL(url).pathname));
    if(!dedicated&&!recoveryDirectoryPath(url))continue;
    const parsed=dedicated?parseOfficialStaff(html,url,college.name):
-     [...softballDepartmentDirectory(html,url,true),...labelledSoftballCoachingTable(html,url)];
+     [...softballDepartmentDirectory(html,url,true),...labelledSoftballCoachingTable(html,url),...explicitSoftballEmployeeRows(html,url)];
    const assessed=assessStaffCandidates(parsed);
-   if(assessed.issue)continue;
+   if(assessed.issue){observation.result="No eligible softball staff: "+assessed.issue;continue;}
+   observation.result="Softball coach candidates extracted";
    const coaches=assessed.coaches.map((x:any)=>{
     const name=x.first_name+" "+x.last_name;
     const previous=(existing||[]).find((c:any)=>nameKey(c.first_name+" "+c.last_name)===nameKey(name));
     const changes=["title","email","phone"].filter(field=>previous&&x[field]&&String((previous as any)[field]||"").toLowerCase()!==String(x[field]).toLowerCase());
     return {name,title:x.title,role:x.role_category,email:x.email||"",phone:x.phone||"",comparison:!previous?"New coach":changes.length?"Review "+changes.join(", "):"Existing coach; no listed changes"};
    });
-   candidates.push({source_url:url,coaches,missing_existing:(existing||[]).filter((c:any)=>!coaches.some((x:any)=>nameKey(x.name)===nameKey(c.first_name+" "+c.last_name))).map((c:any)=>c.first_name+" "+c.last_name)});
+   candidates.push({source_url:url,coaches,partial_directory:!dedicated,missing_existing:(existing||[]).filter((c:any)=>!coaches.some((x:any)=>nameKey(x.name)===nameKey(c.first_name+" "+c.last_name))).map((c:any)=>c.first_name+" "+c.last_name)});
    break;
   }catch(e:any){
    if(/robots|403|429|401|451/i.test(e?.message||""))stopped.add(host);
    checked.push({url,result:"Could not read official page"});
   }
  }
- return {status:candidates.length?"candidate":leads.size?"source_found":checked.length?"manual":"no_source",
-  message:candidates.length?"Official alternative found. Review before saving; no records changed.":leads.size?"Official source leads found. Open the coaching page and confirm it; if automated extraction is restricted, paste the staff listing.":checked.length?"No permitted alternative could be extracted. Use Find official page to locate the coaching listing.":"No independent official source was available to check. Use Find official page; no source was checked.",
+ const staffLead=[...leads].some(u=>recoveryStaffPath(u)&&!(/\/roster\/coaches\//i.test(new URL(u).pathname)));
+ return {status:candidates.length?"candidate":staffLead?"source_found":leads.size?"navigation_found":checked.length?"manual":"no_source",
+  message:candidates.length?"Official staff candidates extracted. Review before importing; no records changed.":staffLead?"An official staff-page lead was located, but the records could not be extracted.":leads.size?"An athletics website was located, but no confirmed softball staff listing could be extracted. You can skip this school or open an official link.":checked.length?"No permitted staff listing could be extracted. You can skip this school.":"No independent official source was available to check. You can skip this school.",
   candidates,checked,leads:[...leads].slice(0,8)};
 }
 
