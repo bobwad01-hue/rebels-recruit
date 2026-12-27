@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {createClient} from "@/lib/supabase-server";
 import {createAdminClient} from "@/lib/supabase-admin";
 import {setScopedRole} from "@/lib/access-role-grants";
+import {approvedAdvisorTeams, staffInvitationGrantPlan} from "@/lib/staff-invitation-teams";
 
 async function context(req:NextRequest){
  const supabase=await createClient();const{data:{user}}=await supabase.auth.getUser();if(!user)return null;
@@ -28,8 +29,8 @@ export async function GET(req:NextRequest){
   c.organizationAdmin?admin.from("organization_user_roles").select("user_id,role,status").eq("organization_id",organizationId).eq("status","active"):Promise.resolve({data:[],error:null}),
   teamIds.length?admin.from("team_user_roles").select("team_id,user_id,role,status").in("team_id",teamIds).eq("status","active"):Promise.resolve({data:[],error:null}),
   teamIds.length?admin.from("team_members").select("team_id,user_id").in("team_id",teamIds):Promise.resolve({data:[],error:null}),
-  c.organizationAdmin?admin.from("organization_join_requests").select("id,user_id,team_id,role,status,requested_at").eq("organization_id",organizationId).eq("status","pending")
-    :teamIds.length?admin.from("organization_join_requests").select("id,user_id,team_id,role,status,requested_at").eq("organization_id",organizationId).eq("status","pending").in("team_id",teamIds)
+  c.organizationAdmin?admin.from("organization_join_requests").select("id,user_id,team_id,advisor_team_ids,role,status,requested_at").eq("organization_id",organizationId).eq("status","pending")
+    :teamIds.length?admin.from("organization_join_requests").select("id,user_id,team_id,advisor_team_ids,role,status,requested_at").eq("organization_id",organizationId).eq("status","pending").in("team_id",teamIds)
     :Promise.resolve({data:[],error:null}),
  ]);
  for(const error of [roleError,teamRoleError,teamMemberError,requestError])if(error)return NextResponse.json({error:error.message},{status:500});
@@ -50,16 +51,30 @@ export async function POST(req:NextRequest){
  if(action==="review"){
   const id=String(body.requestId||""),decision=String(body.decision||"");
   const{data:r,error:requestError}=await admin.from("organization_join_requests")
-    .select("id,user_id,team_id,role").eq("id",id).eq("organization_id",organizationId).eq("status","pending").maybeSingle();
+    .select("id,user_id,team_id,advisor_team_ids,role,link_id").eq("id",id).eq("organization_id",organizationId).eq("status","pending").maybeSingle();
   if(requestError)return NextResponse.json({error:requestError.message},{status:500});
   if(!r||!["approved","declined"].includes(decision))return NextResponse.json({error:"Pending request not found."},{status:404});
   if(!r.team_id&&!c.organizationAdmin)return NextResponse.json({error:"Organization Admin approval is required."},{status:403});
+  if(r.user_id===user.id)return NextResponse.json({error:"You cannot approve or decline your own request."},{status:403});
+  let approvedTeams:string[]=[];
   if(decision==="approved"){
-    const roles=r.role==="advisor_admin"?["advisor","admin"]:[r.role];
-    if(roles.some((role:string)=>!["advisor","admin"].includes(role)))return NextResponse.json({error:"This staff request cannot be approved here."},{status:400});
-    if(!c.organizationAdmin&&roles.includes("admin"))return NextResponse.json({error:"Only Organization Admins can approve Team Admin access."},{status:403});
+    const {data:link,error:linkError}=await admin.from("organization_join_links").select("organization_id,team_id,role,active").eq("id",r.link_id).maybeSingle();
+    if(linkError)return NextResponse.json({error:"Could not verify the invitation."},{status:500});
+    if(!link||link.organization_id!==organizationId||link.team_id!==r.team_id||link.role!==r.role)return NextResponse.json({error:"The request no longer matches its invitation."},{status:409});
+    if(!c.organizationAdmin&&r.role!=="advisor")return NextResponse.json({error:"Only Organization Admins can approve Admin access."},{status:403});
+    let grants:ReturnType<typeof staffInvitationGrantPlan>;
     try{
-      for(const role of roles)await setScopedRole(admin,{actorId:user.id,targetId:r.user_id,role:role as "admin"|"advisor",enabled:true,...(r.team_id?{teamId:r.team_id}:{organizationId})});
+      approvedTeams=approvedAdvisorTeams(r,r.advisor_team_ids||[],body.advisorTeamIds);
+      grants=staffInvitationGrantPlan(r,approvedTeams);
+    }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Invalid staff request."},{status:400});}
+    const scopedTeams=[...new Set(grants.flatMap(g=>g.teamId?[g.teamId]:[]))];
+    if(scopedTeams.length){
+      const {data:activeTeams,error:teamsError}=await admin.from("teams").select("id").eq("organization_id",organizationId).is("archived_at",null).in("id",scopedTeams);
+      if(teamsError)return NextResponse.json({error:"Could not verify requested teams."},{status:500});
+      if(activeTeams?.length!==scopedTeams.length)return NextResponse.json({error:"One or more requested teams are no longer available. Deselect unavailable teams before approving."},{status:409});
+    }
+    try{
+      for(const grant of grants)await setScopedRole(admin,{actorId:user.id,targetId:r.user_id,role:grant.role,enabled:true,...(grant.teamId?{teamId:grant.teamId}:{organizationId})});
     }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Could not grant staff access."},{status:500});}
     const{error:profileError}=await admin.from("profiles").update({
       advisor_account_type:"organization",commercial_status:"not_required",registration_status:"active",
@@ -67,7 +82,7 @@ export async function POST(req:NextRequest){
     if(profileError)return NextResponse.json({error:profileError.message},{status:500});
   }
   const{error:updateError}=await admin.from("organization_join_requests")
-    .update({status:decision,reviewed_by:user.id,reviewed_at:new Date().toISOString()})
+    .update({status:decision,reviewed_by:user.id,reviewed_at:new Date().toISOString(),...(decision==="approved"?{approved_advisor_team_ids:approvedTeams}:{})})
     .eq("id",id).eq("status","pending");
   if(updateError)return NextResponse.json({error:updateError.message},{status:500});
   await admin.from("notifications").insert({user_id:r.user_id,kind:"access_request",title:decision==="approved"?"RLTNL staff access approved":"Staff access request declined",body:decision==="approved"?"Your authorized staff access is ready. Open RLTNL to continue.":"Contact your organization administrator for assistance.",url:"/access-requests",scheduled_for:new Date().toISOString()});

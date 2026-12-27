@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase-server";
 import { createAdminClient } from "@/lib/supabase-admin";
+import { allowsAdvisorTeamSelection, submittedAdvisorTeams } from "@/lib/staff-invitation-teams";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const familyRoles = ["athlete", "parent"];
@@ -33,7 +34,27 @@ export async function GET(req: NextRequest) {
   const { data, error } = await query.maybeSingle();
   if (error) return fail("Could not check this invitation.", 500);
   if (!data || (data.team_id && (data.team as any)?.archived_at)) return fail("This team invitation is no longer active.", 404);
-  return NextResponse.json({ ...data, team: data.team ? { name: (data.team as any).name, age_group: (data.team as any).age_group } : null });
+  // Team choices are visible only to a verified, signed-in invitation recipient.
+  let advisorTeams: {id:string;name:string}[] = [];
+  let requestStatus: string | null = null;
+  if (staffRoles.includes(data.role)) {
+    const supabase = await createClient();
+    const { data: { user } } = await supabase.auth.getUser();
+    if (user?.email_confirmed_at) {
+      const { data: prior, error: priorError } = await admin.from("organization_join_requests")
+        .select("status").eq("link_id",data.id).eq("user_id",user.id).maybeSingle();
+      if (priorError) return fail("Could not check your access request.",500);
+      requestStatus = prior?.status || null;
+      if (allowsAdvisorTeamSelection(data) && !requestStatus) {
+        const { data: teams, error: teamError } = await admin.from("teams").select("id,name")
+          .eq("organization_id",data.organization_id).is("archived_at",null)
+          .order("sort_order",{ascending:true,nullsFirst:false}).order("name");
+        if (teamError) return fail("Could not load your organization's teams.",500);
+        advisorTeams = teams || [];
+      }
+    }
+  }
+  return NextResponse.json({ ...data, advisorTeams, requestStatus, team: data.team ? { name: (data.team as any).name, age_group: (data.team as any).age_group } : null },{headers:{"Cache-Control":"no-store"}});
 }
 
 export async function POST(req: NextRequest) {
@@ -41,7 +62,7 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return fail("Sign in or create an account first.", 401);
   if (!user.email_confirmed_at) return fail("Verify your email address before joining your team.", 403);
-  const { token } = await req.json();
+  const { token, advisorTeamIds } = await req.json();
   if (!uuid.test(String(token || ""))) return fail("Invalid invitation link.");
   const admin = createAdminClient();
   const { data: link, error: linkError } = await admin.from("organization_join_links")
@@ -78,9 +99,21 @@ export async function POST(req: NextRequest) {
     const {data:prior,error:priorError}=await admin.from("organization_join_requests").select("status").eq("link_id",link.id).eq("user_id",user.id).maybeSingle();
     if(priorError)return fail("Could not check your access request.",500);
     if(prior)return NextResponse.json({ok:true,pending:prior.status==="pending",requestStatus:prior.status});
+    let selected:string[];
+    try {
+      selected = submittedAdvisorTeams(link,advisorTeamIds);
+    } catch (e) {
+      return fail(e instanceof Error ? e.message : "Choose valid teams.");
+    }
+    if (selected.length) {
+      const { data: teams, error: teamError } = await admin.from("teams").select("id")
+        .eq("organization_id",link.organization_id).is("archived_at",null).in("id",selected);
+      if (teamError) return fail("Could not verify selected teams.",500);
+      if (teams?.length !== selected.length) return fail("One or more teams are no longer available in this organization.");
+    }
     const {data:inserted,error} = await admin.from("organization_join_requests").upsert({
       link_id: link.id, organization_id: link.organization_id, team_id: link.team_id,
-      user_id: user.id, role: link.role, status: "pending", requested_at: new Date().toISOString(),
+      user_id: user.id, role: link.role, advisor_team_ids:selected, status: "pending", requested_at: new Date().toISOString(),
     }, { onConflict: "link_id,user_id", ignoreDuplicates:true }).select("id").maybeSingle();
     if (error) return fail("Could not submit the staff access request.", 500);
     if(inserted){

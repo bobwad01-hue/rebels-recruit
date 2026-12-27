@@ -4,9 +4,55 @@ import {useParams,useRouter} from 'next/navigation';
 import Link from 'next/link';
 import {PrimaryBrand} from '@/components/BrandLogo';
 import {createClient} from '@/lib/supabase-browser';
+import {allowsAdvisorTeamSelection} from '@/lib/staff-invitation-teams';
+
+type Invitation = { role:string;team_id:string|null;requires_approval:boolean;organization?:{name?:string};team?:{name?:string};advisorTeams?:{id:string;name:string}[];requestStatus?:string|null };
+function statusText(status?:string|null) {
+ return status==='declined'?'Your staff request was declined. Contact your administrator.':status==='pending'?'Your staff access request has been sent for Admin approval.':'Your access request has already been reviewed.';
+}
 export default function JoinPage(){
- const p=useParams(),router=useRouter(),token=String(p?.token||'');const[data,setData]=useState<any>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[done,setDone]=useState('');const autoJoinStarted=useRef(false);
- useEffect(()=>{let live=true;fetch('/api/join?token='+encodeURIComponent(token)).then(async r=>{const d=await r.json();if(!r.ok)throw new Error(d.error);if(!live)return;setData(d);if(d.role==='family'){const{data:{user}}=await createClient().auth.getUser();if(!live)return;if(!user)router.replace('/signup?join_token='+encodeURIComponent(token));else if(!autoJoinStarted.current){autoJoinStarted.current=true;void join();}}}).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[token,router]);
- async function join(){setBusy(true);setError('');const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})});const d=await r.json();if(r.status===401){router.push('/signup?join_token='+encodeURIComponent(token));return}if(!r.ok){setError(d.error||'Could not join.');setBusy(false);return}if(d.next){if(d.role==='parent'||d.role==='athlete'){try{window.localStorage.setItem('rr-active-view',d.role)}catch{}}window.location.assign(d.next);return}setDone(d.requestStatus==='declined'?'Your staff request was declined. Contact your administrator.':d.pending?'Your staff access request has been sent for Admin approval.':'Your access request has already been reviewed.');setBusy(false)}
- return <div className="min-h-screen grid place-items-center p-6 bg-slate-50"><div className="card p-8 w-full max-w-md bg-white"><PrimaryBrand className="text-xl justify-center"/>{error?<p className="mt-8 text-red-600">{error}</p>:!data?<p className="mt-8 muted">Loading access link…</p>:<><h1 className="text-2xl font-black mt-8">Join {data.organization?.name||'RLTNL Recruiting'}</h1><p className="muted mt-2">Add <strong>{data.role==='family'?'Athlete or Parent/Guardian':data.role==='advisor_admin'?'Advisor + Admin':data.role.charAt(0).toUpperCase()+data.role.slice(1)}</strong> access{data.team?.name?<> for <strong>{data.team.name}</strong></>:null} to your RLTNL account.{['admin','advisor','advisor_admin'].includes(data.role)||data.requires_approval?' Staff access requires Admin approval.':''}</p>{done?<><div className="mt-6 rounded-xl bg-green-50 border border-green-200 p-4 text-sm font-semibold">{done}</div><Link href="/invitation-required" className="btn btn-red w-full mt-4 text-center">Check Access Status</Link></>:<button onClick={join} disabled={busy} className="btn btn-red w-full mt-6">{busy?'Adding access…':'Continue'}</button>}</>}</div></div>
+ const p=useParams(),router=useRouter(),token=String(p?.token||'');
+ const[data,setData]=useState<Invitation|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[done,setDone]=useState(''),[selected,setSelected]=useState<string[]>([]);
+ const autoJoinStarted=useRef(false);
+ useEffect(()=>{let live=true;setData(null);setError('');setDone('');setSelected([]);
+ fetch('/api/join?token='+encodeURIComponent(token),{cache:'no-store'}).then(async r=>{
+   const d=await r.json();if(!r.ok)throw new Error(d.error);if(!live)return;
+   const{data:{user}}=await createClient().auth.getUser();if(!live)return;
+   if(!user){router.replace('/signup?join_token='+encodeURIComponent(token));return;}
+   setData(d);if(d.requestStatus)setDone(statusText(d.requestStatus));
+   if(d.role==='family'&&!autoJoinStarted.current){autoJoinStarted.current=true;void join([]);}
+ }).catch(e=>{if(live)setError(e.message)});return()=>{live=false}},[token,router]);
+ async function join(advisorTeamIds:string[]){
+   setBusy(true);setError('');
+   try{
+     const r=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,advisorTeamIds})});
+     const d=await r.json();if(r.status===401){router.push('/signup?join_token='+encodeURIComponent(token));return}
+     if(!r.ok)throw new Error(d.error||'Could not join.');
+     if(d.next){if(d.role==='parent'||d.role==='athlete'){try{window.localStorage.setItem('rr-active-view',d.role)}catch{}}window.location.assign(d.next);return}
+     setDone(statusText(d.requestStatus||(d.pending?'pending':'approved')));
+   }catch(e){setError(e instanceof Error?e.message:'Could not join.')}
+   finally{setBusy(false)}
+ }
+ const chooseTeams=data && allowsAdvisorTeamSelection(data);
+ const roleLabel=data?.role==='family'?'Athlete or Parent/Guardian':data?.role==='advisor_admin'?'Organization Admin + Advisor / Coach':data?.role==='admin'?'Organization Admin':data?.role==='advisor'?'Advisor / Coach':data?.role||'';
+ return <div className="min-h-screen grid place-items-center p-6 bg-slate-50"><div className="card p-8 w-full max-w-lg bg-white">
+   <PrimaryBrand className="text-xl justify-center"/>
+   {error&&<p role="alert" className="mt-5 text-sm font-semibold text-red-600">{error}</p>}
+   {!data?(!error&&<p className="mt-8 muted">Loading access link…</p>):<>
+     <h1 className="text-2xl font-black mt-8">Join {data.organization?.name||'RLTNL Recruiting'}</h1>
+     <div className="rounded-xl bg-slate-50 border p-4 mt-4"><div className="text-xs font-semibold text-slate-500">Invited as</div><div className="font-black mt-1">{roleLabel}</div>
+       {data.team?.name&&<p className="text-sm mt-1">{data.team.name}</p>}
+     </div>
+     {done?<><div className="mt-6 rounded-xl bg-green-50 border border-green-200 p-4 text-sm font-semibold">{done}</div><Link href="/invitation-required" className="btn btn-red w-full mt-4 text-center">Check Access Status</Link></>:<>
+       {chooseTeams&&<fieldset className="mt-6"><legend className="font-bold">Which teams do you coach or advise?</legend><p className="muted text-sm mt-1">Select all that apply. You can request additional team access later.</p>
+         <div className="max-h-72 overflow-y-auto rounded-xl border mt-3 divide-y">
+           {(data.advisorTeams||[]).map(t=><label key={t.id} className="flex gap-3 items-center px-4 py-3 text-sm cursor-pointer"><input type="checkbox" className="h-4 w-4 shrink-0 accent-red-600" checked={selected.includes(t.id)} disabled={busy} onChange={e=>setSelected(ids=>e.target.checked?[...ids,t.id]:ids.filter(id=>id!==t.id))}/><span>{t.name}</span></label>)}
+           {!data.advisorTeams?.length&&<p className="p-4 text-sm muted">No active teams are available.</p>}
+         </div>
+       </fieldset>}
+       <button onClick={()=>join(selected)} disabled={busy} className="btn btn-red w-full mt-6">{busy?'Submitting…':['admin','advisor','advisor_admin'].includes(data.role)||data.requires_approval?'Submit Access Request':'Continue'}</button>
+       {(['admin','advisor','advisor_admin'].includes(data.role)||data.requires_approval)&&<p className="text-xs text-center muted mt-3">Your request will be reviewed by an authorized administrator.</p>}
+     </>}
+   </>}
+ </div></div>
 }

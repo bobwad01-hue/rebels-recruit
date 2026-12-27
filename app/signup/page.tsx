@@ -101,6 +101,8 @@ export default function Signup() {
     });
     if (error) { setError(/database error saving new user|invitation/i.test(error.message) ? "Registration is by invitation only. Verify your team code or ask your organization for a current invitation." : error.message); setEmailBusy(false); return; }
     if(accessLinkSignup&&signupData.session){
+      // Staff invitations require the signed-in team-selection/approval step.
+      if(role==="advisor"){window.location.assign("/auth/callback?legal_signup=1&join_token="+encodeURIComponent(joinToken));return;}
       setJoining(true);
       const joined=await fetch('/api/join',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:joinToken})});
       const result=await joined.json();
