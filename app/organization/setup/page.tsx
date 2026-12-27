@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { organizationSetupHref, PLATFORM_ORGANIZATION_MANAGE_PATH } from "@/lib/platform-organization-navigation";
 import Link from "next/link";
 import {
   Archive,
@@ -47,7 +48,7 @@ type Organization = {
 };
 const empty = { name: "", branchName: "", city: "", state: "", organizationType: "" };
 export default function OrganizationSetup() {
-  const params=useSearchParams();const router=useRouter();const previewReadOnly=!!params.get("previewRole");const section=params.get("section")||"teams";
+  const params=useSearchParams();const router=useRouter();const ownerManagement=usePathname()===PLATFORM_ORGANIZATION_MANAGE_PATH;const previewReadOnly=!!params.get("previewRole");const section=params.get("section")||"teams";
   const [organizations, setOrganizations] = useState<Organization[]>([]),
     [canCreate,setCanCreate]=useState(false),
     [selected, setSelected] = useState(""),
@@ -74,6 +75,7 @@ export default function OrganizationSetup() {
         d = await r.json();
       if (!r.ok)
         throw new Error(d.error || "Could not load organization setup.");
+      if (ownerManagement&&!d.canCreate) throw new Error("Super Owner access is required.");
       const rows = d.organizations || [];
       setOrganizations(rows);setCanCreate(Boolean(d.canCreate));
       const requested = preferred || params.get("organizationId") || selected || rows[0]?.id || "";
@@ -102,7 +104,7 @@ export default function OrganizationSetup() {
   const org = organizations.find((o) => o.id === selected);
   function choose(id: string) {
     setCreating(false);
-    if (canCreate) router.replace("/organization/setup?organizationId=" + encodeURIComponent(id)+(params.has("section")?"&section="+encodeURIComponent(section):""), { scroll: false });
+    if (canCreate) router.replace(organizationSetupHref(id,params.has("section")?section:undefined,ownerManagement), { scroll: false });
     setSelected(id);
     const o = organizations.find((x) => x.id === id);
     if (o)
@@ -258,7 +260,7 @@ export default function OrganizationSetup() {
           subtitle="Manage your organization, team rosters, onboarding and recruiting access."
           action={canCreate?<Link href="/platform-admin/organizations" className="btn"><ArrowLeft size={16}/>All Organizations</Link>:undefined}
         />
-        {!previewReadOnly&&params.has("section")&&<nav aria-label="Organization management" className="flex flex-wrap gap-5 border-b mb-5 text-sm font-bold"><Link href="/organization/setup?section=teams" className={section==="teams"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="teams"?"page":undefined}>Teams &amp; Staff</Link><Link href="/organization/setup?section=onboarding" className={section==="onboarding"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="onboarding"?"page":undefined}>Onboarding</Link><Link href="/organization/setup?section=requests" className={section==="requests"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="requests"?"page":undefined}>Access Requests</Link><Link href="/organization/recruiting-history" className={section==="history"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="history"?"page":undefined}>Recruiting History</Link><Link href="/access-requests" className={section==="mine"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="mine"?"page":undefined}>My Access</Link></nav>}
+        {!previewReadOnly&&params.has("section")&&<nav aria-label="Organization management" className="flex flex-wrap gap-5 border-b mb-5 text-sm font-bold"><Link href={ownerManagement?organizationSetupHref(selected,"teams",true):"/organization/setup?section=teams"} className={section==="teams"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="teams"?"page":undefined}>Teams &amp; Staff</Link><Link href={ownerManagement?organizationSetupHref(selected,"onboarding",true):"/organization/setup?section=onboarding"} className={section==="onboarding"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="onboarding"?"page":undefined}>Onboarding</Link><Link href={ownerManagement?organizationSetupHref(selected,"requests",true):"/organization/setup?section=requests"} className={section==="requests"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="requests"?"page":undefined}>Access Requests</Link>{!ownerManagement&&<><Link href="/organization/recruiting-history" className={section==="history"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="history"?"page":undefined}>Recruiting History</Link><Link href="/access-requests" className={section==="mine"?"py-3 text-red-700 border-b-2 border-red-600":"py-3 text-slate-600"} aria-current={section==="mine"?"page":undefined}>My Access</Link></>}</nav>}
         {error && (
           <div
             role="alert"

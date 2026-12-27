@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Building2, Plus, RefreshCw } from 'lucide-react';
 import AppShell from '@/components/AppShell';
 import PageHeader from '@/components/PageHeader';
+import {organizationSetupHref} from '@/lib/platform-organization-navigation';
 
 type Organization = {
   id: string;
@@ -72,7 +73,7 @@ export default function PlatformOrganizationsPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Could not create organization.');
       if (!data.organization?.id) throw new Error('The organization was created, but its ID was not returned.');
-      router.push('/organization/setup?organizationId=' + encodeURIComponent(data.organization.id));
+      router.push(organizationSetupHref(data.organization.id,undefined,true));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not create organization.');
     } finally {
@@ -155,7 +156,7 @@ export default function PlatformOrganizationsPage() {
                       </p>
                     </div>
                   </div>
-                  <Link href={'/organization/setup?organizationId=' + encodeURIComponent(org.id)} className="btn shrink-0">
+                  <Link href={organizationSetupHref(org.id,undefined,true)} className="btn shrink-0">
                     Manage Teams &amp; Staff <ArrowRight size={16} />
                   </Link>
                 </div>
