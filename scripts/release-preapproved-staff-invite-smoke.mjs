@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const read = path => readFileSync(new URL("../"+path,import.meta.url),"utf8");
-const sql=read("supabase/migrations/20261227221500_preapproved_single_use_staff_invitations.sql");
+const sql=read("supabase/migrations/20261228041519_preapproved_single_use_staff_invitations.sql");
 const setup=read("app/api/organization/setup/route.ts"), join=read("app/api/join/route.ts");
 const modal=read("app/organization/setup/page.tsx"), page=read("app/join/[token]/page.tsx");
 const signup=read("app/signup/page.tsx"), callback=read("app/auth/callback/route.ts"), authorize=read("app/api/signup/authorize/route.ts");
