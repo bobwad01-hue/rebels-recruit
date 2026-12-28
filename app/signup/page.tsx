@@ -42,6 +42,7 @@ export default function Signup() {
   const [joinOrg,setJoinOrg]=useState('');
   const [joinTeam,setJoinTeam]=useState('');
   const [joinRole,setJoinRole]=useState('');
+  const [joinPreauthorized,setJoinPreauthorized]=useState(false);
   const [role, setRole] = useState(staffInvite?'advisor':'athlete');
   const [legalAccepted, setLegalAccepted] = useState(false);
   const [ageConfirmed, setAgeConfirmed] = useState(false);
@@ -60,7 +61,7 @@ export default function Signup() {
 
   useEffect(()=>{if(!staffToken)return;let live=true;setInviteLoading(true);(async()=>{try{const r=await fetch(`/api/staff-invite?token=${encodeURIComponent(staffToken)}`,{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'Could not load invitation.');if(!live)return;setInvitedEmail(d.email||'');setEmail(d.email||'');setInvitedRole(d.role||'advisor');setInviteOrg(d.organization?.name||'');setRole('advisor')}catch(e){if(live)setError(e instanceof Error?e.message:'Could not load invitation.')}finally{if(live)setInviteLoading(false)}})();return()=>{live=false}},[staffToken]);
 
-  useEffect(()=>{if(!joinToken)return;let live=true;setJoinInviteLoading(true);setJoinInviteError('');setJoinRole('');(async()=>{try{const r=await fetch('/api/join?token='+encodeURIComponent(joinToken),{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'This team invitation is not available.');if(!live)return;setJoinRole(d.role);
+  useEffect(()=>{if(!joinToken)return;let live=true;setJoinInviteLoading(true);setJoinInviteError('');setJoinRole('');setJoinPreauthorized(false);(async()=>{try{const r=await fetch('/api/join?token='+encodeURIComponent(joinToken),{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'This team invitation is not available.');if(!live)return;setJoinRole(d.role);setJoinPreauthorized(Boolean(d.personalized));
     if(d.role==='family')setRole(previous=>['athlete','parent'].includes(previous)?previous:'athlete');
     else{const inviteRole=d.role==='advisor_admin'||d.role==='admin'?'advisor':d.role;setRole(['athlete','parent','advisor'].includes(inviteRole)?inviteRole:'athlete');}
     setJoinOrg(d.organization?.name||'');setJoinTeam(d.team?.name||'');
@@ -166,7 +167,7 @@ export default function Signup() {
           {!staffInvite&&accessLinkSignup&&<label className="block"><span className="text-sm font-bold">How will you use RLTNL Recruiting?</span><select className="input mt-1" value={role} disabled={joinRole!=='family'} onChange={e=>{setRole(e.target.value);setAgeConfirmed(false)}}>
             {joinRole==='family'?<><option value="athlete">Athlete — manage my own recruiting</option><option value="parent">Parent / Guardian — support an athlete</option></>:joinRole==='athlete'?<option value="athlete">Athlete</option>:joinRole==='parent'?<option value="parent">Parent / Guardian</option>:<option value="advisor">Advisor / Coach</option>}
           </select><span className="block text-xs text-slate-500 mt-1">{joinRole==='family'?'Athletes and parents use the same team signup link.':'Account type is selected from your invitation.'}</span></label>}
-          {role==='advisor'&&<p className="rounded-xl border bg-slate-50 p-3 text-xs text-slate-600">Advisor and Admin accounts are available only through an organization invitation. Staff access may require Admin approval.</p>}
+          {role==='advisor'&&<p className="rounded-xl border bg-slate-50 p-3 text-xs text-slate-600">{joinPreauthorized?'This invitation is preapproved. After signing in, accept the invitation and choose your teams.':'Advisor and Admin accounts are available only through an organization invitation. Staff access may require Admin approval.'}</p>}
           {role==='athlete'&&<label className="flex items-start gap-3 rounded-xl border p-3 cursor-pointer"><input type="checkbox" className="mt-1 h-4 w-4" checked={ageConfirmed} onChange={e=>setAgeConfirmed(e.target.checked)}/><span className="text-sm leading-5">I confirm that I am age 13 or older.</span></label>}
           <label className="flex items-start gap-3 rounded-xl border p-3 cursor-pointer"><input type="checkbox" className="mt-1 h-4 w-4" checked={legalAccepted} onChange={e=>setLegalAccepted(e.target.checked)}/><span className="text-sm leading-5">I agree to the <Link href="/terms" target="_blank" className="font-bold text-red-700 hover:underline">Terms of Service</Link> and <Link href="/privacy" target="_blank" className="font-bold text-red-700 hover:underline">Privacy Policy</Link>.</span></label>
           {error&&<p role="alert" className="text-sm text-red-600">{error}</p>}

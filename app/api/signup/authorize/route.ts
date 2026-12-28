@@ -25,12 +25,13 @@ export async function POST(req: NextRequest) {
 
   const admin = createAdminClient();
   const { data: link, error: linkError } = await admin.from("organization_join_links")
-    .select("id,role,team_id,active,team:teams(id,archived_at)")
+    .select("id,role,team_id,active,preauthorized,expires_at,redeemed_at,team:teams(id,archived_at)")
     .eq("token", token).eq("active", true).maybeSingle();
   if (linkError) return fail("Unable to verify this invitation.", 500);
   if (!link || (link.team_id && (!(link.team as any)?.id || (link.team as any)?.archived_at))) {
     return fail("This invitation is no longer active.", 404);
   }
+  if(link.preauthorized && (link.redeemed_at || Date.parse(link.expires_at)<=Date.now())) return fail("This staff invitation is expired or has already been used.",403);
   const permitted =
     (link.role === "family" && Boolean(link.team_id) && ["athlete", "parent"].includes(role)) ||
     (["athlete", "parent"].includes(link.role) && link.role === role) ||

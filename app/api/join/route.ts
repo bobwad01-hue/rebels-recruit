@@ -21,7 +21,7 @@ export async function GET(req: NextRequest) {
   if (!token && !code) return fail("Enter a team signup code or open a team invitation link.");
   const admin = createAdminClient();
   let query = admin.from("organization_join_links")
-    .select("id,organization_id,team_id,role,token,signup_code,requires_approval,active,organization:organizations(name,branch_name),team:teams(name,age_group,archived_at)")
+    .select("id,organization_id,team_id,role,token,signup_code,requires_approval,active,preauthorized,expires_at,redeemed_at,redeemed_by,organization:organizations(name,branch_name),team:teams(name,age_group,archived_at)")
     .eq("active", true);
   if (token) {
     if (!uuid.test(token)) return fail("Invalid invitation link.");
@@ -34,12 +34,17 @@ export async function GET(req: NextRequest) {
   const { data, error } = await query.maybeSingle();
   if (error) return fail("Could not check this invitation.", 500);
   if (!data || (data.team_id && (data.team as any)?.archived_at)) return fail("This team invitation is no longer active.", 404);
+  const personalized=Boolean(data.preauthorized);
+  if(personalized && !data.redeemed_at && Date.parse(data.expires_at)<=Date.now()) return fail("This staff invitation has expired. Ask your administrator for a new one.",410);
   // Team choices are visible only to a verified, signed-in invitation recipient.
   let advisorTeams: {id:string;name:string}[] = [];
   let requestStatus: string | null = null;
   if (staffRoles.includes(data.role)) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
+    if(personalized){
+      if(data.redeemed_at && (!user || data.redeemed_by!==user.id)) return fail("This staff invitation has already been used.",410);
+    }
     if (user?.email_confirmed_at) {
       const { data: prior, error: priorError } = await admin.from("organization_join_requests")
         .select("status").eq("link_id",data.id).eq("user_id",user.id).maybeSingle();
@@ -54,7 +59,8 @@ export async function GET(req: NextRequest) {
       }
     }
   }
-  return NextResponse.json({ ...data, advisorTeams, requestStatus, team: data.team ? { name: (data.team as any).name, age_group: (data.team as any).age_group } : null },{headers:{"Cache-Control":"no-store"}});
+  const {preauthorized,expires_at,redeemed_at,redeemed_by,...publicData}=data;
+  return NextResponse.json({ ...publicData, personalized, advisorTeams, requestStatus, team: data.team ? { name: (data.team as any).name, age_group: (data.team as any).age_group } : null },{headers:{"Cache-Control":"no-store"}});
 }
 
 export async function POST(req: NextRequest) {
@@ -66,7 +72,7 @@ export async function POST(req: NextRequest) {
   if (!uuid.test(String(token || ""))) return fail("Invalid invitation link.");
   const admin = createAdminClient();
   const { data: link, error: linkError } = await admin.from("organization_join_links")
-    .select("id,organization_id,team_id,role,requires_approval")
+    .select("id,organization_id,team_id,role,requires_approval,preauthorized,expires_at,redeemed_at,redeemed_by")
     .eq("token", String(token)).eq("active", true).maybeSingle();
   if (linkError) return fail("Could not verify invitation.", 500);
   if (!link) return fail("This team invitation is no longer active.", 404);
@@ -91,10 +97,21 @@ export async function POST(req: NextRequest) {
   if (!isFamily && familyRoles.includes(link.role) && accountRole !== link.role) {
     return fail("This older invitation is for a different account type. Ask your team for the shared Team Signup Link.", 403);
   }
-  if (isStaff && accountRole !== "advisor") {
-    return fail("Advisor or Admin invitations require an Advisor account.", 403);
+  if(isStaff && link.preauthorized){
+    let selected:string[];
+    try{selected=submittedAdvisorTeams(link,advisorTeamIds)}catch(e){return fail(e instanceof Error?e.message:"Choose valid teams.")}
+    const {data:result,error}=await admin.rpc("redeem_personalized_staff_invitation",{p_token:String(token),p_user:user.id,p_teams:selected});
+    if(error){console.error("Staff invitation redemption failed:",error.code);return fail(error.code==="P0001"?error.message:"Could not accept the invitation. Please retry.",error.code==="P0001"?403:500);}
+    if(result?.alreadyAccepted)return NextResponse.json({ok:true,pending:false,requestStatus:"approved",next:"/auth/callback"});
+    const role=link.role==="advisor"?"advisor":"admin";
+    const primary=accountRole==="parent"?"parent":accountRole==="athlete"?"athlete":"advisor";
+    const view=profile.profile_completed_at?role:primary;
+    const next=profile.profile_completed_at?(role==="admin"?"/organization":"/advisors"):(primary==="parent"?"/parent/profile":primary==="athlete"?"/profile":"/advisors/profile");
+    const response=NextResponse.json({ok:true,pending:false,role:view,next});
+    response.cookies.set("rr-active-view",view,{path:"/",sameSite:"lax",maxAge:31536000,secure:req.nextUrl.protocol==="https:"});
+    return response;
   }
-  // A staff invitation can never grant elevated access merely by possession of its URL.
+  // Legacy reusable invitations still require manual review. No elevated access merely by possession of a URL.
   if (isStaff || link.requires_approval) {
     const {data:prior,error:priorError}=await admin.from("organization_join_requests").select("status").eq("link_id",link.id).eq("user_id",user.id).maybeSingle();
     if(priorError)return fail("Could not check your access request.",500);

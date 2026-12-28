@@ -244,6 +244,32 @@ export async function POST(req: NextRequest) {
       if(!rotated)return NextResponse.json({error:"Active family signup link not found."},{status:404});
       return NextResponse.json({ok:true});
     }
+    if (action === "listPreapprovedStaffInvites" || action === "revokePreapprovedStaffInvite") {
+      if(scope?.organization_admin===false) return NextResponse.json({error:"Organization Admin access is required."},{status:403});
+      if(action==="revokePreapprovedStaffInvite"){
+        const {data,error}=await admin.from("organization_join_links").update({active:false})
+          .eq("id",String(body.inviteId||"")).eq("organization_id",organizationId).eq("preauthorized",true).eq("active",true).is("redeemed_at",null).select("id").maybeSingle();
+        if(error||!data)return NextResponse.json({error:"This invitation is no longer pending."},{status:409});
+      }
+      const {data,error}=await admin.from("organization_join_links").select("id,role,created_at,expires_at")
+        .eq("organization_id",organizationId).eq("preauthorized",true).eq("active",true).is("redeemed_at",null).gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false});
+      if(error)throw new Error("Could not load pending invitations.");
+      return NextResponse.json({ok:true,invites:data||[]});
+    }
+    if (action === "createPersonalizedStaffInvite") {
+      if (scope?.organization_admin === false || !user.email_confirmed_at) return NextResponse.json({error:"Verified Organization Admin access is required."},{status:403});
+      const {data:issuer,error:issuerError}=await admin.from("profiles").select("account_status,registration_status").eq("id",user.id).single();
+      if(issuerError || issuer?.account_status!=="active" || issuer?.registration_status!=="active") return NextResponse.json({error:"Active administrator access is required."},{status:403});
+      const role=String(body.role||"");
+      if(!["advisor","admin","advisor_admin"].includes(role)) return NextResponse.json({error:"Choose a valid staff role."},{status:400});
+      const {data:invite,error:inviteError}=await admin.from("organization_join_links").insert({
+        organization_id:organizationId,team_id:null,role,created_by:user.id,requires_approval:false,
+        preauthorized:true,expires_at:new Date(Date.now()+7*86400000).toISOString(),
+      }).select("token,expires_at").single();
+      if(inviteError||!invite) throw new Error("Could not create the staff invitation.");
+      const appUrl=(process.env.NEXT_PUBLIC_APP_URL||"https://www.rltnl.com").replace(/\/$/,"");
+      return NextResponse.json({ok:true,url:appUrl+"/join/"+encodeURIComponent(invite.token),expiresAt:invite.expires_at});
+    }
     if (action === "getJoinLinks") {
       const {data:organization,error:orgError}=await admin.from("organizations").select("id,name,teams(id,name,age_group,archived_at)").eq("id",organizationId).single();
       if(orgError)throw new Error(orgError.message);
@@ -261,7 +287,7 @@ export async function POST(req: NextRequest) {
       for(const linkScope of scopes){
         let existingQuery=admin.from("organization_join_links")
           .select("id,requires_approval,signup_code").eq("organization_id",organizationId)
-          .eq("role",linkScope.role).eq("active",true);
+          .eq("role",linkScope.role).eq("active",true).eq("preauthorized",false);
         existingQuery=linkScope.teamId
           ?existingQuery.eq("team_id",linkScope.teamId)
           :existingQuery.is("team_id",null);
@@ -287,7 +313,7 @@ export async function POST(req: NextRequest) {
       const ids=visibleTeams.map((t:any)=>t.id);
       const {data:links,error}=await admin.from("organization_join_links")
         .select("id,team_id,role,token,signup_code,requires_approval,active,created_at")
-        .eq("organization_id",organizationId).eq("active",true).in("role",["family","advisor","admin","advisor_admin"]);
+        .eq("organization_id",organizationId).eq("active",true).eq("preauthorized",false).in("role",["family","advisor","admin","advisor_admin"]);
       if(error)throw new Error(error.message);
       const visible=(links||[]).filter((x:any)=>x.team_id
         ? ids.includes(x.team_id)&&["family","advisor"].includes(x.role)

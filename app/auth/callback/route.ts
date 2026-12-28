@@ -71,10 +71,10 @@ export async function GET(request: Request) {
     let validJoin = false
     if (joinToken && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(joinToken)) {
       const { data: link } = await admin.from('organization_join_links')
-        .select('role,team_id,active,team:teams(id,archived_at)')
+        .select('role,team_id,active,preauthorized,expires_at,redeemed_at,team:teams(id,archived_at)')
         .eq('token',joinToken).eq('active',true).maybeSingle()
       const requestedRole = signupRole || user.user_metadata?.app_role || data.app_role || 'athlete'
-      validJoin = Boolean(link && (!link.team_id || ((link.team as any)?.id && !(link.team as any)?.archived_at)) && (
+      validJoin = Boolean(link && (!link.preauthorized || (!link.redeemed_at && Date.parse(link.expires_at)>Date.now())) && (!link.team_id || ((link.team as any)?.id && !(link.team as any)?.archived_at)) && (
         (link.role === 'family' && link.team_id && ['athlete','parent'].includes(requestedRole)) ||
         (['athlete','parent'].includes(link.role) && link.role === requestedRole) ||
         (['advisor','admin','advisor_admin'].includes(link.role) && requestedRole === 'advisor')
@@ -89,12 +89,12 @@ export async function GET(request: Request) {
     ? { app_role: data.app_role ?? null, profile_completed_at: data.profile_completed_at ?? null }
     : null
 
-  if (!profile?.profile_completed_at && (signupRole === 'athlete' || signupRole === 'advisor' || signupRole === 'parent') && profile?.app_role !== signupRole) {
+  if (data.registration_status==='pending_invite' && !profile?.profile_completed_at && (signupRole === 'athlete' || signupRole === 'advisor' || signupRole === 'parent') && profile?.app_role !== signupRole) {
     await admin.from('profiles').update({ app_role: signupRole }).eq('id', user.id)
     profile = { app_role: signupRole, profile_completed_at: profile?.profile_completed_at ?? null }
   }
 
-  if((signupRole==='advisor'||user.user_metadata?.app_role==='advisor')&&!profile?.profile_completed_at){
+  if(data.registration_status==='pending_invite'&&(signupRole==='advisor'||user.user_metadata?.app_role==='advisor')&&!profile?.profile_completed_at){
     const accountType=advisorAccountType||user.user_metadata?.advisor_account_type||'independent'
     await admin.from('profiles').update({advisor_account_type:accountType,commercial_status:accountType==='independent'?'pending':'not_required'}).eq('id',user.id)
   }
