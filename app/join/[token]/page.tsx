@@ -35,7 +35,7 @@ export default function JoinPage(){
  }
  const chooseTeams=data && allowsAdvisorTeamSelection(data);
  const chooseAdminTeams=data && allowsTeamAdminSelection(data);
- const roleLabel=data?.role==='family'?'Athlete or Parent/Guardian':data?.role==='advisor_admin_team_admin'?'Organization Admin + Team Admin + Advisor / Coach':data?.role==='advisor_admin'?'Organization Admin + Advisor / Coach':data?.role==='admin'?'Organization Admin':data?.role==='advisor'?'Advisor / Coach':data?.role||'';
+ const roleLabel=data?.role==='family'?'Athlete or Parent/Guardian':data?.role==='advisor_team_admin'?'Advisor / Coach + Team Admin':data?.role==='advisor_admin_team_admin'?'Organization Admin + Team Admin + Advisor / Coach':data?.role==='advisor_admin'?'Organization Admin + Advisor / Coach':data?.role==='admin'?'Organization Admin':data?.role==='advisor'?'Advisor / Coach':data?.role||'';
  return <div className="min-h-screen grid place-items-center p-6 bg-slate-50"><div className="card p-8 w-full max-w-lg bg-white">
    <PrimaryBrand className="text-xl justify-center"/>
    {error&&<p role="alert" className="mt-5 text-sm font-semibold text-red-600">{error}</p>}
@@ -57,8 +57,8 @@ export default function JoinPage(){
            {!data.advisorTeams?.length&&<p className="p-4 text-sm muted">No active teams are available.</p>}
          </div>
        </fieldset>}
-       <button onClick={()=>join(selected,adminSelected)} disabled={busy||Boolean(chooseAdminTeams&&!adminSelected.length)} className="btn btn-red w-full mt-6">{busy?'Submitting…':data.personalized?'Accept Invitation':['admin','advisor','advisor_admin','advisor_admin_team_admin'].includes(data.role)||data.requires_approval?'Submit Access Request':'Continue'}</button>
-       {data.personalized?<p className="text-xs text-center muted mt-3">Your access will be granted immediately. Your existing account and roles will be preserved.</p>: (['admin','advisor','advisor_admin','advisor_admin_team_admin'].includes(data.role)||data.requires_approval)&&<p className="text-xs text-center muted mt-3">Your request will be reviewed by an authorized administrator.</p>}
+       <button onClick={()=>join(selected,adminSelected)} disabled={busy||Boolean(chooseAdminTeams&&!adminSelected.length)} className="btn btn-red w-full mt-6">{busy?'Submitting…':data.personalized?'Accept Invitation':['admin','advisor','advisor_admin','advisor_team_admin','advisor_admin_team_admin'].includes(data.role)||data.requires_approval?'Submit Access Request':'Continue'}</button>
+       {data.personalized?<p className="text-xs text-center muted mt-3">Your access will be granted immediately. Your existing account and roles will be preserved.</p>: (['admin','advisor','advisor_admin','advisor_team_admin','advisor_admin_team_admin'].includes(data.role)||data.requires_approval)&&<p className="text-xs text-center muted mt-3">Your request will be reviewed by an authorized administrator.</p>}
      </>}
    </>}
  </div></div>

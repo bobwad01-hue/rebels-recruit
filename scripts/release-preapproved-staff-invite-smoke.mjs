@@ -55,3 +55,15 @@ assert.match(join,/p_admin_teams:adminTeams/);
 assert.match(scopes,/allowsTeamAdminSelection/);
 assert.match(callback,/!link.expires_at/);
 console.log("Preapproved reusable staff invitation source checks passed.");
+
+const teamAdmin=read("supabase/migrations/20261231024804_advisor_team_admin_reusable_invitation.sql");
+assert.match(teamAdmin,/p_role not in \('advisor','admin','advisor_team_admin','advisor_admin_team_admin'\)/);
+assert.match(teamAdmin,/when l.role='advisor_team_admin' then array\['advisor'\]/);
+assert.match(teamAdmin,/l.role in \('admin','advisor_team_admin','advisor_admin_team_admin'\) and cardinality\(selected\)>0/);
+assert.match(teamAdmin,/l.role in \('advisor_team_admin','advisor_admin_team_admin'\) and cardinality\(admin_selected\)=0/);
+assert.match(teamAdmin,/insert into public.user_roles\(user_id,role\) values\(p_user,'admin'\)/);
+assert.match(modal,/\["advisor_team_admin","Advisor \+ Team Admin"\]/);
+assert.doesNotMatch(modal,/\["advisor_admin","Advisor \+ Organization Admin"\]/);
+assert.match(join,/link.role!=="advisor_team_admin"/);
+assert.match(scopes,/\["advisor_team_admin","advisor_admin_team_admin"\]/);
+console.log("Advisor + Team Admin is separately scoped and does not grant Organization Admin.");

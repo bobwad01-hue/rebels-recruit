@@ -21,7 +21,7 @@ export default function InvitationRequired() {
   }
   useEffect(()=>{void checkStatus()},[]);
   const pending=requests.filter(r=>r.status==="pending"),declined=requests.filter(r=>r.status==="declined");
-  const roleLabel=(role:string)=>role==="advisor_admin_team_admin"?"Organization Admin + Team Admin + Advisor":role==="advisor_admin"?"Advisor + Admin":role==="admin"?"Organization Admin":"Advisor / Coach";
+  const roleLabel=(role:string)=>role==="advisor_team_admin"?"Advisor + Team Admin":role==="advisor_admin_team_admin"?"Organization Admin + Team Admin + Advisor":role==="advisor_admin"?"Advisor + Admin":role==="admin"?"Organization Admin":"Advisor / Coach";
 
   async function connect(event: React.FormEvent) {
     event.preventDefault();

@@ -77,7 +77,7 @@ export async function GET(request: Request) {
       validJoin = Boolean(link && (!link.preauthorized || (!link.redeemed_at && (!link.expires_at || Date.parse(link.expires_at)>Date.now()))) && (!link.team_id || ((link.team as any)?.id && !(link.team as any)?.archived_at)) && (
         (link.role === 'family' && link.team_id && ['athlete','parent'].includes(requestedRole)) ||
         (['athlete','parent'].includes(link.role) && link.role === requestedRole) ||
-        (['advisor','admin','advisor_admin','advisor_admin_team_admin'].includes(link.role) && requestedRole === 'advisor')
+        (['advisor','admin','advisor_admin','advisor_team_admin','advisor_admin_team_admin'].includes(link.role) && requestedRole === 'advisor')
       ))
     }
     const { data: staffInvite } = user.email ? await admin.from('organization_staff_invites')

@@ -5,7 +5,7 @@ import { allowsAdvisorTeamSelection, allowsTeamAdminSelection, submittedAdvisorT
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const familyRoles = ["athlete", "parent"];
-const staffRoles = ["admin", "advisor", "advisor_admin", "advisor_admin_team_admin"];
+const staffRoles = ["admin", "advisor", "advisor_admin", "advisor_team_admin", "advisor_admin_team_admin"];
 const fail = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
 
 function normalizeCode(value: string) {
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
     const role=link.role==="advisor"?"advisor":"admin";
     const primary=accountRole==="parent"?"parent":accountRole==="athlete"?"athlete":"advisor";
     const view=profile.profile_completed_at?role:primary;
-    const next=profile.profile_completed_at?(role==="admin"?"/organization":"/advisors"):(primary==="parent"?"/parent/profile":primary==="athlete"?"/profile":"/advisors/profile");
+    const next=profile.profile_completed_at?(role==="admin"&&link.role!=="advisor_team_admin"?"/organization":"/advisors"):(primary==="parent"?"/parent/profile":primary==="athlete"?"/profile":"/advisors/profile");
     const response=NextResponse.json({ok:true,pending:false,role:view,next});
     response.cookies.set("rr-active-view",view,{path:"/",sameSite:"lax",maxAge:31536000,secure:req.nextUrl.protocol==="https:"});
     return response;

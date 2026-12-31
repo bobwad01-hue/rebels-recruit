@@ -35,7 +35,7 @@ export async function POST(req: NextRequest) {
   const permitted =
     (link.role === "family" && Boolean(link.team_id) && ["athlete", "parent"].includes(role)) ||
     (["athlete", "parent"].includes(link.role) && link.role === role) ||
-    (["advisor", "admin", "advisor_admin", "advisor_admin_team_admin"].includes(link.role) && role === "advisor");
+    (["advisor", "admin", "advisor_admin", "advisor_team_admin", "advisor_admin_team_admin"].includes(link.role) && role === "advisor");
   if (!permitted) return fail("This invitation does not allow that account type.", 403);
 
   const { error: grantError } = await admin.from("signup_authorizations").upsert({

@@ -5,7 +5,7 @@ export function allowsAdvisorTeamSelection(link: InvitationScope) {
   return !link.team_id && (link.role === "advisor" || link.role === "advisor_admin");
 }
 export function allowsTeamAdminSelection(link: InvitationScope) {
-  return !link.team_id && link.role === "advisor_admin_team_admin";
+  return !link.team_id && ["advisor_team_admin","advisor_admin_team_admin"].includes(link.role);
 }
 export function parseAdvisorTeamIds(input: unknown): string[] {
   if (!Array.isArray(input) || input.length > 100 || input.some(id => typeof id !== "string" || !UUID.test(id))) {

@@ -259,7 +259,7 @@ export async function POST(req: NextRequest) {
     if (action === "getReusableStaffInvite") {
       if(scope?.organization_admin===false || !user.email_confirmed_at) return NextResponse.json({error:"Verified Organization Admin access is required."},{status:403});
       const role=String(body.role||"");
-      if(!["advisor","admin","advisor_admin","advisor_admin_team_admin"].includes(role)) return NextResponse.json({error:"Choose a valid staff role."},{status:400});
+      if(!["advisor","admin","advisor_team_admin","advisor_admin_team_admin"].includes(role)) return NextResponse.json({error:"Choose a valid staff role."},{status:400});
       const {data:invite,error:inviteError}=await admin.rpc("get_or_create_reusable_staff_invite",{p_organization:organizationId,p_role:role,p_actor:user.id});
       if(inviteError||!invite?.token) return NextResponse.json({error:inviteError?.code==="P0001"?inviteError.message:"Could not create the staff invitation."},{status:inviteError?.code==="P0001"?403:500});
       const appUrl=(process.env.NEXT_PUBLIC_APP_URL||"https://www.rltnl.com").replace(/\/$/,"");
@@ -271,7 +271,7 @@ export async function POST(req: NextRequest) {
       const {data:issuer,error:issuerError}=await admin.from("profiles").select("account_status,registration_status").eq("id",user.id).single();
       if(issuerError || issuer?.account_status!=="active" || issuer?.registration_status!=="active") return NextResponse.json({error:"Active administrator access is required."},{status:403});
       const role=String(body.role||"");
-      if(!["advisor","admin","advisor_admin"].includes(role)) return NextResponse.json({error:"Choose a valid staff role."},{status:400});
+      if(!["advisor","admin"].includes(role)) return NextResponse.json({error:"Choose a valid staff role."},{status:400});
       const {data:invite,error:inviteError}=await admin.from("organization_join_links").insert({
         organization_id:organizationId,team_id:null,role,created_by:user.id,requires_approval:false,
         preauthorized:true,expires_at:new Date(Date.now()+7*86400000).toISOString(),
