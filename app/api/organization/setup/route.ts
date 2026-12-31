@@ -451,10 +451,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ok:true});
     }
     if (action === "removeStaff") {
-      const target=String(body.userId||"");const {data:current}=await admin.from("organization_members").select("role").eq("organization_id",organizationId).eq("user_id",target).maybeSingle();
-      if(current?.role==="admin"){const {count}=await admin.from("organization_members").select("*",{count:"exact",head:true}).eq("organization_id",organizationId).eq("role","admin").eq("status","active");if((count||0)<=1)return NextResponse.json({error:"You cannot remove the organization's last Admin."},{status:400});}
-      const {error}=await admin.from("organization_members").update({status:"revoked",suspended_at:new Date().toISOString(),suspended_by:user.id}).eq("organization_id",organizationId).eq("user_id",target);
-      if(error) throw new Error(error.message);return NextResponse.json({ok:true});
+      const target=String(body.userId||"");
+      if(!/^[0-9a-f-]{36}$/i.test(target)) return NextResponse.json({error:"Choose a valid staff account."},{status:400});
+      const {error}=await admin.rpc("remove_organization_staff_access",{
+        p_org:organizationId,p_target:target,p_actor:user.id,
+      });
+      if(error) return NextResponse.json({error:error.code==="P0001"?error.message:"Could not remove staff access."},{status:error.code==="P0001"?400:500});
+      return NextResponse.json({ok:true});
     }
     if (action === "setTeamAccess") {
       const target=String(body.userId||""),teamId=String(body.teamId||""),mode=String(body.mode||"remove");

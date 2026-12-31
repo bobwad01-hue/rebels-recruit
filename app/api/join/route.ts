@@ -144,6 +144,12 @@ export async function POST(req: NextRequest) {
 
   const role = isFamily ? familyRole : link.role;
   if (!familyRoles.includes(role)) return fail("This invitation cannot grant that role.", 403);
+  if(role==="athlete"){
+    const {data:orgMember,error:orgError}=await admin.from("organization_members")
+      .select("status").eq("organization_id",link.organization_id).eq("user_id",user.id).maybeSingle();
+    if(orgError)return fail("Could not verify your organization access.",500);
+    if(orgMember&&orgMember.status!=="active")return fail("Your organization access is no longer active. Ask your administrator to restore it.",403);
+  }
   const {data:priorTeamRole,error:priorRoleError}=await admin.from("team_user_roles").select("status").eq("team_id",link.team_id).eq("user_id",user.id).eq("role",role).maybeSingle();
   if(priorRoleError)return fail("Could not verify your team access.",500);
   if(priorTeamRole&&priorTeamRole.status!=="active")return fail("Your team access is no longer active. Ask your team administrator to restore it.",403);
@@ -159,6 +165,11 @@ export async function POST(req: NextRequest) {
     const { error: rosterError } = await admin.from("team_members")
       .upsert({ team_id: link.team_id, user_id: user.id }, { onConflict: "team_id,user_id" });
     if (rosterError) return fail("Could not add athlete to the team roster.", 500);
+    // The verified athlete roster trigger creates the missing organization
+    // membership, but never overrides a revoked or suspended membership.
+    const {data:orgMember,error:orgError}=await admin.from("organization_members")
+      .select("status").eq("organization_id",link.organization_id).eq("user_id",user.id).maybeSingle();
+    if(orgError || !orgMember || orgMember.status!=="active")return fail("Could not establish active organization membership. Please contact your organization administrator.",403);
   }
 
   // A new registration becomes usable only after a real, active team
