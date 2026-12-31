@@ -45,7 +45,7 @@ export default function JoinPage(){
        {data.team?.name&&<p className="text-sm mt-1">{data.team.name}</p>}
      </div>
      {done?<><div className="mt-6 rounded-xl bg-green-50 border border-green-200 p-4 text-sm font-semibold">{done}</div><Link href={data.personalized?'/auth/callback':'/invitation-required'} className="btn btn-red w-full mt-4 text-center">{data.personalized?'Continue':'Check Access Status'}</Link></>:<>
-       {chooseAdminTeams&&<fieldset className="mt-6"><legend className="font-bold">Which teams do you manage?</legend><p className="muted text-sm mt-1">Select the teams where you need Team Admin access. You can connect with individual athletes as an Advisor after joining.</p>
+       {chooseAdminTeams&&<fieldset className="mt-6"><legend className="font-bold">Which teams do you manage?</legend><p className="muted text-sm mt-1">Choose the teams where you need Team Admin access. You will automatically have recruiting access to eligible players on those teams, including players who join later. Individual Advisor relationships are separate.</p>
          <div className="max-h-72 overflow-y-auto rounded-xl border mt-3 divide-y">
            {(data.advisorTeams||[]).map(t=><label key={t.id} className="flex gap-3 items-center px-4 py-3 text-sm cursor-pointer"><input type="checkbox" className="h-4 w-4 shrink-0 accent-red-600" checked={adminSelected.includes(t.id)} disabled={busy} onChange={e=>setAdminSelected(ids=>e.target.checked?[...ids,t.id]:ids.filter(id=>id!==t.id))}/><span>{t.name}</span></label>)}
            {!data.advisorTeams?.length&&<p className="p-4 text-sm muted">No active teams are available.</p>}

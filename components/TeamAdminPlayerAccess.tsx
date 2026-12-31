@@ -21,11 +21,11 @@ export default function TeamAdminPlayerAccess(){
  if(loading)return <div className="card p-10 text-center muted">Loading team athletes…</div>;
  if(error)return <div role="alert" className="card border-red-200 bg-red-50 p-5 text-sm">{error}</div>;
  return <>
-  <PageHeader eyebrow="TEAM ADMIN ACCESS" title="My Team Athletes" subtitle="You automatically have recruiting access to athletes on teams you administer, unless an athlete has revoked it."/>
+  <PageHeader eyebrow="TEAM ADMIN ACCESS" title="My Team Athletes" subtitle="You automatically have recruiting access to active players on your assigned teams, including new players as they join."/>
   <div className="card mt-5 p-5">
    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
     <div><h2 className="font-black flex items-center gap-2"><Users size={18}/>{players.length} athletes with active access</h2>
-     <p className="muted text-sm mt-1">Team assignments update coverage automatically. Athlete revocations are respected immediately.</p></div>
+     <p className="muted text-sm mt-1">No separate Advisor request is needed for Team Admin access. Removed, suspended or explicitly revoked access is respected.</p></div>
     <label className="relative"><Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/><input aria-label="Search team athletes" className="input !pl-10 w-full sm:w-64" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search athletes"/></label>
    </div>
    <div className="mt-4 divide-y">{visible.map(p=><div key={p.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-4">
