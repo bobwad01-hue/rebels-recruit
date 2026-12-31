@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase-server'
 import { createAdminClient } from '@/lib/supabase-admin'
+import { redeemRecoveryLink } from '@/lib/password-recovery-server'
 
 type ProfileState = {
   app_role: string | null
@@ -28,6 +29,12 @@ export async function GET(request: Request) {
   const requestUrl = new URL(request.url)
   const code = requestUrl.searchParams.get('code')
   const next = requestUrl.searchParams.get('next')
+  // Recovery must never enter signup, legal acceptance, invitation redemption,
+  // or normal account navigation. Its separate client has no ordinary app session.
+  if (next === '/reset-password') {
+    try { return await redeemRecoveryLink(request) }
+    catch { return NextResponse.redirect(new URL('/reset-password?error=invalid_link',requestUrl.origin),{headers:{'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'}}) }
+  }
   const signupRole = requestUrl.searchParams.get('signup_role')
   const legalSignup = requestUrl.searchParams.get('legal_signup') === '1'
   const age13Plus = requestUrl.searchParams.get('age_13_plus') === '1'
@@ -41,9 +48,6 @@ export async function GET(request: Request) {
     if(exchangeError)return NextResponse.redirect(new URL('/login?error=oauth_session',requestUrl.origin))
   }
 
-  if (next === '/reset-password') {
-    return NextResponse.redirect(new URL('/reset-password', requestUrl.origin))
-  }
 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return NextResponse.redirect(new URL('/login', requestUrl.origin))
@@ -112,16 +116,25 @@ export async function GET(request: Request) {
   // Access is granted only after Supabase has authenticated the exact invited email.
   if(user.email && user.email_confirmed_at){
     const email=user.email.trim().toLowerCase();
-    const{data:invites}=await admin.from('organization_staff_invites').select('id,organization_id,role,organization_view_access').ilike('email',email).eq('status','pending');
+    const{data:invites}=await admin.from('organization_staff_invites').select('id,email,organization_id,role,organization_view_access').ilike('email',email).eq('status','pending');
     for(const invite of invites||[]){
+      if(invite.email?.trim().toLowerCase()!==email)continue;
       const role=invite.role==='admin'?'admin':'advisor';
-      const{error:memberError}=await admin.from('organization_members').upsert({
+      const{data:existingMember,error:existingMemberError}=await admin.from('organization_members').select('status')
+        .eq('organization_id',invite.organization_id).eq('user_id',user.id).maybeSingle();
+      if(existingMemberError || (existingMember && existingMember.status!=='active')) continue;
+      const memberValues={
         organization_id:invite.organization_id,user_id:user.id,role,status:'active',joined_at:new Date().toISOString(),
         organization_view_access:role==='admin'?true:Boolean(invite.organization_view_access),
         organization_view_granted_by:role==='admin'||invite.organization_view_access?user.id:null,
         organization_view_granted_at:role==='admin'||invite.organization_view_access?new Date().toISOString():null
-      },{onConflict:'organization_id,user_id'});
-      if(!memberError){
+      };
+      // Guard the update against concurrent revocation; insert only when no row exists.
+      // Explicit reusable invitation acceptance remains in the separate join endpoint.
+      const membership=existingMember
+        ? await admin.from('organization_members').update(memberValues).eq('organization_id',invite.organization_id).eq('user_id',user.id).eq('status','active').select('id').maybeSingle()
+        : await admin.from('organization_members').insert(memberValues).select('id').maybeSingle();
+      if(!membership.error && membership.data){
         const {error:roleError}=await admin.from('user_roles').upsert({user_id:user.id,role},{onConflict:'user_id,role'});
         if(roleError)continue;
         const {error:profileError}=await admin.from('profiles').update({
@@ -171,3 +184,4 @@ export async function GET(request: Request) {
   response.cookies.set('rr-active-view',role,{path:'/',sameSite:'lax',maxAge:31536000,secure:requestUrl.protocol==='https:'});
   return response
 }
+

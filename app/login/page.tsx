@@ -4,6 +4,7 @@ import { useEffect,useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase-browser';
 import { PrimaryBrand } from '@/components/BrandLogo';
+import { requestPasswordReset } from '@/lib/password-recovery-client';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -51,9 +52,9 @@ export default function Login() {
     const cleanEmail = email.trim();
     if (!cleanEmail) { setError('Enter your email address first, then tap Forgot password?'); return; }
     setResetBusy(true);
-    const { error } = await createClient().auth.resetPasswordForEmail(cleanEmail, { redirectTo: `${window.location.origin}/auth/callback?next=/reset-password` });
-    if (error) setError(error.message);
-    else setResetMessage(`Password reset email sent to ${cleanEmail}. Check your inbox and spam folder for a link to create a new password.`);
+    const result = await requestPasswordReset(cleanEmail);
+    if (result.error) setError(result.error);
+    else setResetMessage(result.message);
     setResetBusy(false);
   }
 
@@ -98,3 +99,4 @@ export default function Login() {
     </div>
   );
 }
+
