@@ -249,13 +249,23 @@ export async function POST(req: NextRequest) {
       if(action==="revokePreapprovedStaffInvite"){
         const {data,error}=await admin.from("organization_join_links").update({active:false})
           .eq("id",String(body.inviteId||"")).eq("organization_id",organizationId).eq("preauthorized",true).eq("active",true).is("redeemed_at",null).select("id").maybeSingle();
-        if(error||!data)return NextResponse.json({error:"This invitation is no longer pending."},{status:409});
+        if(error||!data)return NextResponse.json({error:"This invitation is no longer active."},{status:409});
       }
       const {data,error}=await admin.from("organization_join_links").select("id,role,created_at,expires_at")
-        .eq("organization_id",organizationId).eq("preauthorized",true).eq("active",true).is("redeemed_at",null).gt("expires_at",new Date().toISOString()).order("created_at",{ascending:false});
+        .eq("organization_id",organizationId).eq("preauthorized",true).eq("active",true).is("redeemed_at",null).or("expires_at.is.null,expires_at.gt."+new Date().toISOString()).order("created_at",{ascending:false});
       if(error)throw new Error("Could not load pending invitations.");
       return NextResponse.json({ok:true,invites:data||[]});
     }
+    if (action === "getReusableStaffInvite") {
+      if(scope?.organization_admin===false || !user.email_confirmed_at) return NextResponse.json({error:"Verified Organization Admin access is required."},{status:403});
+      const role=String(body.role||"");
+      if(!["advisor","admin","advisor_admin","advisor_admin_team_admin"].includes(role)) return NextResponse.json({error:"Choose a valid staff role."},{status:400});
+      const {data:invite,error:inviteError}=await admin.rpc("get_or_create_reusable_staff_invite",{p_organization:organizationId,p_role:role,p_actor:user.id});
+      if(inviteError||!invite?.token) return NextResponse.json({error:inviteError?.code==="P0001"?inviteError.message:"Could not create the staff invitation."},{status:inviteError?.code==="P0001"?403:500});
+      const appUrl=(process.env.NEXT_PUBLIC_APP_URL||"https://www.rltnl.com").replace(/\/$/,"");
+      return NextResponse.json({ok:true,url:appUrl+"/join/"+encodeURIComponent(invite.token)});
+    }
+    // Keep the prior action available for already-open clients. New UI uses reusable links.
     if (action === "createPersonalizedStaffInvite") {
       if (scope?.organization_admin === false || !user.email_confirmed_at) return NextResponse.json({error:"Verified Organization Admin access is required."},{status:403});
       const {data:issuer,error:issuerError}=await admin.from("profiles").select("account_status,registration_status").eq("id",user.id).single();

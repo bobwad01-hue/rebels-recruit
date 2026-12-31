@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase-server";
 import { createAdminClient } from "@/lib/supabase-admin";
-import { allowsAdvisorTeamSelection, submittedAdvisorTeams } from "@/lib/staff-invitation-teams";
+import { allowsAdvisorTeamSelection, allowsTeamAdminSelection, submittedAdvisorTeams, submittedTeamAdminTeams } from "@/lib/staff-invitation-teams";
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const familyRoles = ["athlete", "parent"];
-const staffRoles = ["admin", "advisor", "advisor_admin"];
+const staffRoles = ["admin", "advisor", "advisor_admin", "advisor_admin_team_admin"];
 const fail = (message: string, status = 400) => NextResponse.json({ error: message }, { status });
 
 function normalizeCode(value: string) {
@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
   if (error) return fail("Could not check this invitation.", 500);
   if (!data || (data.team_id && (data.team as any)?.archived_at)) return fail("This team invitation is no longer active.", 404);
   const personalized=Boolean(data.preauthorized);
-  if(personalized && !data.redeemed_at && Date.parse(data.expires_at)<=Date.now()) return fail("This staff invitation has expired. Ask your administrator for a new one.",410);
+  if(personalized && data.expires_at && !data.redeemed_at && Date.parse(data.expires_at)<=Date.now()) return fail("This staff invitation has expired. Ask your administrator for a new one.",410);
   // Team choices are visible only to a verified, signed-in invitation recipient.
   let advisorTeams: {id:string;name:string}[] = [];
   let requestStatus: string | null = null;
@@ -43,14 +43,14 @@ export async function GET(req: NextRequest) {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if(personalized){
-      if(data.redeemed_at && (!user || data.redeemed_by!==user.id)) return fail("This staff invitation has already been used.",410);
+      if(data.expires_at && data.redeemed_at && (!user || data.redeemed_by!==user.id)) return fail("This staff invitation has already been used.",410);
     }
     if (user?.email_confirmed_at) {
       const { data: prior, error: priorError } = await admin.from("organization_join_requests")
         .select("status").eq("link_id",data.id).eq("user_id",user.id).maybeSingle();
       if (priorError) return fail("Could not check your access request.",500);
       requestStatus = prior?.status || null;
-      if (allowsAdvisorTeamSelection(data) && !requestStatus) {
+      if ((allowsAdvisorTeamSelection(data) || allowsTeamAdminSelection(data)) && !requestStatus) {
         const { data: teams, error: teamError } = await admin.from("teams").select("id,name")
           .eq("organization_id",data.organization_id).is("archived_at",null)
           .order("sort_order",{ascending:true,nullsFirst:false}).order("name");
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return fail("Sign in or create an account first.", 401);
   if (!user.email_confirmed_at) return fail("Verify your email address before joining your team.", 403);
-  const { token, advisorTeamIds } = await req.json();
+  const { token, advisorTeamIds, teamAdminTeamIds } = await req.json();
   if (!uuid.test(String(token || ""))) return fail("Invalid invitation link.");
   const admin = createAdminClient();
   const { data: link, error: linkError } = await admin.from("organization_join_links")
@@ -98,9 +98,9 @@ export async function POST(req: NextRequest) {
     return fail("This older invitation is for a different account type. Ask your team for the shared Team Signup Link.", 403);
   }
   if(isStaff && link.preauthorized){
-    let selected:string[];
-    try{selected=submittedAdvisorTeams(link,advisorTeamIds)}catch(e){return fail(e instanceof Error?e.message:"Choose valid teams.")}
-    const {data:result,error}=await admin.rpc("redeem_personalized_staff_invitation",{p_token:String(token),p_user:user.id,p_teams:selected});
+    let selected:string[],adminTeams:string[];
+    try{selected=submittedAdvisorTeams(link,advisorTeamIds);adminTeams=submittedTeamAdminTeams(link,teamAdminTeamIds)}catch(e){return fail(e instanceof Error?e.message:"Choose valid teams.")}
+    const {data:result,error}=await admin.rpc("redeem_staff_invitation",{p_token:String(token),p_user:user.id,p_teams:selected,p_admin_teams:adminTeams});
     if(error){console.error("Staff invitation redemption failed:",error.code);return fail(error.code==="P0001"?error.message:"Could not accept the invitation. Please retry.",error.code==="P0001"?403:500);}
     if(result?.alreadyAccepted)return NextResponse.json({ok:true,pending:false,requestStatus:"approved",next:"/auth/callback"});
     const role=link.role==="advisor"?"advisor":"admin";

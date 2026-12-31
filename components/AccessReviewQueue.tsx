@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Check, Clock3, X } from "lucide-react";
 import StaffInvitationTeamReview from "@/components/StaffInvitationTeamReview";
 type Request = { source?:"link"; id: string; user_id: string; role: string; team_ids: string[]; advisor_team_ids?:string[]; requested_at: string; profile?: { full_name?: string; email?: string } | null };
-const labels: Record<string,string> = { athlete: "Athlete", advisor: "Advisor / Coach", team_admin: "Team Admin", org_admin: "Organization Admin", admin:"Organization Admin", advisor_admin:"Advisor + Admin" };
+const labels: Record<string,string> = { athlete: "Athlete", advisor: "Advisor / Coach", team_admin: "Team Admin", org_admin: "Organization Admin", admin:"Organization Admin", advisor_admin:"Advisor + Admin", advisor_admin_team_admin:"Organization Admin + Team Admin + Advisor" };
 export default function AccessReviewQueue({ organizationId, teams, readOnly = false }: { organizationId: string; teams: { id: string; name: string }[]; readOnly?: boolean }) {
   const [requests, setRequests] = useState<Request[]>([]);
   const [loading, setLoading] = useState(true);

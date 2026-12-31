@@ -53,7 +53,7 @@ export default function Signup() {
   const invitedAccount = staffInvite || accessLinkSignup;
   const permittedRole = staffInvite ? role === "advisor" : joinRole === "family"
     ? ["athlete", "parent"].includes(role)
-    : ["advisor", "admin", "advisor_admin"].includes(joinRole)
+    : ["advisor", "admin", "advisor_admin", "advisor_admin_team_admin"].includes(joinRole)
       ? role === "advisor" : joinRole === role;
   const canContinue=invitedAccount&&permittedRole&&legalAccepted&&(role!=='athlete'||ageConfirmed)
     &&!inviteNeedsApply&&(!staffInvite||(!inviteLoading&&Boolean(invitedEmail)))
@@ -63,7 +63,7 @@ export default function Signup() {
 
   useEffect(()=>{if(!joinToken)return;let live=true;setJoinInviteLoading(true);setJoinInviteError('');setJoinRole('');setJoinPreauthorized(false);(async()=>{try{const r=await fetch('/api/join?token='+encodeURIComponent(joinToken),{cache:'no-store'});const d=await r.json();if(!r.ok)throw new Error(d.error||'This team invitation is not available.');if(!live)return;setJoinRole(d.role);setJoinPreauthorized(Boolean(d.personalized));
     if(d.role==='family')setRole(previous=>['athlete','parent'].includes(previous)?previous:'athlete');
-    else{const inviteRole=d.role==='advisor_admin'||d.role==='admin'?'advisor':d.role;setRole(['athlete','parent','advisor'].includes(inviteRole)?inviteRole:'athlete');}
+    else{const inviteRole=['advisor_admin','advisor_admin_team_admin','admin'].includes(d.role)?'advisor':d.role;setRole(['athlete','parent','advisor'].includes(inviteRole)?inviteRole:'athlete');}
     setJoinOrg(d.organization?.name||'');setJoinTeam(d.team?.name||'');
   }catch(e){if(live)setJoinInviteError(e instanceof Error?e.message:'Could not load this team invitation.')}finally{if(live)setJoinInviteLoading(false)}})();return()=>{live=false}},[joinToken]);
 

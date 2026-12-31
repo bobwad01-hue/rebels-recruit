@@ -74,10 +74,10 @@ export async function GET(request: Request) {
         .select('role,team_id,active,preauthorized,expires_at,redeemed_at,team:teams(id,archived_at)')
         .eq('token',joinToken).eq('active',true).maybeSingle()
       const requestedRole = signupRole || user.user_metadata?.app_role || data.app_role || 'athlete'
-      validJoin = Boolean(link && (!link.preauthorized || (!link.redeemed_at && Date.parse(link.expires_at)>Date.now())) && (!link.team_id || ((link.team as any)?.id && !(link.team as any)?.archived_at)) && (
+      validJoin = Boolean(link && (!link.preauthorized || (!link.redeemed_at && (!link.expires_at || Date.parse(link.expires_at)>Date.now()))) && (!link.team_id || ((link.team as any)?.id && !(link.team as any)?.archived_at)) && (
         (link.role === 'family' && link.team_id && ['athlete','parent'].includes(requestedRole)) ||
         (['athlete','parent'].includes(link.role) && link.role === requestedRole) ||
-        (['advisor','admin','advisor_admin'].includes(link.role) && requestedRole === 'advisor')
+        (['advisor','admin','advisor_admin','advisor_admin_team_admin'].includes(link.role) && requestedRole === 'advisor')
       ))
     }
     const { data: staffInvite } = user.email ? await admin.from('organization_staff_invites')
